@@ -207,4 +207,14 @@
 }
 .k-beside { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .k-beside > :not(.k-ico) { flex: 1 1 auto; min-width: 0; margin-block: 0; }
+/* The row is gone with its sentence. */
+.k-beside:has(> [hidden]) { display: none; }
+.k-beside.k-emptyrow > :not(.k-ico) { flex: 0 1 auto; padding: 0; }
+/* A page's own head (kicker, h1, one line) with a large square. */
+.k-sidehead > .k-ico-lg { grid-row: 1 / span 3; align-self: center; }
+/* The quote builder's own heads (index.html): the number of the step, then the square. */
+.block-head > .k-ico { inline-size: 38px; block-size: 38px; }
+.group-head > .k-h { align-self: center; }
+.notice > .k-ico { flex: none; margin-inline-end: 8px; vertical-align: middle; }
+@media (max-width: 480px) { .block-head > .idx:has(+ .k-ico) { display: none; } }
 /* end: client and owner screens */

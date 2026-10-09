@@ -155,3 +155,9 @@ select.sinput { appearance: auto; }
   .ssend .sbtn, .sconfirm .sbtn, .sbtn-add { width: auto; min-width: 240px; justify-self: start; }
   .swait { text-align: start; }
 }
+
+/* ── The look of the kit on the client's logins form (app/kit.js; docs/ops.md, section 53) ── */
+.scard h2.k-h, .sfoot h2.k-h { gap: 10px; align-items: center; flex-wrap: wrap; }
+.scard h2.k-h > .k-ico, .sfoot h2.k-h > .k-ico { margin-block: 0; }
+.k-ico-first { order: -1; }
+.sstate > .k-ico { margin: 0 auto 12px; display: grid; }
