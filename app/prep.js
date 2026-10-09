@@ -560,7 +560,7 @@ mountSession(async (staff) => {
   await load();
   mountAvailability($('availability'), { me });
   // The headings other code writes take their icon square (app/kit.js; docs/ops.md, section 52).
-  dress($('app'), [['#fu-h', 'check-circle', 'green', 'md'], ['#req-h', 'chat', 'purple', 'md'], ['#availability summary#av-h', 'calendar-check', 'teal']]);
+  dress($('app'), [['#fu-h', 'check-circle', 'green', 'md'], ['#req-h', 'chat', 'purple', 'md'], ['#availability summary#av-h > strong', 'calendar-check', 'teal']]);
   if (location.hash === '#requests') { $('requests').scrollIntoView(); $('rq-text')?.focus({ preventScroll: true }); }
   setInterval(() => { if (!document.hidden && !busy && !document.activeElement?.closest('form')) load(); }, 120e3);
 });

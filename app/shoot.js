@@ -462,6 +462,6 @@ mountSession(async (staff) => {
   // The photographer's monthly availability (docs/ops.md, section 39): its own mount point, above the shoot days.
   mountAvailability($('availability'), { me });
   // The cards other modules draw on this page take their icon square (app/kit.js).
-  dress($('app'), [['#availability h2#av-h', 'calendar-check', 'teal'], ['#availability summary#av-h', 'calendar-check', 'teal'], ['#na-h', 'lock', 'navy']]);
+  dress($('app'), [['#availability h2#av-h', 'calendar-check', 'teal'], ['#availability summary#av-h > strong', 'calendar-check', 'teal'], ['#na-h', 'lock', 'navy']]);
   await load();
 });
