@@ -193,6 +193,11 @@ export function row({ icon: name, tone = 'navy', title, sub = null, end = null, 
     end);
 }
 
+// The friendly empty state as a list's one item (`<li class="empty">`, as the lists already have it).
+export function emptyItem(text, { icon: name = 'check-circle', tone = 'green', cls = 'empty' } = {}) {
+  return el('li', { class: `${cls} k-empty` }, iconSquare(name, tone, { size: 'lg' }), el('p', {}, text));
+}
+
 // A few small facts in one wrapping line, each with its own small icon: [[icon, text], …].
 // Read as text they are still one sentence: the " · " between them stays, and is not drawn.
 export function facts(list, { cls = '' } = {}) {
