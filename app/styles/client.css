@@ -167,4 +167,4 @@ button, input { font: inherit; color: inherit; }
 .signbox-head h2.k-h, .expired h2.k-h { gap: 10px; align-items: center; }
 .signbox-head h2.k-h > .k-ico, .expired h2.k-h > .k-ico { margin-block: 0; }
 .expired h2.k-h { justify-content: center; }
-@media print { .k-ico { display: none !important; } }
+@media print { .k-ico { display: none !important; } .k-h { display: block; } }
