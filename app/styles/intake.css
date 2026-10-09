@@ -200,3 +200,9 @@ p.pp-status.is-open { background: var(--ds-amber-soft); color: var(--ds-ink); }
 .pp-none { padding: 0; background: transparent; box-shadow: none; }
 .pp-card .k-empty { margin: 0; }
 .pp-request { border-radius: var(--ds-r-item); }
+
+/* The shared kit on the characterization (intake.html; docs/ops.md, section 52): each form
+   opens with a section head, and its fields get a little more air. */
+.ik-card > h2.k-h { gap: 12px; align-items: center; overflow-wrap: anywhere; }
+.ik-card > h2.k-h > .k-ico { margin-block: 0; }
+.ik-app form.ik-card { gap: 14px; }
