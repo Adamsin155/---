@@ -205,4 +205,6 @@
   .k-tile, .k-card, .k-row, .k-emptyrow, .k-notice { background: #fff; border: 1px solid #999; box-shadow: none; }
   .k-pill { background: #fff; border: 1px solid #999; color: #000; }
 }
+.k-beside { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.k-beside > :not(.k-ico) { flex: 1 1 auto; min-width: 0; margin-block: 0; }
 /* end: client and owner screens */

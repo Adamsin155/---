@@ -229,4 +229,21 @@ export function noticeAround(p, { kind = 'info', icon: name = null } = {}) {
   p.classList.add('k-notice-t');
   return el('div', { class: `k-notice k-notice-${NOTICE[kind] ? kind : 'info'}` }, iconSquare(name || defIcon, tone, { size: 'sm' }), p);
 }
+// An element that already exists (a status sentence whose text the page rewrites) gets
+// the icon square beside it: a small row is put in its place, holding the square and the
+// element itself, which keeps its id, its classes and its words.
+export function besideIcon(node, name, tone = 'navy', { size = 'md' } = {}) {
+  if (!node || node.parentNode?.classList.contains('k-beside')) return node;
+  const row = el('div', { class: 'k-beside' });
+  node.replaceWith(row);
+  row.append(iconSquare(name, tone, { size }), node);
+  return node;
+}
+// A control that already exists (a tab, a button, a link) gets a small icon before its words.
+export function leadIcon(node, name, { size = 16 } = {}) {
+  if (!node || node.querySelector(':scope > .k-svg')) return node;
+  node.classList.add('k-with-ico');
+  node.prepend(icon(name, { size }));
+  return node;
+}
 /* end: client and owner screens */
