@@ -13,15 +13,8 @@ import {
   TOKEN, tokenFrom, insecure, secureUrl, REQUIRED, EXTRA_PLATFORMS, CHOICES, NETWORK_NAMES, emptyForm, canAddExtra, formProblems, waitingText,
   buildPayload, confirmLines, PAGE_TEXT, CLOSED_TEXT, SEND_ERRORS, USER_MAX, PASS_MAX, LABEL_MAX,
 } from './access-logic.js';
-import { iconSquare, headIcon } from './kit.js';
 
 const $ = (id) => document.getElementById(id);
-// The look of the kit on the client's form (app/kit.js; docs/ops.md, section 53): an icon
-// square on every card's heading, added after the words and drawn first, so whatever
-// reads a heading by its first node still finds the name.
-const sq = (heading, name, tone) => headIcon(heading, name, tone, { size: 'md', end: true });
-for (const [hid, name, tone] of [['notes-h', 'chat', 'navy'], ['confirm-h', 'check-circle', 'green'], ['privacy-h', 'shield', 'navy']]) sq(document.getElementById(hid), name, tone);
-
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -52,7 +45,7 @@ function showState(kind, extra = null) {
   $('page').hidden = true;
   $('thanks').hidden = true;
   $('foot').hidden = true;
-  fill($('state'), iconSquare('info', 'navy', { size: 'lg' }), h('h1', {}, title), text ? h('p', {}, text) : null, extra);
+  fill($('state'), h('h1', {}, title), text ? h('p', {}, text) : null, extra);
   $('state').hidden = false;
   document.title = `${title} · astrateg`;
 }
@@ -176,7 +169,7 @@ function mainCard(n) {
   const name = NETWORK_NAMES[n];
   const detail = h('div', { id: `${n}-detail` }, mainDetail(n));
   return h('section', { class: 'scard', id: `card-${n}`, 'aria-labelledby': `${n}-h` },
-    sq(h('h2', { id: `${n}-h` }, name, h('span', { class: 'sneed', id: `${n}-need` }, 'חובה')), 'lock', 'purple'),
+    h('h2', { id: `${n}-h` }, name, h('span', { class: 'sneed', id: `${n}-need` }, 'חובה')),
     h('fieldset', { class: 'schoices', id: `${n}-choice`, 'aria-describedby': errId(`${n}.choice`) },
       h('legend', {}, `מה המצב ב־${name}?`),
       CHOICES.map(([key, label]) => h('label', { class: 'schoice' },
@@ -198,7 +191,7 @@ function extraCard(x, i) {
   const shown = spec ? (spec.free ? (x.label.trim() || 'פלטפורמה נוספת') : spec.label) : 'פלטפורמה נוספת';
   return h('section', { class: 'scard sextra', id: `card-${x.id}`, 'aria-labelledby': `${x.id}-h` },
     h('div', { class: 'sextra-head' },
-      sq(h('h2', { id: `${x.id}-h` }, `פלטפורמה נוספת ${i + 1}`), 'globe', 'blue'),
+      h('h2', { id: `${x.id}-h` }, `פלטפורמה נוספת ${i + 1}`),
       h('button', { type: 'button', class: 'sbtn sbtn-text', id: `${x.id}-remove`, onclick: () => removeExtra(x.id) }, 'הסרה', h('span', { class: 'sr-only' }, ` של פלטפורמה נוספת ${i + 1}`))),
     h('div', { class: 'slogin' },
       h('div', { class: 'sfield' }, h('label', { for: `${x.id}-platform` }, 'שם הפלטפורמה'), select, errLine(`${x.id}.platform`)),

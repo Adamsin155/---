@@ -235,6 +235,8 @@ function dressCard() {
   if (dialogsDressed) return;
   dialogsDressed = true;
   for (const [hid, [name, tone]] of Object.entries(DIALOG_HEADS)) headIcon($(hid), name, tone);
+  // The details form: each group of fields by its icon.
+  [['handshake', 'purple'], ['camera', 'pink'], ['box', 'blue'], ['link', 'teal']].forEach(([name, tone], i) => headIcon(document.querySelectorAll('#ed-form .dlg-body > fieldset > legend')[i], name, tone));
   $('access-add')?.classList.add('k-btn-navy');
   $('task-submit')?.classList.add('k-btn-navy');
 }
@@ -812,6 +814,7 @@ function roundHeader(ph) {
   if (!r) return null;
   const has = Object.keys(checks).some((k) => k.startsWith(`r${r.n}.`));
   return h('div', { class: 'round-head' },
+    iconSquare('camera', 'pink', { size: 'sm' }),
     h('span', {}, [r.shoot_type ? SHOOT_TYPES[r.shoot_type].name : null, r.shoot_at ? `יום צילום ${formatStamp(r.shoot_at)}` : 'מועד יום הצילום טרם נקבע'].filter(Boolean).join(' · ')),
     own() ? null : h('button', { type: 'button', class: 'btn-text', onclick: () => openRound(r.n) }, 'עריכת הסבב'),
     calendarMenu('shoot', r.n),

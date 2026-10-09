@@ -217,4 +217,6 @@
 .group-head > .k-h { align-self: center; }
 .notice > .k-ico { flex: none; margin-inline-end: 8px; vertical-align: middle; }
 @media (max-width: 480px) { .block-head > .idx:has(+ .k-ico) { display: none; } }
+/* A fieldset's legend with its square (the details form of the client card). */
+legend.k-h { display: inline-flex; padding-inline: 6px; }
 /* end: client and owner screens */
