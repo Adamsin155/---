@@ -145,9 +145,24 @@ details.ed-more > summary { cursor: pointer; min-height: 44px; display: flex; al
 .sh-counter > * { margin: 0; }
 .sh-counter .pbar { width: 100%; }
 .sh-count { font-size: 26px; font-weight: 700; }
-.sh-later { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.sh-later { margin: 0; padding: 0; }
 .sh-brief-form { display: grid; gap: 10px; }
 .sh-brief-form .field { margin: 0; }
+
+/* The shared kit on the shoot days (docs/ops.md, section 52): an icon square on each card's
+   heading, the facts as a soft panel, the next days as rows. */
+.sh-card .ed-head { align-items: center; }
+.sh-card .ed-head h2.k-h { flex: 1 1 220px; min-width: 0; align-items: flex-start; gap: 10px; }
+.sh-card .ed-head h2.k-h > .k-ico { margin-block: -2px; }
+.sh-card .sh-facts { padding: 10px 12px; border-radius: var(--ds-r-item); background: var(--ds-surface); gap: 6px 12px; align-items: center; }
+.sh-card .k-fact { background: var(--ds-surface); }
+.sh-addr { display: flex; align-items: center; gap: 10px; }
+.sh-addr > span { min-width: 0; }
+.sh-brief h3.k-h, .sh-close h3.k-h { margin: 0; }
+.sh-later .k-sep { font-size: 0; }
+.sh-later .num { font-family: var(--ds-font-h); font-size: 16.5px; }
+.prod-list .k-empty { margin: 0; }
+.prod-noaccess h2.k-h { margin-bottom: 6px; }
 
 @media (max-width: 480px) {
   .ed-card, .sh-card { padding: 14px 12px; }
