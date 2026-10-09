@@ -159,6 +159,14 @@ details.ed-more > summary { cursor: pointer; min-height: 44px; display: flex; al
 .sh-addr { display: flex; align-items: center; gap: 10px; }
 .sh-addr > span { min-width: 0; }
 .sh-brief h3.k-h, .sh-close h3.k-h { margin: 0; }
+/* The editor's page: the client's name with its square (the business stays under the name),
+   the two headings as section heads, the tasks with their small square. */
+.ed-card .ed-head h2.k-h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; flex: 1 1 200px; }
+.ed-card .ed-head h2.k-h > .k-ico { grid-row: 1 / span 2; margin-block: 0; }
+.ed-card .ed-head h2.k-h > small { grid-column: 2; margin-top: 0; }
+.prod-h.k-h { gap: 12px; font-family: var(--ds-font-h); font-size: 19px; font-weight: 400; }
+.prod-h.k-h > .k-ico { margin-block: 0; }
+.prod-task-h.k-h { flex-wrap: wrap; }
 .sh-later .k-sep { font-size: 0; }
 .sh-later .num { font-family: var(--ds-font-h); font-size: 16.5px; }
 .prod-list .k-empty { margin: 0; }
