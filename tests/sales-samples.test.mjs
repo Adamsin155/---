@@ -132,3 +132,45 @@ test('finishedVideos keeps three at most', () => {
   const many = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.mp4`, mimeType: 'video/mp4', createdTime: `2026-10-0${i + 1}`, link: `l${i}`, path: '' }));
   assert.deepEqual(finishedVideos(many).map((v) => v.name), ['4.mp4', '3.mp4', '2.mp4']);
 });
+
+// The CRM's tablet showcase (20.11.2026): the pictures Drive made of a client's newest finished videos.
+test('thumbs: pictures of the newest finished videos, by Google\'s own servers only; never a name or link', async () => {
+  const thumbFiles = {
+    FolderA123456: [
+      { id: 'v1', name: 'old.mp4', mimeType: 'video/mp4', createdTime: '2026-09-01T00:00:00Z', webViewLink: 'https://drive/old', thumbnailLink: 'https://lh3.googleusercontent.com/old=s220' },
+      { id: 'v2', name: 'new.mp4', mimeType: 'video/mp4', createdTime: '2026-10-01T00:00:00Z', webViewLink: 'https://drive/new', thumbnailLink: 'https://lh3.googleusercontent.com/new=s220' },
+      { id: 'v3', name: 'evil.mp4', mimeType: 'video/mp4', createdTime: '2026-10-05T00:00:00Z', webViewLink: 'https://drive/evil', thumbnailLink: 'https://evil.example/x=s220' },
+      { id: 'g1', name: 'logo.png', mimeType: 'image/png', createdTime: '2026-10-06T00:00:00Z', webViewLink: 'https://drive/logo', thumbnailLink: 'https://lh3.googleusercontent.com/logo=s220' },
+    ],
+  };
+  const asked = [];
+  const fetch = async (url, init) => {
+    if (url === TOKEN_URL) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }));
+    if (url.startsWith('https://lh3.googleusercontent.com/')) {
+      asked.push([url, init?.headers?.Authorization]);
+      return new Response(new Uint8Array([255, 216, 255, 1]), { headers: { 'content-type': 'image/jpeg' } });
+    }
+    if (url.startsWith('https://evil.example/')) throw new Error('never fetched');
+    const id = /'([^']+)' in parents/.exec(new URL(url).searchParams.get('q'))[1];
+    return thumbFiles[id] ? new Response(JSON.stringify({ files: thumbFiles[id] })) : new Response('{}', { status: 404 });
+  };
+  const db = fakeClient({ clients: CLIENTS });
+  const handle = makeHandler({ env: env(), createClient: () => db, fetch });
+  const r = await handle(post({ thumbs_for: [A, B, C] }));
+  assert.equal(r.status, 200);
+  const { clients } = await r.json();
+  assert.deepEqual(clients, [
+    { id: A, thumbs: ['data:image/jpeg;base64,/9j/AQ==', 'data:image/jpeg;base64,/9j/AQ=='] },
+    { id: B, thumbs: [] }, // a folder the robot cannot open
+    { id: C, thumbs: [] }, // archived
+  ]);
+  assert.deepEqual(asked, [['https://lh3.googleusercontent.com/new=s360', 'Bearer t'], ['https://lh3.googleusercontent.com/old=s360', 'Bearer t']]);
+  assert.ok(!JSON.stringify(clients).includes('new.mp4') && !JSON.stringify(clients).includes('drive/'));
+});
+
+test('thumbs: three clients at most, ids only', async () => {
+  const h = handler();
+  assert.equal((await h.handle(post({ thumbs_for: [A, B, C, '44444444-4444-4444-8444-444444444444'] }))).status, 400);
+  assert.equal((await h.handle(post({ thumbs_for: ['x'] }))).status, 400);
+  assert.equal((await h.handle(post({ thumbs_for: [] }))).status, 400);
+});

@@ -22,7 +22,7 @@ export const TIMEOUT_MS = 12000;
 // At most this many files from one client (all the subfolders together), two folder levels down.
 export const MAX_FILES = 400;
 export const MAX_DEPTH = 2;
-const FIELDS = 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, webViewLink, size)';
+const FIELDS = 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, webViewLink, size, thumbnailLink)';
 
 const fail = (code) => Object.assign(new Error(code), { code });
 
@@ -95,7 +95,9 @@ async function timed(fetch, url, init, timeoutMs) {
 
 // A reader of folders: { email, list(folderId) }. One token for the reader's life (an edge
 // function's request), asked for on the first list.
-//   list(folderId) → { files: [{ name, mimeType, createdTime, modifiedTime, link, size, path }], truncated }
+//   list(folderId) → { files: [{ name, mimeType, createdTime, modifiedTime, link, size, path, thumb }], truncated }
+//   picture(thumb) → { type, bytes } | null: the small picture Google Drive made of a file (thumb: its
+//   thumbnailLink), about 360 px; null when Drive has none or it is not an image.
 // Throws a short code: no_access (not shared with the robot, or no such folder), auth (the key
 // was refused), timeout, unreachable, http_<status>.
 export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now(), timeoutMs = TIMEOUT_MS, subtle } = {}) {
@@ -152,6 +154,7 @@ export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now()
           const item = {
             name: String(f.name ?? ''), mimeType: String(f.mimeType ?? ''), createdTime: f.createdTime ?? null,
             modifiedTime: f.modifiedTime ?? null, link: f.webViewLink ?? null, size: f.size ? Number(f.size) : null, path: dir.path,
+            thumb: typeof f.thumbnailLink === 'string' ? f.thumbnailLink : null,
           };
           out.push(item);
           if (item.mimeType === FOLDER_MIME && dir.depth + 1 <= maxDepth) queue.push({ id: f.id, path: dir.path ? `${dir.path}/${item.name}` : item.name, depth: dir.depth + 1 });
@@ -164,8 +167,22 @@ export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now()
     }
     return { files: out, truncated };
   }
-  return { email: sa.email, list };
+  async function picture(thumb) {
+    let u;
+    try { u = new URL(String(thumb)); } catch { return null; }
+    // Only Google's own picture servers, never another address.
+    if (u.protocol !== 'https:' || !/(^|\.)(googleusercontent\.com|google\.com)$/.test(u.hostname)) return null;
+    const url = u.href.replace(/=s\d+$/, '=s360');
+    const res = await timed(fetch, url, { headers: { Authorization: `Bearer ${await getToken()}` } }, timeoutMs);
+    if (!res.ok) return null;
+    const type = String(res.headers.get('content-type') || '').split(';')[0].trim();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return bytes.length && bytes.length <= MAX_PICTURE ? { type, bytes } : null;
+  }
+  return { email: sa.email, list, picture };
 }
+const MAX_PICTURE = 56_000; // bytes: about 75,000 characters as text
 
 // What kind of file, by its type: 'folder', 'video', 'image', 'doc', 'other'.
 export function kindOf(mimeType) {

@@ -9,6 +9,10 @@
 //   POST { client_ids: [id, id] }    → 200 { samples: [{ id, name, business, videos: [{ name, link }] }] }
 //        up to 3 clients; for each, its newest finished videos (up to 3) from its Drive folder, read by
 //        the robot account (../_shared/drive.js: names and links only). A folder it cannot open: no videos.
+//   POST { thumbs_for: [id, id] }  → 200 { clients: [{ id, thumbs: ['data:image/jpeg;base64,…'] }] }
+//        for the CRM's tablet showcase (the owner, 20.11.2026: pictures of our videos on its field cards):
+//        up to 3 clients; for each, the pictures Google Drive made of its newest finished videos (up to 3).
+//        Never a video itself, a name or a link: only the small pictures.
 //   POST { showcase: true }          → 200 { clients: [{ id, name, business, reels: [{ title, link, posted_on }],
 //        pages: [{ network, username }] }] }
 //        for the field agents' showcase on a tablet (the owner, 12.11.2026): per client (archived ones left
@@ -25,6 +29,7 @@ import { serviceAccountOf, makeDrive, folderIdOf, fileClass } from '../_shared/d
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_CLIENTS = 3;
 export const VIDEOS_PER_CLIENT = 3;
+export const THUMBS_PER_CLIENT = 3;
 const MIN_KEY = 32;
 
 // Equal strings, in a time that does not depend on where they differ.
@@ -55,6 +60,22 @@ const PAGE_NETWORKS = ['instagram', 'tiktok', 'facebook'];
 export function pageHandle(username) {
   const u = String(username ?? '').trim().replace(/^@/, '');
   return /^[A-Za-z0-9._-]{2,60}$/.test(u) && !/^[0-9._-]+$/.test(u) ? u : null;
+}
+
+// A client's newest finished videos that Drive made a picture of.
+export function videoThumbs(files, max = THUMBS_PER_CLIENT) {
+  return (files || [])
+    .filter((f) => fileClass(f.mimeType, f.path) === 'video' && f.thumb)
+    .sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || '')))
+    .slice(0, max)
+    .map((f) => f.thumb);
+}
+
+// Bytes as base64 text (Deno and Node both have btoa).
+export function base64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -92,6 +113,34 @@ export function makeHandler(deps) {
         if (reels.length || pages.length) clients.push({ id: c.id, name: clean(c.name, 120), business: clean(c.business, 160) || null, reels, pages });
       }
       return json(200, { clients });
+    }
+
+    if (body.thumbs_for !== undefined) {
+      const tids = Array.isArray(body.thumbs_for) ? [...new Set(body.thumbs_for.map(String))] : [];
+      if (!tids.length || tids.length > MAX_CLIENTS || !tids.every((id) => UUID.test(id))) return json(400, { error: 'bad_ids' });
+      const tsa = serviceAccountOf(deps.env('GOOGLE_DRIVE_SERVICE_ACCOUNT'));
+      if (!tsa) return json(503, { error: 'drive_not_connected' });
+      const { data: rows, error: terr } = await db.from('clients').select('id, links, archived_at').in('id', tids);
+      if (terr) { log('sales-samples: clients failed'); return json(502, { error: 'db' }); }
+      const tdrive = makeDrive(tsa, { fetch: deps.fetch || globalThis.fetch });
+      const out = [];
+      for (const id of tids) {
+        const c = (rows || []).find((r) => r.id === id);
+        const folder = c && !c.archived_at ? folderIdOf(c.links?.drive) : null;
+        const thumbs = [];
+        if (folder) {
+          try {
+            for (const link of videoThumbs((await tdrive.list(folder, { maxFiles: 200 })).files)) {
+              const pic = await tdrive.picture(link).catch(() => null);
+              if (pic) thumbs.push(`data:${pic.type};base64,${base64(pic.bytes)}`);
+            }
+          } catch (e) {
+            log(`sales-samples: drive ${String(e?.code || 'error')}`);
+          }
+        }
+        out.push({ id, thumbs });
+      }
+      return json(200, { clients: out });
     }
 
     if (body.client_ids === undefined) {
