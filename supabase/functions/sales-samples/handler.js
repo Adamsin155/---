@@ -16,15 +16,25 @@
 //        its Instagram, TikTok and Facebook pages from the access list. Only the network and the user name are
 //        read there, never the password; a user name that is an e-mail or a phone (a login) is left out.
 //        Clients with neither are left out.
+//   POST { thumbs_for: [id, id] }  → 200 { clients: [{ id, thumbs: ['data:image/jpeg;base64,…'] }] }
+//        for the CRM's showcase (the owner, 20.11.2026: pictures of our videos on its field cards): up to 3
+//        clients; for each, the pictures Google Drive made of its newest finished videos (up to 3). Never a
+//        name or a link: only the small pictures.
+//   POST { clips_for: [id, id] }   → 200 { clients: [{ id, videos: [{ file, created }] }] }
+//        the same newest finished videos, by their Drive file id, for the CRM's nightly copy of them (the
+//        owner, 20.11.2026: our videos played on the showcase from Drive, not from Instagram).
+//   POST { video: fileId }         → 200 the video's bytes (a video file, 400 MB at most), for that copy.
+//   These three read files (READ_SCOPE): the pictures and the videos themselves, nothing else.
 //
 // The gate: the header x-crm-key equals the secret CRM_SAMPLES_KEY (the same value is the CRM's
 // STAFF_SAMPLES_KEY). Without the secret: 503, nothing is read. The Drive robot is the secret
 // GOOGLE_DRIVE_SERVICE_ACCOUNT, as for the drive function.
-import { serviceAccountOf, makeDrive, folderIdOf, fileClass } from '../_shared/drive.js';
+import { serviceAccountOf, makeDrive, folderIdOf, fileClass, READ_SCOPE } from '../_shared/drive.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_CLIENTS = 3;
 export const VIDEOS_PER_CLIENT = 3;
+export const THUMBS_PER_CLIENT = 3;
 const MIN_KEY = 32;
 
 // Equal strings, in a time that does not depend on where they differ.
@@ -55,6 +65,21 @@ const PAGE_NETWORKS = ['instagram', 'tiktok', 'facebook'];
 export function pageHandle(username) {
   const u = String(username ?? '').trim().replace(/^@/, '');
   return /^[A-Za-z0-9._-]{2,60}$/.test(u) && !/^[0-9._-]+$/.test(u) ? u : null;
+}
+
+// A client's newest finished videos (raw footage left out), newest first: the files themselves.
+export function newestVideos(files, max = VIDEOS_PER_CLIENT) {
+  return (files || [])
+    .filter((f) => fileClass(f.mimeType, f.path, f.name) === 'video')
+    .sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || '')))
+    .slice(0, max);
+}
+
+// Bytes as base64 text (Deno and Node both have btoa).
+export function base64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -92,6 +117,44 @@ export function makeHandler(deps) {
         if (reels.length || pages.length) clients.push({ id: c.id, name: clean(c.name, 120), business: clean(c.business, 160) || null, reels, pages });
       }
       return json(200, { clients });
+    }
+
+    // ── For the CRM's showcase: pictures and videos (20.11.2026) ─────────
+    if (body.thumbs_for !== undefined || body.clips_for !== undefined || body.video !== undefined) {
+      const msa = serviceAccountOf(deps.env('GOOGLE_DRIVE_SERVICE_ACCOUNT'));
+      if (!msa) return json(503, { error: 'drive_not_connected' });
+      const mdrive = makeDrive(msa, { fetch: deps.fetch || globalThis.fetch, scope: READ_SCOPE });
+      if (body.video !== undefined) {
+        const v = await mdrive.video(String(body.video)).catch(() => null);
+        if (!v) return json(404, { error: 'not_a_video' });
+        return new Response(v.body, { status: 200, headers: { 'Content-Type': v.type, 'Content-Length': String(v.size) } });
+      }
+      const mode = body.thumbs_for !== undefined ? 'thumbs' : 'clips';
+      const list = mode === 'thumbs' ? body.thumbs_for : body.clips_for;
+      const mids = Array.isArray(list) ? [...new Set(list.map(String))] : [];
+      if (!mids.length || mids.length > MAX_CLIENTS || !mids.every((id) => UUID.test(id))) return json(400, { error: 'bad_ids' });
+      const { data: mrows, error: merr } = await db.from('clients').select('id, links, archived_at').in('id', mids);
+      if (merr) { log('sales-samples: clients failed'); return json(502, { error: 'db' }); }
+      const out = [];
+      for (const id of mids) {
+        const c = (mrows || []).find((r) => r.id === id);
+        const folder = c && !c.archived_at ? folderIdOf(c.links?.drive) : null;
+        let files = [];
+        if (folder) {
+          try { files = newestVideos((await mdrive.list(folder, { maxFiles: 200 })).files); } catch (e) { log(`sales-samples: drive ${String(e?.code || 'error')}`); }
+        }
+        if (mode === 'clips') {
+          out.push({ id, videos: files.filter((f) => f.id).map((f) => ({ file: f.id, created: f.createdTime || null })) });
+          continue;
+        }
+        const thumbs = [];
+        for (const f of files.filter((x) => x.thumb).slice(0, THUMBS_PER_CLIENT)) {
+          const pic = await mdrive.picture(f.thumb).catch(() => null);
+          if (pic) thumbs.push(`data:${pic.type};base64,${base64(pic.bytes)}`);
+        }
+        out.push({ id, thumbs });
+      }
+      return json(200, { clients: out });
     }
 
     if (body.client_ids === undefined) {

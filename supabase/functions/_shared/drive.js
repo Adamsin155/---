@@ -29,7 +29,7 @@ export const TIMEOUT_MS = 12000;
 // At most this many files from one client (all the subfolders together), two folder levels down.
 export const MAX_FILES = 400;
 export const MAX_DEPTH = 2;
-const FIELDS = 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, webViewLink, size)';
+const FIELDS = 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, webViewLink, size, thumbnailLink)';
 
 const fail = (code) => Object.assign(new Error(code), { code });
 
@@ -159,6 +159,7 @@ export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now()
           const item = {
             id: f.id ?? null, name: String(f.name ?? ''), mimeType: String(f.mimeType ?? ''), createdTime: f.createdTime ?? null,
             modifiedTime: f.modifiedTime ?? null, link: f.webViewLink ?? null, size: f.size ? Number(f.size) : null, path: dir.path,
+            thumb: typeof f.thumbnailLink === 'string' ? f.thumbnailLink : null,
           };
           out.push(item);
           if (item.mimeType === FOLDER_MIME && dir.depth + 1 <= maxDepth) queue.push({ id: f.id, path: dir.path ? `${dir.path}/${item.name}` : item.name, depth: dir.depth + 1 });
@@ -185,8 +186,39 @@ export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now()
     if (bytes.length > maxBytes) throw fail('too_big');
     return bytes;
   }
-  return { email: sa.email, list, download };
+  // The small picture Google Drive made of a file (its thumbnailLink), about 360 px, from Google's own
+  // servers only: { type, bytes } | null (none, not an image, too big). A reader made with READ_SCOPE only.
+  async function picture(thumb) {
+    if (scope !== READ_SCOPE) throw fail('no_read_scope');
+    let u;
+    try { u = new URL(String(thumb)); } catch { return null; }
+    if (u.protocol !== 'https:' || !/(^|\.)(googleusercontent\.com|google\.com)$/.test(u.hostname)) return null;
+    const res = await timed(fetch, u.href.replace(/=s\d+$/, '=s360'), { headers: { Authorization: `Bearer ${await getToken()}` } }, timeoutMs);
+    if (!res.ok) return null;
+    const type = String(res.headers.get('content-type') || '').split(';')[0].trim();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return bytes.length && bytes.length <= MAX_PICTURE ? { type, bytes } : null;
+  }
+  // A video file's bytes, streamed (never held whole), for the sales CRM's nightly copy of our videos
+  // (20.11.2026): { type, size, body } | null when it is not a video or is bigger than maxBytes. A reader made
+  // with READ_SCOPE only.
+  async function video(fileId, { maxBytes = 400_000_000 } = {}) {
+    if (scope !== READ_SCOPE) throw fail('no_read_scope');
+    if (!/^[A-Za-z0-9_-]{10,80}$/.test(String(fileId))) return null;
+    const auth = { Authorization: `Bearer ${await getToken()}` };
+    const meta = await timed(fetch, `${FILES_URL}/${fileId}?fields=mimeType,size,trashed&supportsAllDrives=true`, { headers: auth }, timeoutMs);
+    if (!meta.ok) return null;
+    const m = await meta.json().catch(() => ({}));
+    const size = Number(m.size) || 0;
+    if (m.trashed || !String(m.mimeType || '').startsWith('video/') || !size || size > maxBytes) return null;
+    const res = await fetch(`${FILES_URL}/${fileId}?alt=media&supportsAllDrives=true`, { headers: auth });
+    if (!res.ok || !res.body) return null;
+    return { type: m.mimeType, size, body: res.body };
+  }
+  return { email: sa.email, list, download, picture, video };
 }
+const MAX_PICTURE = 56_000; // bytes: about 75,000 characters as text
 
 // What kind of file ('folder', 'video', 'image', 'doc', 'other') and what it is to the office
 // ('graphic', 'raw', 'video', 'other'): app/drive-class.js, shared with the app (17.11.2026).
