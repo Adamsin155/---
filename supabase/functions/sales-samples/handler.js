@@ -13,6 +13,10 @@
 //        for the CRM's tablet showcase (the owner, 20.11.2026: pictures of our videos on its field cards):
 //        up to 3 clients; for each, the pictures Google Drive made of its newest finished videos (up to 3).
 //        Never a video itself, a name or a link: only the small pictures.
+//   POST { clips_for: [id, id] }   → 200 { clients: [{ id, videos: [{ file, created }] }] }
+//        the same newest finished videos (up to 3), by their Drive file id, for the CRM's nightly copy of them
+//        (the owner, 20.11.2026: our videos played on the showcase, from Drive, not from Instagram).
+//   POST { video: fileId }         → 200 the video's bytes (a video file, 400 MB at most), for that copy.
 //   POST { showcase: true }          → 200 { clients: [{ id, name, business, reels: [{ title, link, posted_on }],
 //        pages: [{ network, username }] }] }
 //        for the field agents' showcase on a tablet (the owner, 12.11.2026): per client (archived ones left
@@ -113,6 +117,40 @@ export function makeHandler(deps) {
         if (reels.length || pages.length) clients.push({ id: c.id, name: clean(c.name, 120), business: clean(c.business, 160) || null, reels, pages });
       }
       return json(200, { clients });
+    }
+
+    if (body.clips_for !== undefined || body.video !== undefined) {
+      const csa = serviceAccountOf(deps.env('GOOGLE_DRIVE_SERVICE_ACCOUNT'));
+      if (!csa) return json(503, { error: 'drive_not_connected' });
+      const cdrive = makeDrive(csa, { fetch: deps.fetch || globalThis.fetch });
+      if (body.video !== undefined) {
+        const v = await cdrive.video(String(body.video)).catch(() => null);
+        if (!v) return json(404, { error: 'not_a_video' });
+        return new Response(v.body, { status: 200, headers: { 'Content-Type': v.type, 'Content-Length': String(v.size) } });
+      }
+      const cids = Array.isArray(body.clips_for) ? [...new Set(body.clips_for.map(String))] : [];
+      if (!cids.length || cids.length > MAX_CLIENTS || !cids.every((id) => UUID.test(id))) return json(400, { error: 'bad_ids' });
+      const { data: crows, error: cerr } = await db.from('clients').select('id, links, archived_at').in('id', cids);
+      if (cerr) { log('sales-samples: clients failed'); return json(502, { error: 'db' }); }
+      const out = [];
+      for (const id of cids) {
+        const c = (crows || []).find((r) => r.id === id);
+        const folder = c && !c.archived_at ? folderIdOf(c.links?.drive) : null;
+        let videos = [];
+        if (folder) {
+          try {
+            videos = (await cdrive.list(folder, { maxFiles: 200 })).files
+              .filter((f) => fileClass(f.mimeType, f.path) === 'video' && f.id)
+              .sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || '')))
+              .slice(0, VIDEOS_PER_CLIENT)
+              .map((f) => ({ file: f.id, created: f.createdTime || null }));
+          } catch (e) {
+            log(`sales-samples: drive ${String(e?.code || 'error')}`);
+          }
+        }
+        out.push({ id, videos });
+      }
+      return json(200, { clients: out });
     }
 
     if (body.thumbs_for !== undefined) {

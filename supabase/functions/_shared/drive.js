@@ -154,7 +154,7 @@ export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now()
           const item = {
             name: String(f.name ?? ''), mimeType: String(f.mimeType ?? ''), createdTime: f.createdTime ?? null,
             modifiedTime: f.modifiedTime ?? null, link: f.webViewLink ?? null, size: f.size ? Number(f.size) : null, path: dir.path,
-            thumb: typeof f.thumbnailLink === 'string' ? f.thumbnailLink : null,
+            thumb: typeof f.thumbnailLink === 'string' ? f.thumbnailLink : null, id: typeof f.id === 'string' ? f.id : null,
           };
           out.push(item);
           if (item.mimeType === FOLDER_MIME && dir.depth + 1 <= maxDepth) queue.push({ id: f.id, path: dir.path ? `${dir.path}/${item.name}` : item.name, depth: dir.depth + 1 });
@@ -180,7 +180,21 @@ export function makeDrive(sa, { fetch = globalThis.fetch, now = () => Date.now()
     const bytes = new Uint8Array(await res.arrayBuffer());
     return bytes.length && bytes.length <= MAX_PICTURE ? { type, bytes } : null;
   }
-  return { email: sa.email, list, picture };
+  // A video file's bytes, streamed (never held whole): { type, size, body } | null when it is not a video or
+  // is bigger than maxBytes.
+  async function video(fileId, { maxBytes = 400_000_000 } = {}) {
+    if (!/^[A-Za-z0-9_-]{10,80}$/.test(String(fileId))) return null;
+    const auth = { Authorization: `Bearer ${await getToken()}` };
+    const meta = await timed(fetch, `${FILES_URL}/${fileId}?fields=mimeType,size,trashed&supportsAllDrives=true`, { headers: auth }, timeoutMs);
+    if (!meta.ok) return null;
+    const m = await meta.json().catch(() => ({}));
+    const size = Number(m.size) || 0;
+    if (m.trashed || !String(m.mimeType || '').startsWith('video/') || !size || size > maxBytes) return null;
+    const res = await fetch(`${FILES_URL}/${fileId}?alt=media&supportsAllDrives=true`, { headers: auth });
+    if (!res.ok || !res.body) return null;
+    return { type: m.mimeType, size, body: res.body };
+  }
+  return { email: sa.email, list, picture, video };
 }
 const MAX_PICTURE = 56_000; // bytes: about 75,000 characters as text
 

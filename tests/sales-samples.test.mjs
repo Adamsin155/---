@@ -174,3 +174,38 @@ test('thumbs: three clients at most, ids only', async () => {
   assert.equal((await h.handle(post({ thumbs_for: ['x'] }))).status, 400);
   assert.equal((await h.handle(post({ thumbs_for: [] }))).status, 400);
 });
+
+// The CRM's nightly copy of our videos for the showcase (20.11.2026).
+test('clips: the newest finished videos by file id; a video streamed, anything else refused', async () => {
+  const files = {
+    FolderA123456: [
+      { id: 'vid_old_123456', name: 'old.mp4', mimeType: 'video/mp4', createdTime: '2026-09-01T00:00:00Z' },
+      { id: 'vid_new_123456', name: 'new.mp4', mimeType: 'video/mp4', createdTime: '2026-10-01T00:00:00Z' },
+      { id: 'img_123456789', name: 'logo.png', mimeType: 'image/png', createdTime: '2026-10-02T00:00:00Z' },
+    ],
+  };
+  const meta = { vid_new_123456: { mimeType: 'video/mp4', size: '4' }, img_123456789: { mimeType: 'image/png', size: '4' }, vid_big_123456: { mimeType: 'video/mp4', size: '999999999' } };
+  const fetch = async (url) => {
+    if (url === TOKEN_URL) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }));
+    const u = new URL(url);
+    const m = /\/files\/([^/?]+)$/.exec(u.pathname);
+    if (m) {
+      if (u.searchParams.get('alt') === 'media') return new Response(new Uint8Array([1, 2, 3, 4]), { headers: { 'content-type': 'video/mp4' } });
+      return meta[m[1]] ? new Response(JSON.stringify(meta[m[1]])) : new Response('{}', { status: 404 });
+    }
+    const id = /'([^']+)' in parents/.exec(u.searchParams.get('q'))[1];
+    return files[id] ? new Response(JSON.stringify({ files: files[id] })) : new Response('{}', { status: 404 });
+  };
+  const db = fakeClient({ clients: CLIENTS });
+  const handle = makeHandler({ env: env(), createClient: () => db, fetch });
+  let r = await handle(post({ clips_for: [A, C] }));
+  assert.deepEqual((await r.json()).clients, [
+    { id: A, videos: [{ file: 'vid_new_123456', created: '2026-10-01T00:00:00Z' }, { file: 'vid_old_123456', created: '2026-09-01T00:00:00Z' }] },
+    { id: C, videos: [] },
+  ]);
+  r = await handle(post({ video: 'vid_new_123456' }));
+  assert.equal(r.status, 200);
+  assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [1, 2, 3, 4]);
+  for (const bad of ['img_123456789', 'vid_big_123456', '../x', 'nope_12345678']) assert.equal((await handle(post({ video: bad }))).status, 404, bad);
+  assert.equal((await handle(post({ video: 'vid_new_123456' }, 'x'.repeat(48)))).status, 401, 'the key, as for everything');
+});
