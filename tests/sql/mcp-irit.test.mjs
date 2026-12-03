@@ -45,20 +45,25 @@ test('the file: only replaces, the people are MCP_PEOPLE, runs twice', async () 
   assert.equal(SQL.match(/\b(drop|delete|truncate|insert into public\.mcp_access \(email, enabled, updated_by\)\s+select)/gi), null);
   const lists = [...SQL.matchAll(/s\.person in \(([^)]*)\)/g)].map((m) => m[1].replace(/['\s]/g, '').split(','));
   assert.equal(lists.length, 3);
-  for (const l of lists) assert.deepEqual(l, MCP_PEOPLE);
-  await db.exec(migrationSql(FILE));
+  for (const l of lists) assert.deepEqual(l, ['lior', 'ofir', 'irit']); // as it was on 17.11.2026
+  // Since 3.12.2026 the newest file holds the people (Ilai too): equal to MCP_PEOPLE.
+  const NEW = readFileSync(new URL('../../supabase/migrations/20261227100000_mcp_ilai_gantt.sql', import.meta.url), 'utf8');
+  const now = [...NEW.matchAll(/s\.person in \(([^)]*)\)/g)].map((m) => m[1].replace(/['\s]/g, '').split(','));
+  assert.equal(now.length, 3);
+  for (const l of now) assert.deepEqual(l, MCP_PEOPLE);
 });
 
 test('Irit starts off; an owner switches her on and off; the rest stay outside', async () => {
   for (const who of ['owner', 'lior', 'ofir']) assert.equal(await allowed(who), true, who);
-  for (const who of ['irit', 'ilai', 'anna']) assert.equal(await allowed(who), false, who);
+  for (const who of ['irit', 'ilai', 'anna']) assert.equal(await allowed(who), false, who); // Ilai: one of the people since 3.12.2026, off
   // The owner's card lists her (off).
   const people = await tryAs('owner', 'select person, enabled from public.mcp_people()');
   assert.deepEqual(people.filter((p) => p.person === 'irit'), [{ person: 'irit', enabled: false }]);
-  assert.ok(!people.some((p) => ['ilai', 'anna'].includes(p.person)));
+  assert.deepEqual(people.filter((p) => p.person === 'ilai'), [{ person: 'ilai', enabled: false }]);
+  assert.ok(!people.some((p) => p.person === 'anna'));
   // Only an owner turns the switch; never for someone outside it.
   assert.match((await tryAs('lior', 'select public.mcp_set_access($1, true)', [users.irit.email])).error, /not allowed/);
-  assert.match((await tryAs('owner', 'select public.mcp_set_access($1, true)', [users.ilai.email])).error, /not one of the people/);
+  assert.match((await tryAs('owner', 'select public.mcp_set_access($1, true)', [users.anna.email])).error, /not one of the people/);
   assert.ok(!(await tryAs('owner', 'select public.mcp_set_access($1, true)', [users.irit.email])).error);
   assert.equal(await allowed('irit'), true);
   assert.ok(!(await tryAs('owner', 'select public.mcp_set_access($1, false)', [users.irit.email])).error);

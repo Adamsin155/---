@@ -159,7 +159,7 @@ test('ping, unknown methods, tools/list', async () => {
     assert.equal(t.inputSchema.type, 'object', t.name);
     assert.equal(t.input_schema, undefined, t.name);
     // create_contract (23.11.2026) is the only one of Ofir's that writes: the contract, after a yes.
-    assert.equal(t.annotations.readOnlyHint, t.name !== 'create_contract', t.name);
+    assert.equal(t.annotations.readOnlyHint, t.name !== 'create_contract' && !t.name.startsWith('gantt_'), t.name);
     assert.equal(typeof t.description, 'string');
   }
   assert.equal(MCP_READ_TOOLS.length, TOOLS.length, 'all of ask\'s tools, drive_files too');
@@ -294,13 +294,14 @@ test('when Supabase cannot be asked: no entry, no details', async () => {
 });
 
 // ── Who ────────────────────────────────────────
-test('the rule of who: the owners, Lior, Ofir and Irit (17.11.2026); anything unclear is a no', () => {
-  assert.deepEqual(MCP_PEOPLE, ['lior', 'ofir', 'irit']);
+test('the rule of who: the owners, Lior, Ofir and Irit (17.11.2026), Ilai (3.12.2026); anything unclear is a no', () => {
+  assert.deepEqual(MCP_PEOPLE, ['lior', 'ofir', 'irit', 'ilai']);
+  assert.equal(mayUseMcp({ office: true, person: 'ilai' }), true);
   assert.equal(mayUseMcp({ office: true, person: null }), true);
   assert.equal(mayUseMcp({ office: true, person: 'lior' }), true);
   assert.equal(mayUseMcp({ office: true, person: 'ofir' }), true);
   assert.equal(mayUseMcp({ office: true, person: 'irit' }), true);
-  for (const x of [{ office: true, person: 'ilai' }, { office: true, person: 'amit' }, { office: false, person: null }, { office: false, person: 'lior' }, { office: false, person: 'irit' }, { office: 'true', person: null }, {}, undefined]) assert.equal(mayUseMcp(x), false, JSON.stringify(x));
+  for (const x of [{ office: true, person: 'amit' }, { office: false, person: null }, { office: false, person: 'lior' }, { office: false, person: 'irit' }, { office: 'true', person: null }, {}, undefined]) assert.equal(mayUseMcp(x), false, JSON.stringify(x));
 });
 
 test('Irit (17.11.2026): off until an owner switches her on; then she reads and drafts, and has no write tool', async () => {

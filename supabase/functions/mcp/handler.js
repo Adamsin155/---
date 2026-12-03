@@ -32,7 +32,16 @@ import { canBuildQuote } from '../_shared/app/manager-rules.js';
 import { mayUseMcp } from '../_shared/app/mcp-logic.js';
 import { MONEY_RPC, MONEY_RPC_BEFORE } from '../_shared/app/ask-logic.js';
 import { DRAFT_TOOL, DRAFT_SCHEMA, DRAFT_ERRORS, draftDescription, draftAnswer } from '../_shared/app/mcp-draft.js';
-import { MCP_WRITE_TOOLS, WRITE_NAMES, runWrite, guardWrite, mayWrite, CONTRACT_TOOL, MCP_CONTRACT_TOOL } from './write-tools.js';
+import { MCP_WRITE_TOOLS, WRITE_NAMES, runWrite, guardWrite, mayWrite, CONTRACT_TOOL, MCP_CONTRACT_TOOL, GANTT_NAMES, MCP_GANTT_TOOLS, ILAI_TOOL_NAMES } from './write-tools.js';
+// The content Gantt's tools (3.12.2026, docs/ops.md, section 156): whoever edits the Gantt in the app
+// (the owners, Ilai, Irit, Ofir, Lior: public.can_edit_gantt()); Ilai also marks his own protocol
+// items and closes his own tasks (the write tools limit him by ctx.person).
+const GANTT_PEOPLE = ['ilai', 'irit', 'ofir', 'lior'];
+const editsGantt = (viewer, owner) => owner || GANTT_PEOPLE.includes(viewer.me);
+// Ilai's copies of the two owner tools: the same tools, said to him.
+const ILAI_TOOLS = MCP_WRITE_TOOLS.filter((t) => ILAI_TOOL_NAMES.has(t.name)).map((t) => ({
+  ...t, description: t.description.replace('Owner only. ', '').replace(/the owner/g, 'the person') + ' Only the person own protocol items and own tasks.',
+}));
 
 export const LATEST_VERSION = '2025-11-25';
 export const VERSIONS = [LATEST_VERSION, '2025-06-18', '2025-03-26'];
@@ -77,6 +86,7 @@ const FROM_ASK = /^(You answer questions|Answer in Hebrew|Passwords and|When the
 export const INSTRUCTIONS = [
   ...SYSTEM.split('\n').filter((line) => FROM_ASK.test(line)),
   'The tools read the system with the rights of the person connected: what they cannot see is simply missing.',
+  'A client content Gantt (when those tools are listed): "build me a Gantt for X" is gantt_build (the template), then gantt_add_rows for the videos and graphics the person describes, then gantt_pull_drive for the Drive links; always end with the gantt_link the tool gave.',
   `A closed deal: when the person wants the contract, use ${CONTRACT_TOOL.name}: set the package choices from the deal, take the client's details from what the person wrote (ask for the name or the business and the company id when missing), show the preview, and create it only after a yes. ${DRAFT_TOOL} only when the person asks for a draft to finish on the builder; then give its link inside a code block, whole, so it is not cut.`,
   'Tools that change the system: call each first with dry_run: true, show the person the Hebrew preview as it is, and call again with dry_run: false only after they say yes to it. Never ask for or pass on phones, emails or ids, except the client\'s own details for create_contract.',
 ].join('\n');
@@ -220,7 +230,7 @@ export function makeHandler(deps) {
     // What goes into mcp_usage as the tool: a name of ours, never words the caller made up.
     const isCall = hasId && msg.method === 'tools/call';
     const asked = isCall && hasFields(msg.params) ? msg.params.name : null;
-    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
+    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
 
     // A light limit for each person, before the database is asked anything.
     if (hasId && !allow(user.id, now())) {
@@ -267,7 +277,7 @@ export function makeHandler(deps) {
       case 'ping':
         return rpcResult(id, {});
       case 'tools/list':
-        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : [])] });
+        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : [])] });
       case 'tools/call': {
         const args = hasFields(msg.params) ? msg.params.arguments ?? {} : null;
         if (!hasFields(msg.params) || typeof asked !== 'string' || !hasFields(args)) {
@@ -278,8 +288,12 @@ export function makeHandler(deps) {
           await keepUsage(user.email, 'unknown', 'unknown_tool');
           return rpcError(200, id, E.PARAMS, 'unknown tool');
         }
-        const out = WRITE_NAMES.has(toolName) || toolName === CONTRACT_TOOL.name
-          ? await callWrite({ userClient, owner: toolName === CONTRACT_TOOL.name ? canBuildQuote(viewer) : owner, token, gateKey: await gateKeyOf(), deps, now, baseUrl: baseUrl() }, toolName, args)
+        // Who may run a writing tool: the owners all; whoever builds contracts create_contract; the
+        // Gantt's editors the Gantt's tools; Ilai his two (as himself: ctx.person).
+        const ilaiOwn = !owner && viewer.me === 'ilai' && ILAI_TOOL_NAMES.has(toolName);
+        const mayRun = toolName === CONTRACT_TOOL.name ? canBuildQuote(viewer) : GANTT_NAMES.has(toolName) ? editsGantt(viewer, owner) : owner || ilaiOwn;
+        const out = WRITE_NAMES.has(toolName) || GANTT_NAMES.has(toolName) || toolName === CONTRACT_TOOL.name
+          ? await callWrite({ userClient, owner: mayRun, person: owner ? null : viewer.me, token, gateKey: await gateKeyOf(), deps, now, baseUrl: baseUrl() }, toolName, args)
           : toolName === DRAFT_TOOL
             ? callDraft(viewer, args)
             : toolName === FOLDERS_TOOL.name || (toolName === 'drive_files' && owner && folderIdOf(args?.client) && /drive.google.com/.test(String(args?.client)))
@@ -313,7 +327,7 @@ async function callRead({ userClient, viewer, seesMoney, deps, now }, name, args
 // then canBuildQuote, as the caller passes it): with the person's own client (the gate's key on it), the
 // database deciding the rest. The contract goes to create-quote, the builder's own function, with the
 // same token and the key (that function takes a connected app's token only so: an owner's, via this one).
-async function callWrite({ userClient, owner, token, gateKey, deps, now, baseUrl }, name, args) {
+async function callWrite({ userClient, owner, person = null, token, gateKey, deps, now, baseUrl }, name, args) {
   if (!owner) return { text: JSON.stringify({ error: WRITE_REFUSED, code: 'not_allowed' }), isError: true, code: 'not_allowed' };
   const createQuote = async (body) => {
     try {
@@ -331,7 +345,7 @@ async function callWrite({ userClient, owner, token, gateKey, deps, now, baseUrl
   // The Drive (read-only, names only): "כל הסרטונים הועלו לדרייב" is marked only when the folder has them.
   const sa = serviceAccountOf(deps.env('GOOGLE_DRIVE_SERVICE_ACCOUNT'));
   const drive = sa ? makeDrive(sa, { fetch: deps.fetch || globalThis.fetch }) : null;
-  return runWrite({ db: guardWrite(userClient), now: () => new Date(now()), createQuote, drive }, name, args);
+  return runWrite({ db: guardWrite(userClient), now: () => new Date(now()), createQuote, drive, person }, name, args);
 }
 
 // The owners only (11.11.2026): the folders inside one Drive folder (names and links), so the

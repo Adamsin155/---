@@ -5597,3 +5597,11 @@ Claude יראה פסקה של "מה ישתנה". עונים "כן" ורק אז �
 - **בכרטיס:** "שם לחשבונית" ליד הח.פ כשיש, ושדה שלו ב"עריכת פרטים".
 - בדיקות: tests/sql/autofill-client.test.mjs, tests/batch-2710-e2e.mjs (הקלדה מקש־מקש באייפון).
 - tests/intake-e2e.mjs שלב 10 ("עם מי מצלמים") נכשל גם על הגרסה החיה לפני השינוי: בדיקה ישנה, לא מהשינוי הזה.
+
+## 156. Claude לעילאי, וגאנט התוכן מ־Claude (הבעלים, 3.12.2026)
+- **עילאי** אחד מאנשי החיבור (app/mcp-logic.js MCP_PEOPLE; mcp_allowed, mcp_people, mcp_set_access). מתחיל כבוי: בעלים מדליק אותו בכרטיס Claude בעמוד הצוות.
+- **כלי הגאנט** (supabase/functions/mcp/write-tools.js GANTT_TOOLS), למי שעורך את הגאנט באפליקציה ומחובר (הבעלים, עילאי, עירית, אופיר, ליאור; can_edit_gantt): gantt_build (התבנית, הוספה בלבד), gantt_add_rows (שורות "ככה וככה", ממוספרות אחרי הקיימות), gantt_update_rows (שורה אחת לכל שינוי לפי יום/סוג/מספר; סטטוס, תאריך, שעה, קישור, כותרת; פוסט של Metricool שומר את התאריך שלו), gantt_pull_drive (כמו "משיכת קישורים מהדרייב": קישור רק לשורה ריקה). dry_run קודם; כל תשובה נגמרת בקישור לגאנט. שום דבר לא נמחק.
+- **של עילאי עצמו:** mark_protocol_item ו־close_task, רק פריטים שלו ומשימות שלו (ctx.person).
+- **במסד** (supabase/migrations/20261227100000_mcp_ilai_gantt.sql, mcp_request_gate): POST/PATCH ‎/client_gantt למי ש־can_edit_gantt(); לעילאי POST/DELETE ‎/protocol_checks, PATCH ‎/client_tasks, rpc staff_task_done וקריאות השומרים.
+- בדיקות: tests/mcp-gantt.test.mjs, tests/sql/mcp-ilai-gantt.test.mjs, tests/sql/mcp-irit.test.mjs, tests/mcp.test.mjs, tests/mcp-e2e.mjs (דף ההסכמה: 6 שורות).
+- **מחוץ לתחום (אפשרות ב'):** תזמון פוסטים ב־Metricool עצמו מ־Claude.

@@ -26,7 +26,9 @@
 import { PEOPLE, PROCESSES, CHARACTERIZERS, FORMER_PEOPLE, EDITORS, CLIENT_STATUS, TEAM_PEOPLE, SHOOT_TYPES, PHOTOGRAPHERS, isSilent, isGraphics } from '../_shared/app/protocol.js';
 import { clientState, blockers, isResolved, WAIT, WAITED, endWaitNote, roundsOf } from '../_shared/app/protocol-logic.js';
 import { guardOf, formOf, guardVerdict, ganttFacts, roundOfKey } from '../_shared/app/mark-guard-rules.js';
-import { GANTT_KINDS } from '../_shared/app/gantt-template.js';
+import { GANTT_KINDS, TEMPLATE_VERSION } from '../_shared/app/gantt-template.js';
+import { generatePlan, planDiff, planFrom, contractEndKey, addDays } from '../_shared/app/gantt-logic.js';
+import { matchFiles } from '../_shared/app/drive-links.js';
 import { folderItemOf } from '../_shared/app/qa-logic.js';
 import { validateTask, ASSIGNEES } from '../_shared/app/staff-tasks-logic.js';
 import { GFX_LABEL } from '../_shared/app/gfx-auto-logic.js';
@@ -54,11 +56,13 @@ export const WRITE_GATE = {
     'date_change_note', 'photographer_taken', 'photographer_taken_by', 'clients_private', 'clients_contact', 'deal_take',
   ],
 };
+// The Gantt's editors (3.12.2026): the content Gantt's rows (the table's own policy, can_edit_gantt).
+WRITE_GATE.gantt = { insert: ['client_gantt'], update: ['client_gantt'] };
 const READ_TABLES = ['clients', 'client_tasks', 'staff_tasks', 'protocol_checks', 'client_gantt', 'client_files', 'deal_requests', ...WRITE_GATE.read];
 
 // The person's client with only these tables, these operations and these rpcs (as guardDb for the reads).
 export function guardWrite(client) {
-  const allowed = (table, op) => (op === 'select' ? READ_TABLES : WRITE_GATE[op] || []).includes(table);
+  const allowed = (table, op) => (op === 'select' ? READ_TABLES : [...(WRITE_GATE[op] || []), ...(WRITE_GATE.gantt[op] || [])]).includes(table);
   return {
     from(table) {
       const q = client.from(table);
@@ -191,6 +195,8 @@ async function markItem(ctx, a) {
   const checks = await checksOf(ctx, client.id);
   const list = itemsOf(client, checks, now);
   const { proc, item } = itemFrom(list, a.item);
+  // Not an owner (Ilai, 3.12.2026): only the items that are his.
+  if (ctx.person && !(item.owners || []).includes(ctx.person)) refuse(`הפריט "${item.label}" לא שלך: מסמנים רק פריטים שלך בפרוטוקול.`, 'not_yours');
   const cur = checks[item.key] && isResolved(item, checks[item.key], now) ? checks[item.key].state : null;
   const note = a.note === undefined || a.note === null ? '' : textOf(a.note, ITEM_NOTE_MAX);
   if (note.length > ITEM_NOTE_MAX) refuse(`ההערה עד ${ITEM_NOTE_MAX} תווים.`, 'bad_input');
@@ -462,10 +468,11 @@ async function closeTaskTool(ctx, a) {
     });
   }
   const t = found[0];
+  if (ctx.person && t.person !== ctx.person) refuse('אפשר לסגור כאן רק משימות שלך.', 'not_yours');
   const head = `"${String(t.text).slice(0, 160)}" (${personName(t.person)}${t.client ? `, ${t.client}` : ''})`;
   if (t.kind === 'staff') {
     // The database: only the assignee marks a task done; the owners cancel one (it stops the reminders).
-    const mine = t.person === 'owner';
+    const mine = t.person === (ctx.person || 'owner');
     const preview = mine ? `המשימה שלך ${head} תסומן ״בוצע״, והתזכורות ייעצרו.` : `המשימה המיידית ${head} תבוטל, והתזכורות ל${personName(t.person)} ייעצרו. (״בוצע״ מסמן רק מי שקיבל אותה; הבעלים מבטלים.)`;
     if (a.dry_run !== false) return { preview };
     await wrote(ctx.db.rpc(mine ? 'staff_task_done' : 'staff_task_cancel', { p_id: t.id }));
@@ -677,6 +684,161 @@ async function createContractTool(ctx, a) {
   };
 }
 
+// ── 8. The content Gantt from Claude (the owner, 3.12.2026; docs/ops.md, section 156) ──
+// Ilai (and whoever edits the Gantt in the app: the owners, Irit, Ofir, Lior) asks his Claude to build
+// a client's Gantt, add rows "like this", update rows, and pull the links from the client's Drive
+// folder, and gets the Gantt's link back. The same rules as gantt.html: the template's rows
+// (generatePlan, insert only: nothing moved or removed), the Drive's dated files (matchFiles: a link
+// only into an empty row, never over a link; new numbered rows for dated files), with the person's
+// own token (public.can_edit_gantt() in the table's policy). Nothing is deleted. dry_run first.
+const GANTT_COLS = 'id, client_id, key, kind, title, day, time_il, month, num, internal, state, link, note, edited, created_at, mc_post_id';
+const ADD_KINDS = ['video', 'graphic', 'story', 'collab', 'highlight', 'custom'];
+const SET_STATES = ['planned', 'scheduled', 'posted', 'skipped'];
+const STATE_WORDS = { planned: 'מתוכנן', scheduled: 'תוזמן', posted: 'עלה', skipped: 'דולג', error: 'שגיאה' };
+const ganttLink = (client) => `${DRAFT_SITE}gantt.html?id=${encodeURIComponent(client.id)}`;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const dmText = (key) => `${Number(key.slice(8))}.${Number(key.slice(5, 7))}`;
+const kindWord = (k) => GANTT_KINDS[k]?.label || k;
+async function ganttRows(ctx, clientId) {
+  return rows(ctx.db.from('client_gantt').select(GANTT_COLS).eq('client_id', clientId).order('day').limit(3000));
+}
+const todayKey = (ctx) => dayKeyIL(ctx.now());
+
+// "יצירת הגאנט מהתבנית": the template's rows that are not there yet (shoot days, reports, the
+// month's plan, renewal, stories…; videos and graphics come from Metricool and the Drive).
+async function ganttBuildTool(ctx, a) {
+  const client = await clientOf(ctx, a.client);
+  const have = await ganttRows(ctx, client.id);
+  const plan = generatePlan(client, undefined, { today: have.length ? planFrom(have, ctx.now()) : todayKey(ctx) });
+  if (plan.error) refuse('חסר תאריך החתימה בכרטיס הלקוח: הגאנט נבנה ממנו.', 'no_deal');
+  const diff = planDiff(have, plan.entries);
+  const add = diff.insert;
+  const link = ganttLink(client);
+  if (!add.length) return { done: `הגאנט של ${label(client)} כבר כולל את כל הפריטים של התבנית. ${link}`, gantt_link: link };
+  const kinds = {};
+  for (const e of add) kinds[kindWord(e.kind)] = (kinds[kindWord(e.kind)] || 0) + 1;
+  const preview = `בגאנט של ${label(client)} יתווספו ${add.length} פריטים מהתבנית, מ־${dmText(add[0].day)} עד ${dmText(add[add.length - 1].day)}: ${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(', ')}. מה שכבר בגאנט לא זז ולא נמחק. סרטונים וגרפיקות לא נוצרים מהתבנית: מוסיפים אותם (gantt_add_rows) או מושכים מהדרייב (gantt_pull_drive).`;
+  if (a.dry_run !== false) return { preview };
+  const up = add.map((e) => ({ client_id: client.id, key: e.key, kind: e.kind, title: e.title, day: e.day, time_il: e.time_il ?? null, month: e.month ?? null, num: e.num ?? null, internal: !!e.internal, edited: false, template_version: TEMPLATE_VERSION }));
+  await wrote(ctx.db.from('client_gantt').insert(up, { onConflict: 'client_id,key', ignoreDuplicates: true }).select('id'));
+  return { done: `נוספו ${add.length} פריטים לגאנט של ${label(client)}.`, gantt_link: link };
+}
+
+// Rows "like this": each { kind, day, time?, title?, num?, link?, state? }.
+function rowsFrom(list) {
+  if (!Array.isArray(list) || !list.length) refuse('צריך רשימת שורות (rows).', 'bad_input');
+  if (list.length > 120) refuse('עד 120 שורות בפעם אחת.', 'bad_input');
+  return list.map((r, i) => {
+    if (!r || typeof r !== 'object') refuse(`שורה ${i + 1} לא תקינה.`, 'bad_input');
+    const kind = String(r.kind || '');
+    if (!ADD_KINDS.includes(kind)) refuse(`שורה ${i + 1}: הסוג הוא אחד מ: ${ADD_KINDS.join(', ')}.`, 'bad_input');
+    if (!DAY.test(String(r.day || ''))) refuse(`שורה ${i + 1}: התאריך בפורמט YYYY-MM-DD.`, 'bad_input');
+    if (r.time && !TIME.test(String(r.time))) refuse(`שורה ${i + 1}: השעה בפורמט HH:MM.`, 'bad_input');
+    if (r.link && !/^https:\/\/[^\s"<>]+$/.test(String(r.link))) refuse(`שורה ${i + 1}: הקישור מתחיל ב־https://.`, 'bad_input');
+    if (r.state && !SET_STATES.includes(r.state)) refuse(`שורה ${i + 1}: הסטטוס הוא אחד מ: ${SET_STATES.join(', ')}.`, 'bad_input');
+    const num = r.num === undefined || r.num === null ? null : Number(r.num);
+    if (num !== null && !(Number.isInteger(num) && num >= 1 && num <= 999)) refuse(`שורה ${i + 1}: מספר בין 1 ל־999.`, 'bad_input');
+    const title = textOf(r.title || '', 200);
+    if (personalIn(title)) refuse(PERSONAL_WORDS, 'personal_details');
+    return { kind, day: r.day, time_il: r.time || null, title, num, link: r.link || null, state: r.state || 'planned' };
+  });
+}
+async function ganttAddTool(ctx, a) {
+  const client = await clientOf(ctx, a.client);
+  const want = rowsFrom(a.rows);
+  const have = await ganttRows(ctx, client.id);
+  // Videos and graphics are numbered after the rows of their kind (as the Drive's new rows).
+  const next = {};
+  for (const k of ['video', 'graphic']) next[k] = Math.max(0, ...have.filter((r) => r.kind === k).map((r) => Number(r.num) || 0)) + 1;
+  const stamp = ctx.now().getTime();
+  const out = want.map((r, i) => {
+    const numbered = r.kind === 'video' || r.kind === 'graphic';
+    const num = numbered ? (r.num ?? next[r.kind]++) : r.num;
+    const title = r.title || (r.kind === 'video' ? `סרטון ${num}` : r.kind === 'graphic' ? `גרפיקה ${num}` : kindWord(r.kind));
+    return { client_id: client.id, key: numbered ? `${r.kind}.${num}` : `custom.${stamp}.${i + 1}`, kind: r.kind, num: num ?? null, title, day: r.day, time_il: r.time_il, link: r.link, state: r.state, edited: true };
+  });
+  const taken = new Set(have.map((r) => r.key));
+  const clash = out.filter((r) => taken.has(r.key));
+  if (clash.length) refuse(`כבר יש בגאנט ${clash.slice(0, 5).map((r) => r.title).join(', ')}. לשנות שורה קיימת: gantt_update_rows.`, 'exists');
+  const byKind = {};
+  for (const r of out) byKind[kindWord(r.kind)] = (byKind[kindWord(r.kind)] || 0) + 1;
+  const days = out.map((r) => r.day).sort();
+  const preview = `בגאנט של ${label(client)} יתווספו ${out.length} שורות (${Object.entries(byKind).map(([k, n]) => `${k} ${n}`).join(', ')}), מ־${dmText(days[0])} עד ${dmText(days[days.length - 1])}: ${out.slice(0, 8).map((r) => `${r.title} ${dmText(r.day)}${r.time_il ? ` ${r.time_il}` : ''}`).join('; ')}${out.length > 8 ? '…' : ''}.`;
+  if (a.dry_run !== false) return { preview };
+  await wrote(ctx.db.from('client_gantt').insert(out).select('id'));
+  return { done: `נוספו ${out.length} שורות לגאנט של ${label(client)}.`, gantt_link: ganttLink(client) };
+}
+
+// Changes to rows that are there: found by { day, kind?, num? } (one row each), set { state, day, time, link, title }.
+async function ganttUpdateTool(ctx, a) {
+  const client = await clientOf(ctx, a.client);
+  if (!Array.isArray(a.changes) || !a.changes.length) refuse('צריך רשימת שינויים (changes).', 'bad_input');
+  if (a.changes.length > 120) refuse('עד 120 שינויים בפעם אחת.', 'bad_input');
+  const have = await ganttRows(ctx, client.id);
+  const plan = a.changes.map((c, i) => {
+    const at = `שינוי ${i + 1}`;
+    if (!c || typeof c !== 'object' || !DAY.test(String(c.day || ''))) refuse(`${at}: צריך את התאריך של השורה (day, YYYY-MM-DD).`, 'bad_input');
+    let hit = have.filter((r) => r.day === c.day && (!c.kind || r.kind === c.kind) && (c.num === undefined || c.num === null || Number(r.num) === Number(c.num)));
+    if (hit.length !== 1) refuse(hit.length ? `${at}: ב־${dmText(c.day)} יש כמה שורות (${hit.slice(0, 6).map((r) => r.title).join(', ')}). להוסיף kind או num.` : `${at}: אין בגאנט שורה ב־${dmText(c.day)}${c.kind ? ` מסוג ${kindWord(c.kind)}` : ''}.`, hit.length ? 'ambiguous' : 'not_found');
+    const r = hit[0];
+    const s = c.set && typeof c.set === 'object' ? c.set : {};
+    const fields = {};
+    if (s.state !== undefined) { if (!SET_STATES.includes(s.state)) refuse(`${at}: הסטטוס הוא אחד מ: ${SET_STATES.join(', ')}.`, 'bad_input'); fields.state = s.state; }
+    if (s.day !== undefined) { if (!DAY.test(String(s.day))) refuse(`${at}: תאריך בפורמט YYYY-MM-DD.`, 'bad_input'); fields.day = s.day; fields.edited = true; }
+    if (s.time !== undefined) { if (s.time !== null && !TIME.test(String(s.time))) refuse(`${at}: שעה בפורמט HH:MM.`, 'bad_input'); fields.time_il = s.time; fields.edited = true; }
+    if (s.link !== undefined) { if (s.link !== null && !/^https:\/\/[^\s"<>]+$/.test(String(s.link))) refuse(`${at}: הקישור מתחיל ב־https://.`, 'bad_input'); fields.link = s.link; }
+    if (s.title !== undefined) { const t = textOf(s.title, 200); if (!t) refuse(`${at}: כותרת ריקה.`, 'bad_input'); if (personalIn(t)) refuse(PERSONAL_WORDS, 'personal_details'); fields.title = t; }
+    if (!Object.keys(fields).length) refuse(`${at}: אין מה לשנות (set).`, 'bad_input');
+    if (r.mc_post_id && (fields.day || fields.time_il)) refuse(`${at}: ${r.title} הוא פוסט ב־Metricool: את המועד שלו משנים שם, והגאנט מתעדכן לבד.`, 'metricool');
+    const words = [fields.state && `סטטוס ״${STATE_WORDS[fields.state]}״`, fields.day && `תאריך ${dmText(fields.day)}`, fields.time_il !== undefined && `שעה ${fields.time_il || 'בלי'}`, fields.link !== undefined && (fields.link ? 'קישור חדש' : 'בלי קישור'), fields.title && `כותרת "${fields.title}"`].filter(Boolean).join(', ');
+    return { id: r.id, fields, line: `${r.title} (${dmText(r.day)}): ${words}` };
+  });
+  const preview = `בגאנט של ${label(client)} ישתנו ${plan.length} שורות: ${plan.slice(0, 10).map((p) => p.line).join('; ')}${plan.length > 10 ? '…' : ''}.`;
+  if (a.dry_run !== false) return { preview };
+  let n = 0;
+  for (const p of plan) {
+    const saved = await wrote(ctx.db.from('client_gantt').update(p.fields).eq('id', p.id).select('id'));
+    if (Array.isArray(saved) && saved.length) n += 1;
+  }
+  if (!n) refuse('שום שורה לא השתנתה (אין הרשאה לערוך את הגאנט).', 'not_saved');
+  return { done: `עודכנו ${n} שורות בגאנט של ${label(client)}.`, gantt_link: ganttLink(client) };
+}
+
+// "משיכת קישורים מהדרייב": the client's folder listed by the robot; links into empty rows, new rows for dated files.
+async function ganttDriveTool(ctx, a) {
+  const client = await clientOf(ctx, a.client);
+  const folder = folderIdOf(client.links?.drive);
+  if (!folder) refuse('אין קישור לתיקיית הדרייב בכרטיס הלקוח.', 'no_folder');
+  if (!ctx.drive) refuse('הדרייב עוד לא מחובר.', 'drive_off');
+  let got;
+  try { got = await ctx.drive.list(folder, {}); } catch (e) { refuse(e?.code === 'no_access' ? 'למערכת אין גישה לתיקייה. משתפים אותה עם חשבון המערכת (צפייה).' : 'לא הצלחתי לקרוא את התיקייה בדרייב.', 'drive_error'); }
+  const have = await ganttRows(ctx, client.id);
+  const deal = client.deal_at ? dayKeyIL(new Date(client.deal_at)) : null;
+  const end = contractEndKey(client);
+  const plan = matchFiles(have, (got.files || []).filter((f) => f.mimeType !== 'application/vnd.google-apps.folder'), { upTo: addDays(todayKey(ctx), 7), range: deal && end ? { from: deal, to: end } : null });
+  const fills = plan.fills || [];
+  const creates = plan.creates || [];
+  const link = ganttLink(client);
+  if (!fills.length && !creates.length) return { done: `לא נמצאו בדרייב קישורים חדשים לגאנט של ${label(client)}${plan.unplaced?.length ? ` (${plan.unplaced.length} קבצים בלי תאריך בשם או בלי שורה מתאימה)` : ''}.`, gantt_link: link };
+  const preview = `בגאנט של ${label(client)}: ${fills.length} שורות יקבלו קישור לקובץ מהדרייב${creates.length ? `, ויתווספו ${creates.length} שורות חדשות לקבצים עם תאריך בשם` : ''}. קישור שכבר יש בשורה לא מוחלף.${plan.unplaced?.length ? ` ${plan.unplaced.length} קבצים לא שובצו (בלי תאריך בשם או בלי שורה מתאימה).` : ''}`;
+  if (a.dry_run !== false) return { preview };
+  let linked = 0;
+  for (const f of fills) {
+    const saved = await wrote(ctx.db.from('client_gantt').update({ link: f.link }).eq('id', f.id).or('link.is.null,link.eq.').select('id'));
+    if (Array.isArray(saved) && saved.length) linked += 1;
+  }
+  let added = 0;
+  for (const c of creates) {
+    for (let n = c.num, tries = 0; tries < 5; n += 1, tries += 1) {
+      const { error } = await ctx.db.from('client_gantt').insert({ client_id: client.id, key: `${c.kind}.${n}`, kind: c.kind, num: n, title: c.kind === 'video' ? `סרטון ${n}` : `גרפיקה ${n}`, day: c.day, time_il: c.time_il ?? null, link: c.link, state: 'planned' }).select('id');
+      if (!error) { added += 1; break; }
+      if (error.code !== '23505') break;
+    }
+  }
+  return { done: `גאנט ${label(client)}: קושרו ${linked} קישורים${added ? `, נוספו ${added} שורות` : ''}.`, gantt_link: link };
+}
+
 // ── 7. A request for a change or a fix to the system (the developer reads the list) ──
 export const REQUEST_MAX = 2000;
 async function systemRequestTool(ctx, a) {
@@ -827,6 +989,68 @@ export const CONTRACT_TOOL = {
   run: createContractTool,
 };
 export const MCP_CONTRACT_TOOL = { name: CONTRACT_TOOL.name, title: CONTRACT_TOOL.title, description: CONTRACT_TOOL.description, inputSchema: CONTRACT_TOOL.input_schema, annotations: CONTRACT_TOOL.annotations };
+// The content Gantt's tools (3.12.2026): for whoever edits the Gantt in the app and is switched on for
+// Claude (the owners, Ilai, Irit, Ofir, Lior); the handler lists and runs them for those.
+const GSAFE = 'First call with dry_run: true and show the person the preview; only after they confirm, call again with dry_run: false and the same arguments. Always give the person the gantt_link at the end.';
+const ROW_ITEM = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['video', 'graphic', 'story', 'collab', 'highlight', 'custom'] },
+    day: str('YYYY-MM-DD.'), time: str('HH:MM, Israel time (optional).'), title: str('Optional; videos and graphics get "סרטון N" / "גרפיקה N".'),
+    num: { type: 'integer', minimum: 1, maximum: 999, description: 'Optional: the video\'s or graphic\'s number; else the next free one.' },
+    link: str('Optional https link to the file.'), state: { type: 'string', enum: ['planned', 'scheduled', 'posted', 'skipped'] },
+  },
+  required: ['kind', 'day'], additionalProperties: false,
+};
+export const GANTT_TOOLS = [
+  {
+    name: 'gantt_build',
+    title: 'יצירת הגאנט של לקוח מהתבנית',
+    description: `WRITES: adds to a client's content Gantt the template's rows that are not there yet (shoot days, monthly reports, the month's plan, stories, collabs, renewal…), from the contract's dates, as "יצירת הגאנט מהתבנית" on the Gantt page. Nothing that is there moves or is removed. Videos and graphics are not made by the template: add them with gantt_add_rows, or pull them from the Drive with gantt_pull_drive. ${GSAFE}`,
+    input_schema: { type: 'object', properties: { client: str('The client\'s name (or part of it).'), dry_run: DRY }, required: ['client', 'dry_run'], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: ganttBuildTool,
+  },
+  {
+    name: 'gantt_add_rows',
+    title: 'הוספת שורות לגאנט של לקוח',
+    description: `WRITES: adds rows to a client's content Gantt "like this": each row a kind, a day and optionally a time, a title, a number, a link and a state. When the person describes a rhythm ("3 videos a week on Sunday, Tuesday and Thursday at 19:00 from 1.1"), work out the dates and send them as rows. Videos and graphics are numbered after the ones already there. Up to 120 rows. ${GSAFE}`,
+    input_schema: { type: 'object', properties: { client: str('The client\'s name (or part of it).'), rows: { type: 'array', items: ROW_ITEM, maxItems: 120 }, dry_run: DRY }, required: ['client', 'rows', 'dry_run'], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: ganttAddTool,
+  },
+  {
+    name: 'gantt_update_rows',
+    title: 'עדכון שורות בגאנט של לקוח',
+    description: `WRITES: changes rows already in a client's content Gantt: each change finds one row by its day (and its kind or number when there are several that day) and sets its state (planned / scheduled = "תוזמן" / posted / skipped), day, time, link or title. A row that is a Metricool post keeps Metricool's date. Up to 120 changes. ${GSAFE}`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        client: str('The client\'s name (or part of it).'),
+        changes: { type: 'array', maxItems: 120, items: { type: 'object', properties: {
+          day: str('The row\'s day now, YYYY-MM-DD.'), kind: { type: 'string' }, num: { type: 'integer' },
+          set: { type: 'object', properties: { state: { type: 'string', enum: ['planned', 'scheduled', 'posted', 'skipped'] }, day: str('YYYY-MM-DD'), time: { type: ['string', 'null'] }, link: { type: ['string', 'null'] }, title: str('') }, additionalProperties: false },
+        }, required: ['day', 'set'], additionalProperties: false } },
+        dry_run: DRY,
+      },
+      required: ['client', 'changes', 'dry_run'], additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: ganttUpdateTool,
+  },
+  {
+    name: 'gantt_pull_drive',
+    title: 'משיכת קישורים מהדרייב לגאנט',
+    description: `WRITES: as "משיכת קישורים מהדרייב" on the Gantt page: lists the client's Drive folder, puts each dated file's link into the empty row of its day and kind (never over a link), and adds a numbered row for a dated video or graphic that has none. Files without a date at the start of the name are listed as not placed. ${GSAFE}`,
+    input_schema: { type: 'object', properties: { client: str('The client\'s name (or part of it).'), dry_run: DRY }, required: ['client', 'dry_run'], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: ganttDriveTool,
+  },
+];
+export const GANTT_NAMES = new Set(GANTT_TOOLS.map((t) => t.name));
+export const MCP_GANTT_TOOLS = GANTT_TOOLS.map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.input_schema, annotations: t.annotations }));
+// Ilai's own (3.12.2026): his protocol items and his tasks only (ctx.person limits the two tools).
+export const ILAI_TOOL_NAMES = new Set(['mark_protocol_item', 'close_task']);
 export const WRITE_NAMES = new Set(WRITE_TOOLS.map((t) => t.name));
 export const MCP_WRITE_TOOLS = WRITE_TOOLS.map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.input_schema, annotations: t.annotations }));
 // Who: an owner (public.my_person() null, in the office). Lior and Ofir read and draft only.
@@ -838,7 +1062,7 @@ const WORDS = {
 // One call: { text, isError, code } (the code for mcp_usage: ok, preview, or a short code).
 // ctx: { db: guardWrite(the owner's client), now(), createQuote(body) → { ok, status, data } }.
 export async function runWrite(ctx, name, args) {
-  const tool = name === CONTRACT_TOOL.name ? CONTRACT_TOOL : WRITE_TOOLS.find((t) => t.name === name);
+  const tool = name === CONTRACT_TOOL.name ? CONTRACT_TOOL : WRITE_TOOLS.find((t) => t.name === name) || GANTT_TOOLS.find((t) => t.name === name);
   if (!tool) return { text: JSON.stringify({ error: 'unknown tool' }), isError: true, code: 'unknown_tool' };
   const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
   const known = Object.keys(tool.input_schema.properties);

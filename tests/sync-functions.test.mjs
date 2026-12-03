@@ -104,10 +104,10 @@ const DEPLOY = {
     'ask/tools.js',
   ],
   // Claude accounts of the owners, Lior and Ofir (docs/ops.md, section 84): ask's tools and walls, imported;
-  // and the owner's write tools (section 116) with the card's own rules.
+  // and the owner's write tools (section 116) with the card's own rules; the content Gantt's tools (section 156).
   mcp: [
     '_shared/oauth-token.js',
-    ...APP('access-logic.js', 'access-nudge.js', 'ask-guide.js', 'ask-logic.js', 'availability-logic.js', 'catalog.js', 'characterization.js', 'contract-ai-logic.js', 'contract-summary.js', 'edit-count.js', 'fast-ladder.js', 'gantt-template.js', 'gfx-auto-logic.js', 'health.js', 'holidays.js', 'contract-text.js', 'legal.js', 'manager-rules.js', 'mark-guard-rules.js', 'mcp-draft.js', 'mcp-logic.js', 'messages-logic.js', 'office-marks.js', 'pricing.js', 'production.js', 'protocol-logic.js', 'protocol-versions.js', 'protocol.js', 'qa-logic.js', 'quote-doc.js', 'shell-rules.js', 'shoot-crew.js', 'shoot-prep.js', 'staff-tasks-logic.js', 'team-rules.js', 'tz.js', 'year-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'package-parts.js'),
+    ...APP('access-logic.js', 'access-nudge.js', 'ask-guide.js', 'ask-logic.js', 'availability-logic.js', 'catalog.js', 'characterization.js', 'contract-ai-logic.js', 'contract-summary.js', 'edit-count.js', 'fast-ladder.js', 'gantt-template.js', 'gfx-auto-logic.js', 'health.js', 'holidays.js', 'contract-text.js', 'legal.js', 'manager-rules.js', 'mark-guard-rules.js', 'mcp-draft.js', 'mcp-logic.js', 'messages-logic.js', 'office-marks.js', 'pricing.js', 'production.js', 'protocol-logic.js', 'protocol-versions.js', 'protocol.js', 'qa-logic.js', 'quote-doc.js', 'shell-rules.js', 'shoot-crew.js', 'shoot-prep.js', 'staff-tasks-logic.js', 'team-rules.js', 'tz.js', 'year-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'package-parts.js', 'gantt-logic.js', 'drive-links.js', 'files-logic.js'),
     '_shared/cors.js',
     '_shared/drive.js',
     'ask/handler.js',
