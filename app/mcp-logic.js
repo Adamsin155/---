@@ -9,7 +9,7 @@
 // (supabase/migrations/20261218100000_mcp_irit.sql; tests/sql/mcp-irit.test.mjs holds them equal).
 // Irit since 17.11.2026 (the free-text contract drafts; supabase/migrations/20261218100000_mcp_irit.sql): she
 // starts off, until an owner switches her on.
-export const MCP_PEOPLE = ['lior', 'ofir', 'irit'];
+export const MCP_PEOPLE = ['lior', 'ofir', 'irit', 'ilai']; // Ilai since 3.12.2026 (docs/ops.md, section 156)
 // { office } from public.is_office(), { person } from public.my_person() (null for an owner, and
 // for anyone who is not staff). Anything unclear is a no.
 export const mayUseMcp = ({ office, person } = {}) => (office === true && person === null)
@@ -24,11 +24,14 @@ export const CONSENT_CAN = [
   'ליצור חוזה ללקוח עם הפרטים שכתבת, רק אחרי שאישרת',
   // The owners' write tools (docs/ops.md, section 116; supabase/functions/mcp/write-tools.js).
   'לבעלים בלבד: לשנות במערכת מה שביקשת (סימון, מועד, משימה, חוזה), רק אחרי שאישרת',
+  // The content Gantt (3.12.2026, docs/ops.md, section 156): whoever edits it in the app; Ilai's own marks and tasks.
+  'למי שעורך את הגאנט: לבנות ולעדכן את גאנט התוכן של לקוח ולמשוך אליו קישורים מהדרייב, רק אחרי שאישרת',
+  'לעילאי: לסמן פריטים שלו בפרוטוקול ולסגור משימות שלו, רק אחרי שאישרת',
 ];
 export const CONSENT_CANNOT = [
   'לא רואה טלפונים, מיילים, כתובות, הערות, סיסמאות או שכר',
   'לא מוחק לקוחות או נתונים, ולא נוגע בסיסמאות, בכניסות ובשכר',
-  'לליאור, לאופיר ולעירית: לא משנה כלום במערכת חוץ מחוזה שאישרת, ולא שולח כלום ללקוח',
+  'לליאור, לאופיר, לעירית ולעילאי: לא משנה במערכת שום דבר מעבר למה שכתוב למעלה, ולא שולח כלום ללקוח',
 ];
 export const CONSENT_WORDS = {
   bad_link: 'הקישור הזה לא תקין או שפג תוקפו. חוזרים ל־Claude ומתחברים מחדש.',
