@@ -591,7 +591,7 @@ async function sendContractTool(ctx, a) {
   if (missing.length) refuse(`חסר במערכת ${missing.join(' ו')} של ${to.who}, וחוזה לא יוצא בלעדיהם. ממלאים ב${to.deal ? 'עסקה' : 'כרטיס הלקוח'} (או יוצרים במחולל), ואז שוב.`, 'details_missing');
   const t = d.model.totals;
   const summary = {
-    document: d.model.docTitle, for: to.who, package: `${d.model.package.tierName} · ${d.model.package.influencer}`, months: d.model.termMonths,
+    document: d.model.docTitle, for: to.who, package: `${d.model.package.tierName} · ${d.model.package.shownInfluencer || d.model.package.influencer}`, months: d.model.termMonths,
     monthly_with_vat_ils: ils(t.monthlyGross), ...(t.onceNet ? { one_time_with_vat_ils: ils(t.onceGross) } : {}), whole_term_with_vat_ils: ils(t.termGross), differs_from_package: d.exceptions, to_check: d.check,
   };
   const warn = [];
@@ -667,7 +667,7 @@ async function createContractTool(ctx, a) {
   const who = details.company || details.name || 'הלקוח';
   const t = d.model.totals;
   const summary = {
-    document: d.model.docTitle, for: who, package: `${d.model.package.tierName} · ${d.model.package.influencer}`, months: d.model.termMonths,
+    document: d.model.docTitle, for: who, package: `${d.model.package.tierName} · ${d.model.package.shownInfluencer || d.model.package.influencer}`, months: d.model.termMonths,
     monthly_with_vat_ils: ils(t.monthlyGross), ...(t.onceNet ? { one_time_with_vat_ils: ils(t.onceGross) } : {}), whole_term_with_vat_ils: ils(t.termGross), differs_from_package: d.exceptions, to_check: d.check,
   };
   const filled = [details.name && 'שם', details.company && 'שם העסק', details.companyId && 'ח.פ', details.address && 'כתובת', details.phone && 'טלפון', details.email && 'מייל'].filter(Boolean);

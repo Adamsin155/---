@@ -121,3 +121,13 @@ test('Claude: a preview first, then the document and its signing link; a phone i
   const wrongKind = JSON.parse((await runWrite({ db: mcpDb() }, SIDE_DOC_TOOL.name, { ...args, kind: 'other', dry_run: true })).text);
   assert.equal(wrongKind.code, 'bad_input');
 });
+
+// create_contract's preview names every influencer of the contract on the package's line (6.12.2026:
+// "סמיון, מישל ודניס" alone, with הצל only under "משפיענים נוספים").
+test('Claude\'s create_contract: the package line names all the influencers', async () => {
+  const out = JSON.parse((await runWrite({ db: mcpDb() }, 'create_contract', { dry_run: true,
+    client: { company: 'עסק לבדיקה', company_id: '000000018' },
+    contract: { mode: 'free', docType: 'agreement', influencer: 'simeon', alsoInfluencers: ['hatzel'], monthlyPrice: 390000 } })).text);
+  assert.match(out.summary.package, /סמיון, מישל ודניס.*הצל/);
+  assert.match(out.preview, /Social all in one · סמיון, מישל ודניס.*הצל, 12 חודשים/);
+});
