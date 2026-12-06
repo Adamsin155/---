@@ -265,6 +265,12 @@
                 <div class="custom-lines" id="custom-lines"></div>
                 <button type="button" class="btn btn-sm custom-add" id="custom-add-line">הוספת שורה</button>
               </fieldset>
+              <fieldset class="custom-sec">
+                <legend>תשלומים חד פעמיים <span class="tag tag-ai" id="custom-once-ai" hidden>מולא אוטומטית</span></legend>
+                <p class="sub">משהו שמשלמים עליו פעם אחת, למשל ״3 סטוריז אצל נטלי״ ב־18,000 ₪. כשכל העסקה בתשלום אחד: מחיר החבילה לחודש 0, ושורה אחת עם כל הסכום. סכום לפני מע״מ. עד 10 שורות.</p>
+                <div class="custom-lines" id="custom-once"></div>
+                <button type="button" class="btn btn-sm custom-add" id="custom-add-once">הוספת תשלום חד פעמי</button>
+              </fieldset>
               <div class="field">
                 <label for="custom-terms">תנאים מיוחדים <span class="tag tag-ai" id="custom-terms-ai" hidden>מולא אוטומטית</span></label>
                 <textarea class="input" id="custom-terms" maxlength="2000" rows="4" aria-describedby="custom-terms-hint" placeholder="כל שורה היא סעיף. למשל: הלקוח רשאי לסיים את ההסכם אחרי 6 חודשים, בהודעה של 30 ימים."></textarea>
@@ -329,11 +335,11 @@
       <div class="summary-body" id="sum-lines"></div>
       <div class="totals">
         <div class="grand">
-          <span class="grand-label">לחודש, כולל מע״מ</span>
+          <span class="grand-label" id="t-grand-label">לחודש, כולל מע״מ</span>
           <span class="grand-amount" id="t-mgross"></span>
         </div>
         <dl class="breakdown">
-          <dt>לחודש, לפני מע״מ</dt><dd id="t-mnet"></dd>
+          <dt id="t-mnet-label">לחודש, לפני מע״מ</dt><dd id="t-mnet"></dd>
           <dt id="t-vat-label">מע״מ 18%</dt><dd id="t-mvat"></dd>
         </dl>
         <dl class="breakdown term">
@@ -358,7 +364,7 @@
   </main>
 
   <div class="mobilebar" id="mobilebar">
-    <div class="amt"><span class="num" id="mb-total" dir="ltr"></span><small>לחודש כולל מע״מ · <span dir="ltr" id="mb-net"></span> לפני מע״מ</small></div>
+    <div class="amt"><span class="num" id="mb-total" dir="ltr"></span><small><span id="mb-per">לחודש</span> כולל מע״מ · <span dir="ltr" id="mb-net"></span> לפני מע״מ</small></div>
     <a class="btn btn-sm" href="#summary">לסיכום ולהפקה</a>
   </div>
 
