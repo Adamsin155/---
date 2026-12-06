@@ -316,7 +316,10 @@ function renderSummary() {
   const line = (name, val, cls = '') => h('li', { class: cls },
     h('span', { class: 'name' }, name), h('span', { class: 'lead', 'aria-hidden': 'true' }), val);
   const lines = [
-    line('חבילה', h('span', { class: 'val', dir: 'ltr' }, formatILS(model.package.monthly))),
+    // Paid once only (6.12.2026): the package has no monthly price of its own.
+    t.onceNet && !(t.monthlyNet > 0) && !model.package.monthly
+      ? line('חבילה', h('span', { class: 'free' }, 'בתשלום חד פעמי'))
+      : line('חבילה', h('span', { class: 'val', dir: 'ltr' }, formatILS(model.package.monthly))),
     ...model.paid.map((p) => line(p.name, p.included ? h('span', { class: 'free' }, 'כלול') : h('span', { class: 'val', dir: 'ltr' }, `+${formatILS(p.monthly)}`))),
     ...(model.extraLines || []).filter((l) => l.monthly).map((l) => line(l.label, h('span', { class: 'val', dir: 'ltr' }, `+${formatILS(l.monthly)}`))),
     t.discount ? line('הנחה', h('span', { class: 'val is-discount', dir: 'ltr' }, `−${formatILS(t.discount)}`)) : null,
@@ -342,9 +345,13 @@ function renderSummary() {
   ]);
 
   const set = (id, v) => { $(id).textContent = formatILS(v); $(id).setAttribute('dir', 'ltr'); };
-  set('t-mnet', t.monthlyNet);
-  set('t-mvat', t.monthlyVat);
-  set('t-mgross', t.monthlyGross);
+  // Paid once only (6.12.2026): the big number is the one-time sum, never "0 ₪ לחודש".
+  const once1 = !!t.onceNet && !(t.monthlyNet > 0);
+  set('t-mnet', once1 ? t.onceNet : t.monthlyNet);
+  set('t-mvat', once1 ? t.onceVat : t.monthlyVat);
+  set('t-mgross', once1 ? t.onceGross : t.monthlyGross);
+  $('t-grand-label').textContent = once1 ? 'חד פעמי, כולל מע״מ' : 'לחודש, כולל מע״מ';
+  $('t-mnet-label').textContent = once1 ? 'חד פעמי, לפני מע״מ' : 'לחודש, לפני מע״מ';
   set('t-ynet', t.termNet);
   set('t-ygross', t.termGross);
   $('t-vat-label').textContent = `מע״מ ${VAT_RATE_PERCENT}%`;

@@ -374,7 +374,7 @@ export function exceptionOf(selection) {
     const to = c.qty[q.key];
     out.push({ kind: 'qty', key: q.key, from: base[q.key], to, text: `${to} ${q.name} במקום ${base[q.key]}` });
   }
-  if (given(c.price)) out.push({ kind: 'price', from: pkgOf(sel).price, to: c.price, text: `מחיר חודשי ${formatILS(c.price)} במקום ${formatILS(pkgOf(sel).price)}` });
+  if (given(c.price)) out.push({ kind: 'price', from: pkgOf(sel).price, to: c.price, text: c.price === 0 && (c.once || []).length ? `בלי מחיר חודשי (במקום ${formatILS(pkgOf(sel).price)}): הכול בתשלום חד פעמי` : `מחיר חודשי ${formatILS(c.price)} במקום ${formatILS(pkgOf(sel).price)}` });
   const freeMax = maxDiscountFor(sel.tier);
   if (given(c.discount)) out.push({ kind: 'discount', from: freeMax, to: c.discount, text: `הנחה חודשית ${formatILS(c.discount)} (בחוזה רגיל עד ${formatILS(freeMax)})` });
   if (given(c.termMonths)) out.push({ kind: 'term', from: TERM_MONTHS, to: c.termMonths, text: `תקופה ${c.termMonths === 1 ? 'חודש אחד' : `${c.termMonths} חודשים`} במקום ${TERM_MONTHS}` });
@@ -384,6 +384,8 @@ export function exceptionOf(selection) {
       text: `שורה נוספת: ${l.label}${l.qty ? ` × ${l.qty}` : ''}${l.monthly ? ` · ${formatILS(l.monthly)} לחודש` : ''}`,
     });
   }
+  // One-time charges (6.12.2026).
+  for (const l of c.once || []) out.push({ kind: 'once', to: l.amount, text: `תשלום חד פעמי: ${l.qty ? `${l.qty} ` : ''}${l.label} · ${formatILS(l.amount)} לפני מע״מ` });
   if (c.terms) out.push({ kind: 'terms', text: 'תנאים מיוחדים' });
   if (c.noInfluencer) out.push({ kind: 'noInfluencer', text: 'בלי משפיענים' });
   if (c.addonsIncluded) out.push({ kind: 'addonsIncluded', text: 'התוספות כלולות במחיר החודשי' });

@@ -82,6 +82,8 @@ dialog.apv-share { max-width: min(560px, calc(100vw - 32px)); }
 .custom-lines { display: grid; gap: 8px; }
 .custom-line { display: grid; grid-template-columns: minmax(0, 1fr) 84px 120px 44px; gap: 6px; align-items: end; background: var(--ds-surface); border-radius: var(--ds-r-ctl); padding: 8px; }
 .custom-line label { font-size: 12.5px; color: var(--ds-muted); display: grid; gap: 2px; min-width: 0; }
+/* 16px in the fields: iOS zooms into a smaller one on focus (the added lines and the one-time charges). */
+.custom-line .input { font-size: 16px; }
 .custom-line .x { min-height: 44px; min-width: 44px; border: 0; border-radius: var(--ds-r-sm); background: var(--ds-soft); color: var(--ds-ink); font-size: 18px; cursor: pointer; }
 .custom-line .x:hover { background: var(--ds-soft-2); }
 .custom-add { justify-self: start; min-height: 44px; }

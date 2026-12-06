@@ -210,6 +210,11 @@ export function renderQuoteDoc(model, meta = {}) {
       onlyOnce ? null : priceRow('סה״כ כולל מע״מ', t.monthlyGross, 'total'),
     ),
   );
+  // Paid once only: no monthly table when nothing in it has a price (never "0 ₪ לחודש").
+  const priceTables = () => [
+    onlyOnce && !pkg.monthly && !model.paid.some((p) => !p.included && p.monthly) && !(model.extraLines || []).some((l) => l.monthly) ? null : priceTable(),
+    onceTable(),
+  ];
   // The one-time charges: their own table (no monthly column).
   const onceRow = (label, m, cls = '') => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'amt' }, money(m)));
   const onceTable = () => (once.length ? h('table', { class: 'qd-table' },
@@ -224,8 +229,7 @@ export function renderQuoteDoc(model, meta = {}) {
   ) : null);
   const pricing = h('section', { class: 'qd-section qd-pricing' },
     sectionHead('פירוט מחיר'),
-    onlyOnce && !pkg.monthly && !model.paid.some((p) => !p.included && p.monthly) && !(model.extraLines || []).some((l) => l.monthly) ? null : priceTable(),
-    onceTable(),
+    priceTables(),
     h('p', { class: 'qd-terms' }, model.terms || termsText(model.selection)),
     isAgreement ? null : h('p', { class: 'qd-disclaimer' },
       'מסמך זה הוא הצעת מחיר לעיון בלבד, ואינו הצעה לכריתת חוזה. ההתקשרות תיכנס לתוקף רק בחתימה על הסכם ההתקשרות של אסטרטג. '
@@ -346,7 +350,7 @@ export function renderQuoteDoc(model, meta = {}) {
     const notesWords = c.notes ? h('section', { class: 'qd-section' },
       sectionHead('הערות נוספות'), h('p', { class: 'qd-notes' }, c.notes)) : null;
     const pricingWords = h('section', { class: 'qd-section qd-pricing' },
-      sectionHead('פירוט מחיר', 'לפני מע״מ ואחריו'), priceTable(),
+      sectionHead('פירוט מחיר', 'לפני מע״מ ואחריו'), priceTables(),
       h('p', { class: 'qd-terms' }, model.terms || termsText(model.selection)),
       isAgreement ? null : h('p', { class: 'qd-disclaimer' },
         'מסמך זה הוא הצעת מחיר לעיון בלבד, ואינו הצעה לכריתת חוזה. ההתקשרות תיכנס לתוקף רק בחתימה על הסכם ההתקשרות של אסטרטג. '
