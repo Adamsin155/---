@@ -481,6 +481,7 @@ export function aiMarksOf(sel, marks) {
               : kind === 'term' ? c.termMonths === v
                 : kind === 'discount' ? (sel.discount || 0) === v
                   : kind === 'lines' ? JSON.stringify((c.lines || []).map((l) => ({ label: l.label, ...(given(l.qty) ? { qty: l.qty } : {}), ...(given(l.monthly) ? { monthly: l.monthly } : {}) }))) === v
+                    : kind === 'once' ? JSON.stringify((c.once || []).map((l) => ({ label: l.label, ...(given(l.qty) ? { qty: l.qty } : {}), amount: l.amount }))) === v
                     : kind === 'terms' ? c.terms === v
                       : kind === 'noinf' ? c.noInfluencer === true
                         : kind === 'incl' ? c.addonsIncluded === true
@@ -556,7 +557,8 @@ Do exactly what the text says, nothing more. Do not map the deal onto a catalog 
 - quantities: one {key, value} for each quantity the text states (the value for the whole contract). Nothing that was not written.
 - addons: only additions at the influencer that the text asks for.
 - months: only when the text states the term ("חודש בחודשו" or "חודש לחודש" is 1).
-- extraLines: anything else that is sold ("2 דפי נחיתה" is {label: "דפי נחיתה", qty: 2}), with a monthly price only when the text gives that thing its own price. Without a price it is included in the monthly price.
+- extraLines: anything else that is sold ("2 דפי נחיתה" is {label: "דפי נחיתה", qty: 2}), with a monthly price only when the text gives that thing its own MONTHLY price ("אתר 1,000 לחודש"). Without a price it is included in the monthly price.
+- once: what is paid ONE TIME, with the price the text gives it: {label, qty, amount}, amount being the whole sum of that line before VAT, in agorot ("15 סרטונים של נטלי 25,000" is {label: "סרטונים שנטלי מצלמת בעצמה", qty: 15, amount: 2500000}; "3 סטוריז 6,000 לסטורי" is {label: "סטורי בעמוד של נטלי דדון", qty: 3, amount: 1800000}). When the whole deal is paid once ("40,000 חד פעמי", "תשלום אחד מראש", "סכום אחד לכל השנה"), monthlyPrice is 0 and once is one line {label: "תמורה לכל תקופת ההתקשרות", qty: null, amount}. How and when it is paid (מקדמה, יתרה, שיקים, העברה) is a special clause, with the sums as written. Otherwise [].
 - specialClauses: short Hebrew clauses for anything agreed that is not a setting above (payment, exit terms). A total that only sums the quantities above ("84 תכנים סך הכל" with 48 videos and 36 graphics) is not a clause.
 - discount: a monthly discount before VAT in agorot, only when the text states one.
 - client: the customer's details when the text gives them; "" for anything it does not give.
@@ -598,6 +600,8 @@ export const FREE_SCHEMA = object({
       addons: { type: 'array', items: { type: 'string', enum: FREE_ADDON_IDS } },
       months: nullable(INT),
       extraLines: { type: 'array', items: object({ label: { type: 'string' }, qty: nullable(INT), monthly: nullable(INT) }) },
+      // One-time charges (6.12.2026; custom.once): the line's whole sum before VAT, in agorot.
+      once: { type: 'array', items: object({ label: { type: 'string' }, qty: nullable(INT), amount: INT }) },
       specialClauses: { type: 'array', items: { type: 'string' } },
       discount: nullable(INT),
       client: CLIENT_SCHEMA,
@@ -621,9 +625,21 @@ function checkFreeDraft(d, n, drop) {
     tier: TIER_IDS.includes(r.tier) ? r.tier : null,
     monthlyPrice: null, vatFrom: null,
     monthlyShoot: r.monthlyShoot === true, monthlyContents: null,
-    quantities: {}, addons: [], months: null, extraLines: [], specialClauses: [], discount: null, client: {},
+    quantities: {}, addons: [], months: null, extraLines: [], once: [], specialClauses: [], discount: null, client: {},
     alsoInfluencers: [], influencerName: null, postsAt: {}, text: null,
   };
+  // One-time charges (6.12.2026): a label and a sum; at most CUSTOM_LIMITS.once.
+  for (const l of Array.isArray(r.once) ? r.once : []) {
+    const label = clip(cleanLine(isObject(l) ? l.label : ''), CUSTOM_LIMITS.lineLabel);
+    const amount = toInt(isObject(l) ? l.amount : null);
+    if (!label) { at('תשלום חד פעמי בלי שם'); continue; }
+    if (amount === null || amount < AI_LIMITS.minLinePrice || amount > CUSTOM_LIMITS.onceMax) { at(`סכום חד פעמי ל״${clip(label, 40)}״ נראה שגוי ולא הוזן`); continue; }
+    if (out.once.length >= CUSTOM_LIMITS.once) { at(`יותר מ־${CUSTOM_LIMITS.once} תשלומים חד פעמיים: ״${clip(label, 40)}״ לא הוזן`); continue; }
+    const qn = toInt(l.qty);
+    out.once.push({ label, ...(qn !== null && qn >= 1 ? { qty: Math.min(qn, CUSTOM_LIMITS.lineQtyMax) } : {}), amount: wholeShekels(amount) });
+  }
+  // Paid once only: the monthly price is 0 (never "0 ₪ נראה שגוי").
+  const onceOnly = out.once.length > 0 && toInt(r.monthlyPrice) === 0;
   if (given(r.influencer) && r.influencer !== 'none') {
     if (FREE_INFLUENCERS.includes(r.influencer)) out.influencer = r.influencer;
     else at(`משפיען לא מוכר: ${cleanLine(r.influencer)}`);
@@ -662,7 +678,7 @@ function checkFreeDraft(d, n, drop) {
   }
   // The catalog mode's checks for the parts both modes share.
   const { result: base, dropped } = validateAiResult({
-    months: r.months, monthlyPrice: r.monthlyPrice, priceIncludesVat: r.priceIncludesVat, discount: r.discount,
+    months: r.months, monthlyPrice: onceOnly ? null : r.monthlyPrice, priceIncludesVat: r.priceIncludesVat, discount: r.discount,
     extraLines: r.extraLines, specialClauses: r.specialClauses, client: r.client,
     // A list from Claude; { key: value } when the function already checked it and the page checks again
     // (until 1.11.2026 the page threw the second form away, and every written quantity with it).
@@ -674,7 +690,7 @@ function checkFreeDraft(d, n, drop) {
   if (r.priceIncludesVat === true && given(base.monthlyPrice)) out.vatFrom = wholeShekels(toInt(r.monthlyPrice));
   else if (Number.isInteger(r.vatFrom)) out.vatFrom = r.vatFrom; // checked once already
   Object.assign(out, {
-    months: base.months, monthlyPrice: base.monthlyPrice, discount: base.discount, quantities: base.quantities,
+    months: base.months, monthlyPrice: onceOnly ? 0 : base.monthlyPrice, discount: base.discount, quantities: base.quantities,
     extraLines: base.extraLines, specialClauses: base.specialClauses, client: base.client,
   });
   // The document's own words: never the client's details, never money (app/contract-text.js).
@@ -810,7 +826,18 @@ export function applyFreeDraft(current, draft) {
   }
 
   const lines = (d.extraLines || []).map((l) => ({ label: l.label, ...(given(l.qty) ? { qty: l.qty } : {}), ...(given(l.monthly) ? { monthly: l.monthly } : {}) }));
-  if (given(d.monthlyPrice)) {
+  // One-time charges (6.12.2026).
+  const once = Array.isArray(d.once) ? d.once.map((l) => ({ label: l.label, ...(given(l.qty) ? { qty: l.qty } : {}), amount: l.amount })) : [];
+  if (once.length) {
+    custom.once = once;
+    marks.once = JSON.stringify(once);
+    for (const l of once) summary.push(`תשלום חד פעמי: ${l.qty ? `${l.qty} ` : ''}${l.label} · ${formatILS(l.amount)} לפני מע״מ`);
+  }
+  if (d.monthlyPrice === 0 && once.length) {
+    custom.price = 0;
+    marks.price = 0;
+    summary.push('אין תשלום חודשי: כל התמורה בתשלום חד פעמי');
+  } else if (given(d.monthlyPrice)) {
     custom.price = d.monthlyPrice;
     marks.price = d.monthlyPrice;
     const allIn = sel.paid.length > 0 || lines.some((l) => !l.monthly);

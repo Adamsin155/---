@@ -5605,3 +5605,11 @@ Claude יראה פסקה של "מה ישתנה". עונים "כן" ורק אז �
 - **במסד** (supabase/migrations/20261227100000_mcp_ilai_gantt.sql, mcp_request_gate): POST/PATCH ‎/client_gantt למי ש־can_edit_gantt(); לעילאי POST/DELETE ‎/protocol_checks, PATCH ‎/client_tasks, rpc staff_task_done וקריאות השומרים.
 - בדיקות: tests/mcp-gantt.test.mjs, tests/sql/mcp-ilai-gantt.test.mjs, tests/sql/mcp-irit.test.mjs, tests/mcp.test.mjs, tests/mcp-e2e.mjs (דף ההסכמה: 6 שורות).
 - **מחוץ לתחום (אפשרות ב'):** תזמון פוסטים ב־Metricool עצמו מ־Claude.
+
+## 157. חוזה כמו בבונה הישן של אופיר: "בדיוק כמו שכתבתי" חוזר לעבוד, ותשלום חד פעמי (הבעלים, 6.12.2026)
+- **למה אופיר המשיך במערכת הישנה:** מ־17.11 (נוסח חופשי, סעיף 142) "בדיוק כמו שכתבתי (חוזה חופשי)" נכשל בכל קריאה: ה־API החזיר 400 "The compiled grammar is too large" (FREE_SCHEMA עם TEXT_AI_SCHEMA כסכמה קשיחה). ההצלחה האחרונה 17.11; הניסיונות של אופיר 18.11 ו־2.12 נכשלו (contract_ai_runs.result: why/http/type). מ־1.11 נעשו במערכת הישנה 71 מסמכים.
+- **התיקון** (supabase/functions/contract-ai/handler.js): במצב החופשי בלי output format; הסכמה ניתנת במילים (FREE_FORMAT) ו־readAnswer קורא את ה־JSON גם כשיש מילים סביבו. validateFreeResult בודק כל שדה כמו קודם. נפרס 6.12; 15 עסקאות אמיתיות (מוסתרות) עברו.
+- **תשלום חד פעמי** (custom.once: ‏[{label, qty?, amount}], לפני מע״מ, באגורות; עד 10, עד 1,000,000 ₪ לשורה): totals.onceNet/onceVat/onceGross רק כשיש, ו־termNet/termGross כוללים אותם. "רק חד פעמי" = מחיר חודשי 0 ושורה אחת "תמורה לכל תקופת ההתקשרות". סעיף 2.1 (legal.js priceSentence), 2.2 ו־2.3, "עלות החבילה" בדגשים, המסמך (טבלה משלו, הכותרת "תשלום חד פעמי"), הבונה (קופסה "תשלומים חד פעמיים", הסיכום, הפס התחתון), ה־AI (once ב־FREE_SCHEMA ובכללים), Claude (prepare_contract_draft/create_contract: once במצב free; התצוגה המקדימה לא אומרת "0 ₪ לחודש"). מסמך בלי תשלום חד פעמי נשאר בייט בבייט.
+- **נוסח ההסכמה בחתימה** (supabase/migrations/20261228100000_once_payment.sql, consent_text_for): בלי חד פעמי — אותן מילים בדיוק.
+- בדיקות: tests/once-payment.test.mjs, tests/sql/once-payment.test.mjs, tests/contract-ai-free.test.mjs, tests/custom-contract.test.mjs, tests/free-text-contract.test.mjs (עילאי ב־MCP_PEOPLE מ־3.12, בלי חוזים).
+- **עוד פתוח:** נספח להסכם קיים והסכם סיום (סוג מסמך חדש).

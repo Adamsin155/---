@@ -244,7 +244,10 @@ test('who may prepare a draft with the words: the owners, Ofir, Lior and Irit; n
     assert.equal(mayUseMcp({ office: true, person }), true, String(person));
     assert.equal(canBuildQuote({ me: person, scope: 'office', error: null }), true, String(person));
   }
-  for (const person of ['ilai', 'amit', 'anna', 'eli', 'shiel', 'noam']) assert.equal(mayUseMcp({ office: true, person }), false, person);
+  for (const person of ['amit', 'anna', 'eli', 'shiel', 'noam']) assert.equal(mayUseMcp({ office: true, person }), false, person);
+  // Ilai has Claude since 3.12.2026 (the Gantt and his own marks), but prepares no contract.
+  assert.equal(mayUseMcp({ office: true, person: 'ilai' }), true);
+  assert.equal(canBuildQuote({ me: 'ilai', scope: 'office', error: null }), false);
   assert.equal(mayUseMcp({ office: false, person: null }), false);
-  assert.deepEqual(MCP_PEOPLE, ['lior', 'ofir', 'irit']);
+  assert.deepEqual(MCP_PEOPLE, ['lior', 'ofir', 'irit', 'ilai']);
 });

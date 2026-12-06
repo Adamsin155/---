@@ -87,6 +87,21 @@ export function paySentence(line) {
   return `${said}.`;
 }
 
+// One-time charges (custom.once, 6.12.2026): the whole price paid once, or next to the monthly one.
+const onceNetOf = (ctx) => ctx.totals?.onceNet || 0;
+export const onlyOnce = (ctx) => onceNetOf(ctx) > 0 && !(ctx.totals.monthlyNet > 0);
+const onceList = (ctx) => (ctx.once || []).map((l) => `${l.qty ? `${l.qty} ` : ''}${l.label} (${money(l.amount)} + מע״מ)`).join('; ');
+// Clause 2.1: the price. Without one-time charges, the very words of before.
+export function priceSentence(ctx, n = ctx.termMonths) {
+  const monthly = `התמורה עבור החבילה הינה ${money(ctx.totals.monthlyNet)} לחודש + מע״מ כחוק, למשך ${monthsText(n)}.`;
+  if (!onceNetOf(ctx)) return monthly;
+  if (onlyOnce(ctx)) {
+    const what = (ctx.once || []).length > 1 ? ` ההרכב: ${onceList(ctx)}.` : '';
+    return `התמורה עבור החבילה הינה ${money(onceNetOf(ctx))} + מע״מ כחוק, בתשלום חד פעמי, עבור כל תקופת ההתקשרות (${monthsText(n)}).${what}`;
+  }
+  return `${monthly} בנוסף, תשולם תמורה חד פעמית בסך ${money(onceNetOf(ctx))} + מע״מ כחוק, עבור: ${onceList(ctx)}.`;
+}
+
 export function baseSections(ctx) {
   const n = ctx.termMonths;
   const R = RESTORED;
@@ -96,12 +111,16 @@ export function baseSections(ctx) {
       `אין אפשרות לסיים את ההתקשרות לפני תום ${n === 1 ? 'החודש' : `${n} החודשים`}, מכל סיבה שהיא, וזאת מאחר שהלקוח מקבל את כלל התוצרים עד 30 ימי עסקים מיום הצילום, בכפוף לאמור בסעיף 3 להלן.`,
     ] },
     { title: 'התמורה ותנאי תשלום', items: [
-      `התמורה עבור החבילה הינה ${money(ctx.totals.monthlyNet)} לחודש + מע״מ כחוק, למשך ${monthsText(n)}.`,
+      priceSentence(ctx, n),
       // The way of paying written for this client, exactly (the owner, 18.11.2026); else the system's.
       payTermOf(ctx)
         ? paySentence(payTermOf(ctx))
-        : 'התשלום יתבצע באמצעות מערכת פיימנט בלבד, בחיוב חודשי שוטף, ללא תפיסת מסגרת.',
-      n === 1
+        : onlyOnce(ctx)
+          ? 'התשלום החד פעמי יתבצע עם החתימה על ההסכם, אלא אם נקבע אחרת בתנאים המיוחדים.'
+          : 'התשלום יתבצע באמצעות מערכת פיימנט בלבד, בחיוב חודשי שוטף, ללא תפיסת מסגרת.',
+      onlyOnce(ctx)
+        ? 'הלקוח מתחייב בזאת לתשלום מלוא התמורה, גם אם יבחר להפסיק את פעילותו העסקית או את השימוש בתוצרים בטרם עת.'
+        : n === 1
         ? 'הלקוח מתחייב בזאת לתשלום מלוא התשלום החודשי, גם אם יבחר להפסיק את פעילותו העסקית או את השימוש בתוצרים בטרם עת. אי עמידה בתשלום תעמיד את מלוא החוב לפירעון מיידי.'
         : `הלקוח מתחייב בזאת לתשלום מלוא ${n} התשלומים החודשיים, גם אם יבחר להפסיק את פעילותו העסקית או את השימוש בתוצרים בטרם עת. אי עמידה באחד התשלומים תעמיד את מלוא יתרת החוב לפירעון מיידי.`,
     ] },
@@ -239,9 +258,13 @@ export function agreementWording(ctx) {
     details: {
       title: 'פירוט החבילה',
       groups: [
-        { title: 'עלות החבילה:', items: [
+        { title: 'עלות החבילה:', items: onlyOnce(ctx) ? [
+          `${money(onceNetOf(ctx))} + מע״מ כחוק, בתשלום חד פעמי.`,
+          'התשלום הוא חד פעמי, עבור כל תקופת ההתחייבות.',
+        ] : [
           `${money(ctx.totals.monthlyNet)} לחודש + מע״מ כחוק.`,
           'התשלום הוא חודשי, למשך כל תקופת ההתחייבות.',
+          ...(onceNetOf(ctx) ? [`בנוסף, תשלום חד פעמי של ${money(onceNetOf(ctx))} + מע״מ כחוק: ${onceList(ctx)}.`] : []),
         ] },
         { title: 'תקופת ההתקשרות:', items: [
           n === 12 ? 'התחייבות ל-12 חודשים (קמפיין שנתי)' : `התחייבות ל-${monthsText(n)}`,

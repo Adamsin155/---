@@ -320,6 +320,8 @@ function renderSummary() {
     ...model.paid.map((p) => line(p.name, p.included ? h('span', { class: 'free' }, 'כלול') : h('span', { class: 'val', dir: 'ltr' }, `+${formatILS(p.monthly)}`))),
     ...(model.extraLines || []).filter((l) => l.monthly).map((l) => line(l.label, h('span', { class: 'val', dir: 'ltr' }, `+${formatILS(l.monthly)}`))),
     t.discount ? line('הנחה', h('span', { class: 'val is-discount', dir: 'ltr' }, `−${formatILS(t.discount)}`)) : null,
+    // One-time charges (6.12.2026): not part of the monthly price; said as paid once.
+    ...(model.onceLines || []).map((l) => line(`${l.qty ? `${l.qty} ` : ''}${l.label} · חד פעמי`, h('span', { class: 'val', dir: 'ltr' }, formatILS(l.amount)))),
   ].filter(Boolean);
   const free = model.free.map((f) => line(f.qty ? `${f.name} × ${f.qty}` : f.name, h('span', { class: 'free' }, '0 ₪'), 'is-free'));
 
@@ -346,8 +348,11 @@ function renderSummary() {
   set('t-ynet', t.termNet);
   set('t-ygross', t.termGross);
   $('t-vat-label').textContent = `מע״מ ${VAT_RATE_PERCENT}%`;
-  $('mb-total').textContent = formatILS(t.monthlyGross);
-  $('mb-net').textContent = formatILS(t.monthlyNet);
+  // Paid once only (6.12.2026): the bottom bar shows the one-time sum, never "0 ₪".
+  $('mb-total').textContent = formatILS(t.onceNet && !(t.monthlyNet > 0) ? t.onceGross : t.monthlyGross);
+  const onlyOnce = !!t.onceNet && !(t.monthlyNet > 0);
+  $('mb-net').textContent = formatILS(onlyOnce ? t.onceNet : t.monthlyNet);
+  $('mb-per').textContent = onlyOnce ? 'חד פעמי' : 'לחודש';
   // The term in words: 12 months unless the contract was changed by hand.
   const months = model.termMonths;
   const monthsText = months === 1 ? 'חודש אחד' : `${months} חודשים`;
@@ -452,6 +457,13 @@ function selectionToSend() {
     ...(Number.isInteger(l.monthly) && l.monthly > 0 ? { monthly: l.monthly } : {}),
   }));
   if (lines.length) custom.lines = lines;
+  // One-time charges (6.12.2026): a label and a sum; an empty one is still being typed.
+  const once = (c.once || []).filter((l) => String(l.label || '').trim() && Number.isInteger(l.amount) && l.amount > 0).map((l) => ({
+    label: String(l.label).trim().slice(0, CUSTOM_LIMITS.lineLabel),
+    ...(Number.isInteger(l.qty) && l.qty > 0 ? { qty: l.qty } : {}),
+    amount: l.amount,
+  }));
+  if (once.length) custom.once = once;
   if (String(c.terms || '').trim()) custom.terms = c.terms;
   if (c.noInfluencer === true) custom.noInfluencer = true;
   if (c.addonsIncluded === true) custom.addonsIncluded = true;
@@ -683,11 +695,40 @@ function renderLines() {
   $('custom-add-line').disabled = lines.length >= CUSTOM_LIMITS.lines;
 }
 
+// One-time charges (6.12.2026): the same row as an added line, with a sum instead of a monthly price.
+function renderOnce() {
+  const once = state.custom?.once || [];
+  const setOnce = (i, patch) => {
+    const next = (state.custom?.once || []).map((l, j) => (j === i ? { ...l, ...patch } : l));
+    update({ custom: { ...state.custom, once: next } });
+  };
+  const num = (v, max) => (v === '' || !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : clampInt(v, 1, max));
+  $('custom-once').replaceChildren(...once.map((l, i) => h('div', { class: 'custom-line' },
+    h('label', { class: 'l-label' }, 'על מה משלמים',
+      h('input', { class: 'input', id: `co-label-${i}`, maxlength: CUSTOM_LIMITS.lineLabel, value: l.label || '', oninput: (e) => setOnce(i, { label: e.target.value }) })),
+    h('label', {}, 'כמות',
+      h('input', { class: 'input', id: `co-qty-${i}`, type: 'number', inputmode: 'numeric', min: 1, max: CUSTOM_LIMITS.lineQtyMax, step: 1, dir: 'ltr', value: l.qty ?? '', oninput: (e) => setOnce(i, { qty: num(e.target.value, CUSTOM_LIMITS.lineQtyMax) }) })),
+    h('label', {}, '₪ פעם אחת',
+      h('input', { class: 'input', id: `co-amount-${i}`, type: 'number', inputmode: 'numeric', min: 1, max: CUSTOM_LIMITS.onceMax / 100, step: 1, dir: 'ltr', value: l.amount ? l.amount / 100 : '', oninput: (e) => { const v = num(e.target.value, CUSTOM_LIMITS.onceMax / 100); setOnce(i, { amount: v === null ? null : v * 100 }); } })),
+    h('button', {
+      type: 'button', class: 'x', id: `co-del-${i}`, 'aria-label': `הסרת התשלום ${l.label || i + 1}`,
+      onclick: () => {
+        state = { ...state, custom: { ...state.custom, once: (state.custom?.once || []).filter((_, j) => j !== i) } };
+        renderOnce();
+        update({});
+        $('custom-add-once').focus();
+      },
+    }, '×'),
+  )));
+  $('custom-add-once').disabled = once.length >= CUSTOM_LIMITS.once;
+}
+
 // The text fields keep their own DOM (typing never rebuilds them); called when the
 // state was replaced as a whole: a draft, a deal, a contract opened for correction.
 function syncCustomInputs() {
   $('custom-terms').value = state.custom?.terms || '';
   renderLines();
+  renderOnce();
 }
 
 function renderCustom() {
@@ -697,7 +738,7 @@ function renderCustom() {
   $('ai-box').hidden = !!reviseId;
   $('disc-ai').hidden = !aiLive.has('discount');
   $('discount').closest('.discount-input')?.classList.toggle('is-ai', aiLive.has('discount'));
-  for (const [key, tag] of [['price', 'custom-price-ai'], ['term', 'custom-term-ai'], ['lines', 'custom-lines-ai'], ['terms', 'custom-terms-ai']]) $(tag).hidden = !aiLive.has(key);
+  for (const [key, tag] of [['price', 'custom-price-ai'], ['term', 'custom-term-ai'], ['lines', 'custom-lines-ai'], ['once', 'custom-once-ai'], ['terms', 'custom-terms-ai']]) $(tag).hidden = !aiLive.has(key);
   $('custom-terms').classList.toggle('is-ai', aiLive.has('terms'));
   const on = customOn();
   group.classList.toggle('is-on', on);
@@ -794,6 +835,14 @@ $('custom-add-line').addEventListener('click', () => {
   renderLines();
   update({});
   $(`cl-label-${lines.length - 1}`).focus();
+});
+
+$('custom-add-once').addEventListener('click', () => {
+  const once = [...(state.custom.once || []), { label: '' }];
+  state = { ...state, custom: { ...state.custom, once } };
+  renderOnce();
+  update({});
+  $(`co-label-${once.length - 1}`).focus();
 });
 
 /* ── "הכנת חוזה עם AI" (the owner, 25.10.2026; docs/ops.md, section 68) ──

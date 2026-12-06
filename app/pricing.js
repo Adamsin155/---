@@ -146,7 +146,7 @@ const cleanLine = (v) => String(v ?? '').replace(BIDI, '').replace(/\s+/g, ' ').
 const cleanBlock = (v) => String(v ?? '').replace(BIDI, '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ')
   .split('\n').map((l) => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-const CUSTOM_KEYS = ['qty', 'price', 'discount', 'termMonths', 'lines', 'terms', 'noInfluencer', 'addonsIncluded', 'packageName', 'influencerName', 'alsoInfluencers', 'postsAt', 'text'];
+const CUSTOM_KEYS = ['qty', 'price', 'discount', 'termMonths', 'lines', 'once', 'terms', 'noInfluencer', 'addonsIncluded', 'packageName', 'influencerName', 'alsoInfluencers', 'postsAt', 'text'];
 // What custom.postsAt counts per influencer.
 export const POST_KINDS = ['collabs', 'stories'];
 const qtyMax = (key) => CUSTOM_QTY.find((q) => q.key === key).max;
@@ -185,6 +185,20 @@ function customErrors(sel, selectionOk) {
         if (!label || label.length > CUSTOM_LIMITS.lineLabel) errors.push(`custom line ${i + 1}: label length`);
         if (given(l.qty) && !(Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= CUSTOM_LIMITS.lineQtyMax)) errors.push(`custom line ${i + 1}: quantity out of range`);
         if (given(l.monthly) && !(Number.isInteger(l.monthly) && l.monthly >= 1 && l.monthly <= CUSTOM_LIMITS.linePriceMax)) errors.push(`custom line ${i + 1}: price out of range`);
+      }
+    }
+  }
+  // One-time charges (6.12.2026): [{ label, qty?, amount }], the amount before VAT, in agorot.
+  if (given(c.once)) {
+    if (!Array.isArray(c.once) || c.once.length > CUSTOM_LIMITS.once) errors.push('too many one-time charges');
+    else {
+      for (const [i, l] of c.once.entries()) {
+        if (!isObject(l) || typeof l.label !== 'string') { errors.push(`one-time charge ${i + 1} is malformed`); continue; }
+        if (Object.keys(l).some((k) => !['label', 'qty', 'amount'].includes(k))) errors.push(`one-time charge ${i + 1} has an unknown field`);
+        const label = cleanLine(l.label);
+        if (!label || label.length > CUSTOM_LIMITS.lineLabel) errors.push(`one-time charge ${i + 1}: label length`);
+        if (given(l.qty) && !(Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= CUSTOM_LIMITS.lineQtyMax)) errors.push(`one-time charge ${i + 1}: quantity out of range`);
+        if (!(Number.isInteger(l.amount) && l.amount >= 100 && l.amount <= CUSTOM_LIMITS.onceMax)) errors.push(`one-time charge ${i + 1}: amount out of range`);
       }
     }
   }
@@ -316,6 +330,13 @@ export function normalizeSelection(sel) {
     return line;
   }).filter((l) => l.label);
   if (lines.length) c.lines = lines;
+  const once = (Array.isArray(raw.once) ? raw.once : []).map((l) => {
+    const line = { label: cleanLine(l?.label) };
+    if (Number.isInteger(l?.qty) && l.qty > 0) line.qty = l.qty;
+    line.amount = Number.isInteger(l?.amount) ? l.amount : 0;
+    return line;
+  }).filter((l) => l.label && l.amount > 0);
+  if (once.length) c.once = once;
   const terms = cleanBlock(raw.terms);
   if (terms) c.terms = terms;
   // The package's name for this document: dropped when empty or the catalog's own.
@@ -445,6 +466,8 @@ export function reconcile(sel) {
   return { selection: next, removed };
 }
 
+// The one-time charges of a contract (custom.once, 6.12.2026), before VAT, in agorot.
+export const onceOf = (sel) => (Array.isArray(sel?.custom?.once) ? sel.custom.once : []);
 export function computeTotals(sel) {
   const term = termOf(sel);
   const monthlyList = listPrice(sel);
@@ -452,7 +475,8 @@ export function computeTotals(sel) {
   const monthlyNet = monthlyList - discount;
   const monthlyVat = Math.round((monthlyNet * VAT_RATE_PERCENT) / 100);
   const monthlyGross = monthlyNet + monthlyVat;
-  return {
+  const onceNet = onceOf(sel).reduce((s, l) => s + (Number.isInteger(l?.amount) ? l.amount : 0), 0);
+  const totals = {
     monthlyList,
     discount,
     monthlyNet,
@@ -462,10 +486,23 @@ export function computeTotals(sel) {
     termVat: monthlyVat * term,
     termGross: monthlyGross * term,
   };
+  // Only when there are one-time charges: every other document keeps its totals key for key.
+  if (onceNet > 0) {
+    const onceVat = Math.round((onceNet * VAT_RATE_PERCENT) / 100);
+    Object.assign(totals, {
+      onceNet, onceVat, onceGross: onceNet + onceVat,
+      termNet: totals.termNet + onceNet, termVat: totals.termVat + onceVat, termGross: totals.termGross + onceNet + onceVat,
+    });
+  }
+  return totals;
 }
 
 export function termsText(sel) {
   const term = termOf(sel);
+  if (onceOf(sel).length && listPrice(sel) - discountOf(sel) === 0) {
+    return `התשלום חד פעמי, עבור כל ${term === 1 ? 'החודש' : `${term} חודשי ההתקשרות`}. `
+      + `הכמויות בחבילה הן ${term === TERM_MONTHS ? 'לשנה' : 'לכל תקופת ההתקשרות'}.`;
+  }
   const monthly = sel.paid.includes('photographer')
     ? `, למעט שירות הצלם החודשי שמספק ${effectiveQuantities(sel).monthly} תכנים בכל חודש.`
     : '.';
@@ -478,7 +515,7 @@ export function termsText(sel) {
 function agreementContext(sel, { tier, paid, free, totals, includes }) {
   const specs = effectiveQuantities(sel);
   const custom = sel.custom
-    ? { monthlyContents: specs.monthly, extraLines: sel.custom.lines || [], specialTerms: sel.custom.terms || '' }
+    ? { monthlyContents: specs.monthly, extraLines: sel.custom.lines || [], once: sel.custom.once || [], specialTerms: sel.custom.terms || '' }
     : {};
   const base = SPECS[packageId(sel.tier, sel.influencer)] || {};
   return {
@@ -576,6 +613,8 @@ export function buildQuoteModel(selection, client = {}, meta = {}) {
   const extra = custom ? {
     custom: true,
     extraLines: (custom.lines || []).map((l) => ({ label: l.label, qty: l.qty ?? null, monthly: l.monthly ?? null })),
+    // One-time charges (6.12.2026): only when there are some (a document without keeps its bytes).
+    ...(custom.once ? { onceLines: custom.once.map((l) => ({ label: l.label, qty: l.qty ?? null, amount: l.amount })) } : {}),
     specialTerms: custom.terms || '',
   } : {};
   return {

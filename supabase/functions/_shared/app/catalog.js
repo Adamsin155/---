@@ -311,6 +311,8 @@ export const CUSTOM_LIMITS = {
   termMin: 1, termMax: 36,
   priceMax: 10000000,        // the package's monthly price before VAT: up to 100,000 ₪ (agorot)
   lines: 10, lineLabel: 120, lineQtyMax: 999, linePriceMax: 5000000,
+  // One-time charges (custom.once, 6.12.2026: Ofir's "40,000 חד פעמי", "סטורי 6,000"): up to 1,000,000 ₪ each.
+  once: 10, onceMax: 100000000,
   terms: 2000,
   // The package's name as the document shows it, for this quote only (the owner, 9.11.2026).
   packageName: 60,

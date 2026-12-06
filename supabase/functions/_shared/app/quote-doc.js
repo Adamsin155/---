@@ -131,9 +131,14 @@ export function renderQuoteDoc(model, meta = {}) {
   const stat = (label, value, sub, cls = '') => h('div', { class: `qd-stat ${cls}` },
     h('div', { class: 'qd-stat-label' }, label), h('div', { class: 'qd-stat-value' }, money(value)),
     sub ? h('div', { class: 'qd-stat-sub' }, sub) : null);
+  // One-time charges (6.12.2026): the whole price paid once, or next to the monthly one.
+  const once = model.onceLines || [];
+  const onlyOnce = !!t.onceNet && !(t.monthlyNet > 0);
   const hero = h('section', { class: 'qd-hero' },
-    stat('לחודש', t.monthlyNet, '+ מע״מ', 'is-main'),
-    stat('לחודש כולל מע״מ', t.monthlyGross, `מע״מ ${model.vatRate}%`),
+    onlyOnce ? stat('תשלום חד פעמי', t.onceNet, '+ מע״מ', 'is-main') : stat('לחודש', t.monthlyNet, '+ מע״מ', 'is-main'),
+    onlyOnce ? stat('חד פעמי כולל מע״מ', t.onceGross, `מע״מ ${model.vatRate}%`)
+      : t.onceNet ? stat('ועוד חד פעמי', t.onceNet, '+ מע״מ')
+        : stat('לחודש כולל מע״מ', t.monthlyGross, `מע״מ ${model.vatRate}%`),
     stat(`סה״כ ל־${model.termMonths} חודשים`, t.termGross, 'כולל מע״מ'),
   );
 
@@ -152,7 +157,8 @@ export function renderQuoteDoc(model, meta = {}) {
         h('div', { class: 'qd-pkg-name', dir: 'auto' }, pkg.tierName),
         h('div', { class: 'qd-pkg-inf' }, pkg.shownInfluencer || pkg.influencer),
       ),
-      h('div', { class: 'qd-pkg-price' }, money(pkg.monthly), h('small', {}, 'לחודש · לפני מע״מ')),
+      onlyOnce ? h('div', { class: 'qd-pkg-price' }, money(t.onceNet), h('small', {}, 'חד פעמי · לפני מע״מ'))
+        : h('div', { class: 'qd-pkg-price' }, money(pkg.monthly), h('small', {}, 'לחודש · לפני מע״מ')),
     ),
     tileGrid(),
     services.length ? h('ul', { class: 'qd-checks' }, services.map((i) => h('li', {}, i.label))) : null,
@@ -200,14 +206,27 @@ export function renderQuoteDoc(model, meta = {}) {
         h('td', { class: 'amt' }, h('span', { class: 'num', dir: 'ltr' }, `−${formatILS(t.discount)}`)),
         h('td', { class: 'amt' }, h('span', { class: 'num', dir: 'ltr' }, `−${formatILS(t.discount * model.termMonths)}`)),
       ) : null,
-      priceRow('סה״כ לפני מע״מ', t.monthlyNet, 'sub'),
-      priceRow(`מע״מ ${model.vatRate}%`, t.monthlyVat),
-      priceRow('סה״כ כולל מע״מ', t.monthlyGross, 'total'),
+      onlyOnce ? null : priceRow('סה״כ לפני מע״מ', t.monthlyNet, 'sub'),
+      onlyOnce ? null : priceRow(`מע״מ ${model.vatRate}%`, t.monthlyVat),
+      onlyOnce ? null : priceRow('סה״כ כולל מע״מ', t.monthlyGross, 'total'),
     ),
   );
+  // The one-time charges: their own table (no monthly column).
+  const onceRow = (label, m, cls = '') => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'amt' }, money(m)));
+  const onceTable = () => (once.length ? h('table', { class: 'qd-table' },
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'תשלום חד פעמי'), h('th', { scope: 'col', class: 'amt' }, 'סכום'))),
+    h('tbody', {},
+      once.map((l) => onceRow(l.qty ? `${l.label} · ${l.qty}` : l.label, l.amount)),
+      onceRow('סה״כ לפני מע״מ', t.onceNet, 'sub'),
+      onceRow(`מע״מ ${model.vatRate}%`, t.onceVat),
+      onceRow('סה״כ כולל מע״מ', t.onceGross, 'total'),
+      t.monthlyNet > 0 ? onceRow(`סה״כ ההתקשרות (${model.termMonths} חודשים + חד פעמי), כולל מע״מ`, t.termGross, 'total') : null,
+    ),
+  ) : null);
   const pricing = h('section', { class: 'qd-section qd-pricing' },
     sectionHead('פירוט מחיר'),
-    priceTable(),
+    onlyOnce && !pkg.monthly && !model.paid.some((p) => !p.included && p.monthly) && !(model.extraLines || []).some((l) => l.monthly) ? null : priceTable(),
+    onceTable(),
     h('p', { class: 'qd-terms' }, model.terms || termsText(model.selection)),
     isAgreement ? null : h('p', { class: 'qd-disclaimer' },
       'מסמך זה הוא הצעת מחיר לעיון בלבד, ואינו הצעה לכריתת חוזה. ההתקשרות תיכנס לתוקף רק בחתימה על הסכם ההתקשרות של אסטרטג. '

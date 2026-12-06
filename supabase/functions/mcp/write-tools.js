@@ -573,6 +573,10 @@ export function sendText({ name, number, link, agreement, months, hours }) {
     ? `שלום${name ? ` ${name}` : ''}, מצורף הסכם ההתקשרות מאסטרטג (${number}) ${months === 1 ? 'לחודש אחד' : `ל־${months} חודשים`}. אפשר לעיין ולחתום כאן בתוך ${validityWords(hours)}:\n${link}`
     : `שלום${name ? ` ${name}` : ''}, מצורפת הצעת המחיר מאסטרטג (${number}), בתוקף ל־${validityWords(hours)}. לצפייה:\n${link}`;
 }
+// The price in the preview (6.12.2026): a one-time payment is said as one, never "0 ₪ לחודש".
+const priceSay = (t) => (t.onceNet && !(t.monthlyNet > 0)
+  ? `${ils(t.onceGross).toLocaleString('he-IL')} ₪ בתשלום חד פעמי כולל מע״מ`
+  : `${ils(t.monthlyGross).toLocaleString('he-IL')} ₪ לחודש כולל מע״מ${t.onceNet ? ` ועוד ${ils(t.onceGross).toLocaleString('he-IL')} ₪ בתשלום חד פעמי כולל מע״מ` : ''}`);
 async function sendContractTool(ctx, a) {
   const d = draftOf(a.contract);
   if (d.error) refuse(DRAFT_ERRORS[d.error] || DRAFT_ERRORS.bad_input, String(d.error).slice(0, 32), { fields: d.fields });
@@ -586,13 +590,13 @@ async function sendContractTool(ctx, a) {
   const t = d.model.totals;
   const summary = {
     document: d.model.docTitle, for: to.who, package: `${d.model.package.tierName} · ${d.model.package.influencer}`, months: d.model.termMonths,
-    monthly_with_vat_ils: ils(t.monthlyGross), whole_term_with_vat_ils: ils(t.termGross), differs_from_package: d.exceptions, to_check: d.check,
+    monthly_with_vat_ils: ils(t.monthlyGross), ...(t.onceNet ? { one_time_with_vat_ils: ils(t.onceGross) } : {}), whole_term_with_vat_ils: ils(t.termGross), differs_from_package: d.exceptions, to_check: d.check,
   };
   const warn = [];
   if (to.deal?.quote_id) warn.push('לעסקה הזו כבר נוצר חוזה; ייווצר עוד אחד.');
   if (to.deal?.taken_by && to.deal.taken_by !== 'owner') warn.push(`העסקה אצל ${personName(to.deal.taken_by)}: אם היא עדיין אצלו/אצלה, החוזה לא ייווצר.`);
   if (!to.details.phone) warn.push('אין במערכת טלפון של הלקוח: את ההודעה שולחים בוואטסאפ לאיש הקשר ידנית.');
-  const preview = `ייווצר ${d.model.docTitle} ל${to.who}: ${summary.package}, ${summary.months} חודשים, ${summary.monthly_with_vat_ils.toLocaleString('he-IL')} ₪ לחודש כולל מע״מ (${summary.whole_term_with_vat_ils.toLocaleString('he-IL')} ₪ לכל התקופה).${d.exceptions.length ? ` שונה מהחבילה: ${d.exceptions.join(' ')}` : ''} הפרטים של הלקוח נלקחים מה${to.deal ? 'עסקה' : 'כרטיס'} שבמערכת. הוא יופיע ב״הצעות שנשלחו״ עם קישור לחתימה, ותקבלו הודעה מוכנה לשליחה ללקוח בוואטסאפ.${warn.length ? ` ${warn.join(' ')}` : ''}`;
+  const preview = `ייווצר ${d.model.docTitle} ל${to.who}: ${summary.package}, ${summary.months} חודשים, ${priceSay(t)} (${summary.whole_term_with_vat_ils.toLocaleString('he-IL')} ₪ לכל התקופה).${d.exceptions.length ? ` שונה מהחבילה: ${d.exceptions.join(' ')}` : ''} הפרטים של הלקוח נלקחים מה${to.deal ? 'עסקה' : 'כרטיס'} שבמערכת. הוא יופיע ב״הצעות שנשלחו״ עם קישור לחתימה, ותקבלו הודעה מוכנה לשליחה ללקוח בוואטסאפ.${warn.length ? ` ${warn.join(' ')}` : ''}`;
   if (a.dry_run !== false) return { preview, summary };
   if (to.deal) {
     // The builder takes the deal when it opens it: someone else's stays theirs.
@@ -662,10 +666,10 @@ async function createContractTool(ctx, a) {
   const t = d.model.totals;
   const summary = {
     document: d.model.docTitle, for: who, package: `${d.model.package.tierName} · ${d.model.package.influencer}`, months: d.model.termMonths,
-    monthly_with_vat_ils: ils(t.monthlyGross), whole_term_with_vat_ils: ils(t.termGross), differs_from_package: d.exceptions, to_check: d.check,
+    monthly_with_vat_ils: ils(t.monthlyGross), ...(t.onceNet ? { one_time_with_vat_ils: ils(t.onceGross) } : {}), whole_term_with_vat_ils: ils(t.termGross), differs_from_package: d.exceptions, to_check: d.check,
   };
   const filled = [details.name && 'שם', details.company && 'שם העסק', details.companyId && 'ח.פ', details.address && 'כתובת', details.phone && 'טלפון', details.email && 'מייל'].filter(Boolean);
-  const preview = `ייווצר ${d.model.docTitle} ל${who}: ${summary.package}, ${summary.months} חודשים, ${summary.monthly_with_vat_ils.toLocaleString('he-IL')} ₪ לחודש כולל מע״מ (${summary.whole_term_with_vat_ils.toLocaleString('he-IL')} ₪ לכל התקופה).${d.exceptions.length ? ` שונה מהחבילה: ${d.exceptions.join(' ')}` : ''} פרטי הלקוח שנכתבו: ${filled.join(', ')}.${d.check?.length ? ` לבדוק: ${d.check.join(' ')}` : ''} אחרי "כן" הוא יופיע ב״הצעות שנשלחו״ עם קישור לחתימה, ותקבלו הודעה מוכנה לשליחה ללקוח בוואטסאפ.`;
+  const preview = `ייווצר ${d.model.docTitle} ל${who}: ${summary.package}, ${summary.months} חודשים, ${priceSay(t)} (${summary.whole_term_with_vat_ils.toLocaleString('he-IL')} ₪ לכל התקופה).${d.exceptions.length ? ` שונה מהחבילה: ${d.exceptions.join(' ')}` : ''} פרטי הלקוח שנכתבו: ${filled.join(', ')}.${d.check?.length ? ` לבדוק: ${d.check.join(' ')}` : ''} אחרי "כן" הוא יופיע ב״הצעות שנשלחו״ עם קישור לחתימה, ותקבלו הודעה מוכנה לשליחה ללקוח בוואטסאפ.`;
   if (a.dry_run !== false) return { preview, summary };
   const made = await ctx.createQuote({ selection: d.toSend, client: { ...details, notes: '' } });
   if (!made.ok) refuse(made.status === 403 ? 'יצירת החוזה נדחתה (הרשאה).' : 'החוזה לא נוצר. אפשר ליצור אותו במחולל.', made.status === 403 ? 'not_allowed' : 'quote_failed');

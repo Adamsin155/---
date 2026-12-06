@@ -31,7 +31,7 @@ export const DRAFT_LINK_MAX = 16000;
 
 const COMMON = ['mode', 'docType', 'months', 'quantities', 'addons', 'monthlyPrice', 'priceIncludesVat', 'discount', 'extraLines', 'specialClauses', 'text'];
 const ONLY_CATALOG = ['package', 'removals', 'freeAddons', 'discountPercent'];
-const ONLY_FREE = ['influencer', 'tier', 'monthlyShoot', 'monthlyContents', 'alsoInfluencers', 'postsAt'];
+const ONLY_FREE = ['influencer', 'tier', 'monthlyShoot', 'monthlyContents', 'alsoInfluencers', 'postsAt', 'once'];
 const ALL_KEYS = [...COMMON, ...ONLY_CATALOG, ...ONLY_FREE];
 const REMOVABLE = CUSTOM_QTY.filter((q) => !q.min).map((q) => q.key);
 
@@ -74,6 +74,8 @@ export const DRAFT_SCHEMA = {
     // Several influencers in one contract (16.11.2026; docs/ops.md, section 135).
     alsoInfluencers: { type: 'array', items: { type: 'string', enum: Object.keys(INFLUENCERS).filter(canAlsoBe) }, description: `free mode: up to ${MAX_ALSO_INFLUENCERS} more influencers next to \`influencer\` (the first one named), when the deal names several.` },
     postsAt: { type: 'array', items: { type: 'object', properties: { influencer: { type: 'string', enum: Object.keys(INFLUENCERS).filter(canAlsoBe) }, collabs: INT, stories: INT }, required: ['influencer'], additionalProperties: false }, description: 'free mode: the collabs and stories at each influencer, only when the deal says at whom.' },
+    // One-time charges (6.12.2026; custom.once).
+    once: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, qty: INT, amount: INT }, required: ['label', 'amount'], additionalProperties: false }, description: 'free mode: what is paid ONE TIME, with the price the deal gives it: amount is the whole sum of the line before VAT, in agorot ("3 סטוריז 6,000 לסטורי" is qty 3, amount 1800000). When the whole deal is paid once ("40,000 חד פעמי"), set monthlyPrice 0 and one line {label: "תמורה לכל תקופת ההתקשרות", amount}. How and when it is paid goes in specialClauses.' },
     // The document's own words (17.11.2026): see "The document's own words" in the description.
     text: {
       type: 'object',
@@ -124,22 +126,23 @@ export function checkDraftInput(raw) {
   input.mode = mode;
   if (input.docType !== undefined && !DOC_TYPES[input.docType]) return { error: 'bad_input', fields: ['docType'] };
   if (mode === 'catalog' && !PACKAGE_KEYS.includes(input.package)) return { error: 'package_required', fields: ['package'] };
-  for (const k of ['quantities', 'removals', 'addons', 'freeAddons', 'extraLines', 'specialClauses', 'alsoInfluencers', 'postsAt']) {
+  for (const k of ['quantities', 'removals', 'addons', 'freeAddons', 'extraLines', 'once', 'specialClauses', 'alsoInfluencers', 'postsAt']) {
     if (input[k] !== undefined && !Array.isArray(input[k])) return { error: 'bad_input', fields: [k] };
   }
   // Inside a list too: only the schema's fields.
   const inner = [];
-  for (const [k, keys] of [['quantities', ['key', 'value']], ['freeAddons', ['key', 'value']], ['extraLines', ['label', 'qty', 'monthly']], ['postsAt', ['influencer', 'collabs', 'stories']]]) {
+  for (const [k, keys] of [['quantities', ['key', 'value']], ['freeAddons', ['key', 'value']], ['extraLines', ['label', 'qty', 'monthly']], ['once', ['label', 'qty', 'amount']], ['postsAt', ['influencer', 'collabs', 'stories']]]) {
     if (!input[k]) continue;
     if (input[k].some((x) => !isObject(x) || Object.keys(x).some((f) => !keys.includes(f)))) inner.push(k);
     else input[k] = pickItems(input[k], keys);
   }
   if (inner.length) return { error: 'unknown_field', fields: inner };
   if ((input.alsoInfluencers || []).some((x) => typeof x !== 'string')) return { error: 'bad_input', fields: ['alsoInfluencers'] };
-  const texts = [...(input.extraLines || []).map((l) => l.label), ...(input.specialClauses || [])];
-  if (texts.some((t) => typeof t !== 'string')) return { error: 'bad_input', fields: ['extraLines', 'specialClauses'] };
+  const texts = [...(input.extraLines || []).map((l) => l.label), ...(input.once || []).map((l) => l.label), ...(input.specialClauses || [])];
+  if (texts.some((t) => typeof t !== 'string')) return { error: 'bad_input', fields: ['extraLines', 'once', 'specialClauses'] };
   const personal = [];
   if ((input.extraLines || []).some((l) => PERSONAL.test(l.label))) personal.push('extraLines');
+  if ((input.once || []).some((l) => PERSONAL.test(l.label))) personal.push('once');
   if ((input.specialClauses || []).some((t) => PERSONAL.test(t))) personal.push('specialClauses');
   // The document's own words (17.11.2026): only the schema's keys, text and lists of text.
   if (input.text !== undefined) {
@@ -308,6 +311,8 @@ export function draftAnswer(raw) {
     vat_percent: model.vatRate,
     monthly_with_vat_ils: ils(t.monthlyGross),
     whole_term_with_vat_ils: ils(t.termGross),
+    // One-time charges (6.12.2026): only when there are some.
+    ...(t.onceNet ? { one_time_before_vat_ils: ils(t.onceNet), one_time_with_vat_ils: ils(t.onceGross) } : {}),
     custom_contract: !!model.custom,
     set: d.summary,
     differs_from_package: d.exceptions,
