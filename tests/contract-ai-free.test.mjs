@@ -17,7 +17,7 @@ import {
 } from '../app/pricing.js';
 import { PAID_ADDONS } from '../app/catalog.js';
 import { packageDeliverables } from '../app/protocol-logic.js';
-import { makeHandler, buildRequest, MODEL } from '../supabase/functions/contract-ai/handler.js';
+import { makeHandler, buildRequest, MODEL, FREE_FORMAT, readAnswer } from '../supabase/functions/contract-ai/handler.js';
 import { validateDeal, prefillFromDeal, dealSummary, contractTitle, submitText, isFreeDeal, docTypeOf } from '../app/deal-logic.js';
 
 // One draft as structured outputs returns it: every key, null where the text says nothing.
@@ -221,8 +221,12 @@ test('the free prompt: exactly as written, the same text every call; the schema 
   walk(FREE_SCHEMA, '$');
   let unions = 0; const count = (o) => { if (o && typeof o === 'object') { if (o.anyOf) unions += 1; Object.values(o).forEach(count); } }; count(FREE_SCHEMA);
   assert.ok(unions <= 16, `${unions} union-typed parameters`);
-  assert.deepEqual(buildRequest('x', 'free').output_config.format.schema, FREE_SCHEMA);
-  assert.equal(buildRequest('x', 'free').system[0].text, p);
+  // No strict schema in free mode (6.12.2026: "The compiled grammar is too large"); the schema in words.
+  assert.equal(buildRequest('x', 'free').output_config.format, undefined);
+  assert.equal(buildRequest('x', 'free').system[0].text, `${p}
+
+${FREE_FORMAT}`);
+  assert.ok(FREE_FORMAT.includes(JSON.stringify(FREE_SCHEMA)));
   assert.equal(buildRequest('x').system[0].text === p, false, 'the catalog mode is unchanged');
 });
 
@@ -358,4 +362,11 @@ test('checked twice, by the function and by the page, nothing is lost (the owner
   const { selection, summary } = applyFreeDraft(emptySelection(), twice.result.drafts[0]);
   assert.equal(selection.custom.qty.videos, 48);
   assert.ok(summary.includes('סרטונים: 48'));
+});
+
+test('free mode: the JSON is read even with words or a code fence around it (no strict schema)', () => {
+  const fence = ['```json', '{"drafts":[],"questions":[],"notes":null}', '```'].join(String.fromCharCode(10));
+  assert.deepEqual(readAnswer({ stop_reason: 'end_turn', content: [{ type: 'text', text: fence }] }), { raw: { drafts: [], questions: [], notes: null } });
+  assert.deepEqual(readAnswer({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'הנה: {"a":{"b":1}} סוף' }] }), { raw: { a: { b: 1 } } });
+  assert.deepEqual(readAnswer({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'אין כאן' }] }), { error: 'ai_failed' });
 });

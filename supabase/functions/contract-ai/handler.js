@@ -85,6 +85,13 @@ export const TIMEOUT_MS = 60000;
 // on: a decline the model's safeguards make in error is retried on the fallback model in the
 // same call.
 export const MODES = ['catalog', 'free', 'read'];
+// Free mode answers WITHOUT a strict schema (6.12.2026): since the document's words joined its schema
+// (17.11.2026) the API refused it on every call ("The compiled grammar is too large"), and Ofir went
+// back to the old system. The schema is given to the model in words instead (FREE_FORMAT), the answer
+// is read from the text (readAnswer), and validateFreeResult checks every field as before.
+export const FREE_FORMAT = `# The answer
+Answer with ONE JSON object and nothing else (no words before or after it, no code fence), exactly in this JSON Schema (every key present; null or [] when there is nothing):
+${JSON.stringify(FREE_SCHEMA)}`;
 export function buildRequest(text, mode = 'catalog') {
   const free = mode === 'free';
   return {
@@ -92,8 +99,10 @@ export function buildRequest(text, mode = 'catalog') {
     max_tokens: 16000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: EFFORT, format: { type: 'json_schema', schema: free ? FREE_SCHEMA : RESULT_SCHEMA } },
-    system: [{ type: 'text', text: free ? freeSystemPrompt() : systemPrompt(), cache_control: { type: 'ephemeral' } }],
+    output_config: free ? { effort: EFFORT } : { effort: EFFORT, format: { type: 'json_schema', schema: RESULT_SCHEMA } },
+    system: [{ type: 'text', text: free ? `${freeSystemPrompt()}
+
+${FREE_FORMAT}` : systemPrompt(), cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: userMessage(text) }],
   };
 }
@@ -131,6 +140,13 @@ export function readAnswer(message) {
   if (!block) return { error: 'ai_failed' };
   try {
     return { raw: JSON.parse(block.text) };
+  } catch { /* free mode has no strict schema: the object inside the words, below */ }
+  const t = String(block.text);
+  const from = t.indexOf('{');
+  const to = t.lastIndexOf('}');
+  if (from < 0 || to <= from) return { error: 'ai_failed' };
+  try {
+    return { raw: JSON.parse(t.slice(from, to + 1)) };
   } catch {
     return { error: 'ai_failed' };
   }
