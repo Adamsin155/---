@@ -237,3 +237,6 @@
   .qd-cover, .qd-closing { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .qd--words .qd-intro { break-before: page; }
 }
+
+/* "נספח" and "הסכם סיום" (app/side-doc.js, 6.12.2026): the recitals as the old documents had them. */
+.qd-recitals { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.7; color: var(--qd-ink-2); }

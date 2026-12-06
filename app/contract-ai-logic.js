@@ -33,7 +33,8 @@ import {
 import { TEXT_AI_SCHEMA, checkAiText, textRulesText, TEXT_PART_NAMES } from './contract-text.js';
 
 // The longest text the office may send (the database keeps it with the run).
-export const AI_TEXT_MAX = 2000;
+// 6,000 since 6.12.2026: a WhatsApp thread pasted whole (contract_ai_runs.deal_text, 20261229100000_client_docs.sql).
+export const AI_TEXT_MAX = 6000;
 // The limits of what the answer may carry (the builder's own limits where it has them).
 export const AI_LIMITS = {
   clauses: 12, clause: 300, questions: 8, question: 300, notes: 500, minPrice: 10000, minLinePrice: 1000,

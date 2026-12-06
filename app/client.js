@@ -4,6 +4,8 @@ import { downloadPdf, pdfFileName } from './pdf-export.js';
 import { formatILS } from './pricing.js';
 import { pageToken } from './link-token.js';
 import { headIcon } from './kit.js';
+// "נספח" and "הסכם סיום" (6.12.2026; app/side-doc.js): the same page, q.html#d=<token>.
+import { renderSideDoc } from './side-doc.js';
 
 // The look of the kit, kept small here (app/kit.js; docs/ops.md, section 53): an icon
 // square on the two headings around the document. The document itself, the legal text
@@ -12,7 +14,12 @@ headIcon(document.getElementById('sign-h'), 'sign', 'purple', { size: 'md' });
 headIcon(document.querySelector('#expired > h2'), 'clock', 'orange', { size: 'md' });
 
 const $ = (id) => document.getElementById(id);
-const token = pageToken(); // q.html#t=… (and ?t=… of a link sent before 6.10.2026)
+// A "נספח" or a "הסכם סיום" (q.html#d=…, 6.12.2026), or a quote or a contract (q.html#t=…, and ?t=… of a
+// link sent before 6.10.2026).
+const sideToken = new URLSearchParams(String(location.hash || '').replace(/^#/, '')).get('d') || '';
+const side = !!sideToken;
+const token = side ? sideToken : pageToken();
+const drawDoc = (model, meta) => (side ? renderSideDoc(model, meta) : renderQuoteDoc(model, meta));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let quote = null;
 let supa = null;
@@ -47,16 +54,28 @@ function render(q) {
   const signable = q.model.signable !== false;
   document.title = `${title} ${q.number} · astrateg`;
   $('cbar-title').textContent = title;
-  $('doc').replaceChildren(renderQuoteDoc(q.model, docMeta(q)));
+  $('doc').replaceChildren(drawDoc(q.model, docMeta(q)));
   $('doc').hidden = false;
   $('state').hidden = true;
   $('btn-pdf').hidden = false;
-  const tot = q.model.totals;
-  $('strip-month').textContent = formatILS(tot.monthlyGross);
-  $('strip-sub').textContent = `${q.model.termMonths} חודשים · סה״כ ${formatILS(tot.termGross)} כולל מע״מ`;
+  const tot = q.model.totals || {};
+  // Paid once only (6.12.2026): the strip says the one-time sum, never "0 ₪ לחודש".
+  const once = !!tot.onceNet && !(tot.monthlyNet > 0);
+  if (!side) {
+    $('strip-month').textContent = formatILS(once ? tot.onceGross : tot.monthlyGross);
+    $('strip-month').nextElementSibling.textContent = once ? 'בתשלום חד פעמי כולל מע״מ' : 'לחודש כולל מע״מ';
+    $('strip-sub').textContent = `${q.model.termMonths} חודשים · סה״כ ${formatILS(tot.termGross)} כולל מע״מ`;
+  }
   $('strip-go').hidden = !signable || q.status === 'signed' || q.expired;
   $('expired').hidden = !(q.expired && q.status !== 'signed');
-  $('strip').hidden = false;
+  // A "נספח" or a "הסכם סיום" has no price to show above the document.
+  $('strip').hidden = side;
+  if (side) {
+    $('sign-h').textContent = `אישור וחתימה על ${q.model.kind === 'termination' ? 'הסכם הסיום' : 'הנספח'}`;
+    $('btn-sign').textContent = `חתימה ואישור ${q.model.kind === 'termination' ? 'הסכם הסיום' : 'הנספח'}`;
+    document.querySelector('.wa-consent').hidden = true;
+    document.querySelector('#signed h2').textContent = q.model.kind === 'termination' ? 'הסכם הסיום נחתם' : 'הנספח נחתם';
+  }
   if (q.consentText) $('consent-text').textContent = q.consentText;
 
   const status = $('status');
@@ -93,7 +112,7 @@ async function load() {
   }
   try {
     supa = await import('./supa.js');
-    const { data, error } = await supa.supabase.rpc('get_quote', { p_token: token });
+    const { data, error } = await supa.supabase.rpc(side ? 'get_client_doc' : 'get_quote', { p_token: token });
     if (error) throw error;
     if (!data) {
       showState('ההצעה לא נמצאה', 'ייתכן שההצעה בוטלה או שהקישור שגוי. פנו לאיש המכירות שלכם.');
@@ -261,11 +280,13 @@ $('sign-form').addEventListener('submit', async (e) => {
   spin.className = 'spin';
   btn.replaceChildren(spin, 'שומר את החתימה…');
   try {
-    const { data, error } = await supa.supabase.rpc('sign_quote', {
-      p_token: token, p_name: name, p_signature: exportSignature(), p_consent: true,
-      // Decision 26: a separate, optional choice; never a condition of signing.
-      p_whatsapp: $('s-whatsapp').checked,
-    });
+    const { data, error } = side
+      ? await supa.supabase.rpc('sign_client_doc', { p_token: token, p_name: name, p_signature: exportSignature(), p_consent: true })
+      : await supa.supabase.rpc('sign_quote', {
+        p_token: token, p_name: name, p_signature: exportSignature(), p_consent: true,
+        // Decision 26: a separate, optional choice; never a condition of signing.
+        p_whatsapp: $('s-whatsapp').checked,
+      });
     if (error) throw error;
     render(data);
     $('signed').focus();
@@ -307,7 +328,8 @@ function toast(msg) {
 $('btn-pdf').addEventListener('click', async (e) => {
   if (!quote) return;
   const model = { ...quote.model, docType: quote.model.docType || (quote.model.signable === false ? 'quote' : 'agreement') };
-  await downloadPdf(e.currentTarget, renderQuoteDoc(quote.model, { ...docMeta(quote), signOnline: false }), pdfFileName(model), {
+  const file = side ? `${[quote.model.docTitle, quote.model.client?.company || quote.model.client?.name].filter(Boolean).join(' - ').replace(/[\/:*?"<>|]+/g, ' ')}.pdf` : pdfFileName(model);
+  await downloadPdf(e.currentTarget, drawDoc(quote.model, { ...docMeta(quote), signOnline: false }), file, {
     onError: () => toast('לא הצלחנו להכין את קובץ ה־PDF. נסו שוב.'),
   });
 });

@@ -98,7 +98,7 @@ import { CONTRACT_KIND, CONTRACT_LABEL, CONTRACT_ACCEPT, MANUAL_CONTRACT_NOTE, c
 // The manager's features: the contract summary, and archiving (the owner and Ofir).
 import { contractSummary, fileCounts } from './contract-summary.js';
 import { loadDeliverableFiles, archiveClient } from './manager-data.js';
-import { canArchive, isManager } from './manager-rules.js';
+import { canArchive, isManager, canBuildQuote } from './manager-rules.js';
 import { openedBySigning, influencerToChoose } from './client-open.js';
 import { warm, taken, onFresh, quoteLink } from './supa.js';
 import { fixTaskOf, FIX_ITEM_LABEL } from './late-chain.js';
@@ -1093,7 +1093,26 @@ function renderHead(s) {
 // Irit's), and a contract signed elsewhere, kept as a file in the client's files. Whoever
 // manages the files (the owner, Irit, Lior, Ofir) adds one here.
 let contractBusy = false;
+// "נספח" and "הסכם סיום" (6.12.2026; app/side-doc-ui.js): read once for whoever builds contracts.
+let sideDocs;
+let sideUi = null;
+const makesSideDocs = () => !viewerError && !!viewerInfo && canBuildQuote(viewerInfo);
+function loadSides() {
+  sideDocs = null;
+  import('./side-doc-ui.js').then((m) => { sideUi = m; return m.loadSideDocs(client.id); })
+    .then((list) => { sideDocs = list; renderKeepingFocus(); })
+    .catch(() => { sideDocs = []; });
+}
+async function cancelSide(d) {
+  const m = await import('./side-doc-ui.js');
+  try { await m.cancelSideDoc(d.id); toast('המסמך בוטל. הקישור כבר לא נפתח.'); loadSides(); } catch (err) { toast(`לא בוטל: ${errorText(err)}`); }
+}
+async function openSide() {
+  const m = await import('./side-doc-ui.js');
+  m.openSideDoc({ client, quote, toast, onMade: loadSides });
+}
 function contractDocs() {
+  if (sideDocs === undefined && makesSideDocs()) loadSides();
   contractSeen = contractCount();
   const st = workFilesState(client.id);
   const files = st.loaded ? contractFiles(st.files) : [];
@@ -1110,6 +1129,7 @@ function contractDocs() {
       h('button', { type: 'button', class: 'btn btn-sm cd-get', 'aria-label': `הורדת החוזה ${fileNameOf(f.storage_path)}`,
         onclick: () => downloadClientFile(f.storage_path).catch(() => toast('ההורדה לא התחילה. נסו שוב.')) }, 'הורדה'),
       manualLine(f, may))),
+    ...(sideUi && sideDocs ? sideDocs.map((d) => sideUi.sideDocRow(d, { onCancel: cancelSide, formatDay })) : []),
   ].filter(Boolean);
   return h('section', { class: 'cd', id: 'contract-docs', 'aria-labelledby': 'cd-h' },
     h('div', { class: 'cs-head' }, h('h2', { id: 'cd-h' }, 'החוזה החתום')),
@@ -1118,7 +1138,10 @@ function contractDocs() {
     may ? h('div', { class: 'cd-acts' }, input,
       h('button', { type: 'button', class: 'btn btn-sm', id: 'cd-add', disabled: contractBusy, onclick: () => $('cd-file')?.click() },
         contractBusy ? 'מעלה…' : files.length ? 'העלאת קובץ חוזה נוסף' : 'העלאת קובץ חוזה חתום'),
-      h('span', { class: 'hint' }, 'PDF או תמונה. נשמר גם בתיק הלקוח.')) : null);
+      h('span', { class: 'hint' }, 'PDF או תמונה. נשמר גם בתיק הלקוח.')) : null,
+    makesSideDocs() ? h('div', { class: 'cd-acts' },
+      h('button', { type: 'button', class: 'btn btn-sm', id: 'cd-side-add', onclick: openSide }, 'נספח או הסכם סיום'),
+      h('span', { class: 'hint' }, 'מסמך לחתימה של הלקוח, ליד החוזה.')) : null);
 }
 // What was read from a contract file and confirmed (5.11.2026), or the button that reads it.
 // The rows reach only those who see the quotes' money, so the price shows only to them.
