@@ -18,7 +18,7 @@ test('shared copy covers pricing.js, the reminder engine and everything they imp
   assert.deepEqual(modules(), [
     'access-logic.js', 'access-nudge.js', 'approvals-logic.js', 'ask-guide.js', 'ask-logic.js', 'availability-logic.js', 'calendar-feed.js', 'catalog.js', 'characterization.js', 'client-waits.js', 'clocks.js', 'content-month-logic.js', 'contract-ai-logic.js', 'contract-end.js', 'contract-file.js', 'contract-read-logic.js', 'contract-summary.js', 'contract-text.js', 'day-summary.js', 'deal-logic.js', 'drive-auto-logic.js', 'drive-autolink-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'drive-links.js', 'edit-count.js', 'editor-auto.js', 'fast-ladder.js', 'files-logic.js', 'gantt-auto.js', 'gantt-logic.js', 'gantt-template.js', 'gcal-logic.js', 'gfx-auto-logic.js', 'handoffs.js', 'health.js', 'holidays.js', 'ics.js', 'late-chain.js', 'legal.js', 'makeup-logic.js', 'manager-rules.js', 'mark-guard-rules.js', 'mcp-draft.js', 'mcp-logic.js', 'messages-logic.js', 'metricool-logic.js', 'monthly-rounds.js', 'monthly-shoot.js', 'office-marks.js', 'package-parts.js', 'pricing.js',
     'production.js', 'protocol-logic.js', 'protocol-versions.js', 'protocol.js', 'push-config.js', 'qa-logic.js', 'quote-doc.js', 'reminder-engine.js', 'reminder-rules.js',
-    'shell-rules.js', 'shoot-crew.js', 'shoot-plan.js', 'shoot-prep.js', 'staff-notes-logic.js', 'staff-tasks-logic.js', 'status-rules.js', 'team-rules.js', 'tz.js', 'unsigned-logic.js', 'wa-logic.js', 'wa-templates.js', 'year-logic.js', 'year-rules.js',
+    'shell-rules.js', 'shoot-crew.js', 'shoot-plan.js', 'shoot-prep.js', 'side-doc.js', 'staff-notes-logic.js', 'staff-tasks-logic.js', 'status-rules.js', 'team-rules.js', 'tz.js', 'unsigned-logic.js', 'wa-logic.js', 'wa-templates.js', 'year-logic.js', 'year-rules.js',
   ]);
 });
 
@@ -138,7 +138,7 @@ const DEPLOY = {
   // "הכנת חוזה עם AI" (docs/ops.md, section 68): the prompt and the check of the answer, from app/.
   'contract-ai': [
     '_shared/oauth-token.js',
-    ...APP('catalog.js', 'contract-ai-logic.js', 'contract-file.js', 'contract-read-logic.js', 'contract-text.js', 'legal.js', 'pricing.js'),
+    ...APP('catalog.js', 'contract-ai-logic.js', 'contract-file.js', 'contract-read-logic.js', 'contract-text.js', 'legal.js', 'pricing.js', 'quote-doc.js', 'side-doc.js'),
     'contract-ai/handler.js',
     'contract-ai/index.ts',
   ],
@@ -165,7 +165,7 @@ const DEPLOY = {
   // contract-ai's reading of Claude's answer.
   'gfx-auto': [
     '_shared/oauth-token.js',
-    ...APP('catalog.js', 'contract-ai-logic.js', 'contract-file.js', 'contract-read-logic.js', 'gfx-auto-logic.js', 'contract-text.js', 'legal.js', 'pricing.js', 'protocol.js', 'tz.js', 'drive-class.js'),
+    ...APP('catalog.js', 'contract-ai-logic.js', 'contract-file.js', 'contract-read-logic.js', 'gfx-auto-logic.js', 'contract-text.js', 'legal.js', 'pricing.js', 'protocol.js', 'tz.js', 'drive-class.js', 'quote-doc.js', 'side-doc.js'),
     '_shared/drive.js',
     'contract-ai/handler.js',
     'gfx-auto/index.ts',

@@ -37,6 +37,9 @@ import {
   READ_SCHEMA, readSystemPrompt, READ_USER_TEXT, validateReadResult, readMediaOf, readTooBig,
 } from '../_shared/app/contract-read-logic.js';
 import { isContractFile } from '../_shared/app/contract-file.js';
+// "נספח" / "הסכם סיום" (6.12.2026).
+import { SIDE_AI_SCHEMA, SIDE_AI_PROMPT, sideUserMessage, validateSideAi } from '../_shared/app/side-doc.js';
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export const SITE_ORIGINS = ['https://adamsin155.github.io', 'https://app.astrateg.tech'];
 
@@ -84,7 +87,7 @@ export const TIMEOUT_MS = 60000;
 // on every call and is cached; the office's words come last. Server-side fallback ("default") is
 // on: a decline the model's safeguards make in error is retried on the fallback model in the
 // same call.
-export const MODES = ['catalog', 'free', 'read'];
+export const MODES = ['catalog', 'free', 'read', 'doc'];
 // Free mode answers WITHOUT a strict schema (6.12.2026): since the document's words joined its schema
 // (17.11.2026) the API refused it on every call ("The compiled grammar is too large"), and Ofir went
 // back to the old system. The schema is given to the model in words instead (FREE_FORMAT), the answer
@@ -92,6 +95,18 @@ export const MODES = ['catalog', 'free', 'read'];
 export const FREE_FORMAT = `# The answer
 Answer with ONE JSON object and nothing else (no words before or after it, no code fence), exactly in this JSON Schema (every key present; null or [] when there is nothing):
 ${JSON.stringify(FREE_SCHEMA)}`;
+// "נספח" / "הסכם סיום" (6.12.2026; app/side-doc.js): a small strict schema of its own.
+export function buildDocRequest(kind, text, context) {
+  return {
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: EFFORT, format: { type: 'json_schema', schema: SIDE_AI_SCHEMA } },
+    system: [{ type: 'text', text: SIDE_AI_PROMPT, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: sideUserMessage(kind, text, context) }],
+  };
+}
 export function buildRequest(text, mode = 'catalog') {
   const free = mode === 'free';
   return {
@@ -214,6 +229,7 @@ export function makeHandler(deps) {
     let text;
     let mode = 'catalog';
     let fileId = null;
+    let docKind = null;
     let body;
     try {
       body = await req.json();
@@ -233,6 +249,10 @@ export function makeHandler(deps) {
       if (body?.mode !== undefined && body?.mode !== null) {
         if (!MODES.includes(body.mode)) return json(400, { error: 'mode_unknown' });
         mode = body.mode;
+        if (mode === 'doc') {
+          if (!['addendum', 'termination'].includes(body.kind)) return json(400, { error: 'kind_unknown' });
+          docKind = body.kind;
+        }
       }
     }
 
@@ -276,6 +296,8 @@ export function makeHandler(deps) {
       if (readTooBig(media, bytes.length)) return json(413, { error: 'read_too_big' });
       readFile = f;
       request = buildReadRequest(media, toBase64(bytes));
+    } else if (mode === 'doc') {
+      request = buildDocRequest(docKind, text, isObj(body.context) ? body.context : {});
     } else {
       request = buildRequest(text, mode);
     }
@@ -296,6 +318,11 @@ export function makeHandler(deps) {
       log(`contract-ai: ${answer.error} (${message?.stop_reason ?? 'no stop reason'})`);
       await keep({ status: 'error', result: { error: answer.error, stop: message?.stop_reason ?? null, blocks: (message?.content || []).map((x) => x?.type) } });
       return json(502, { error: answer.error });
+    }
+    if (mode === 'doc') {
+      const { words, questions, problems } = validateSideAi(answer.raw);
+      const runId = await keep({ status: 'ok', result: { mode: 'doc', kind: docKind, value: words, questions }, left_out: problems.map((t) => ({ field: 'doc', text: t })) });
+      return json(200, { mode: 'doc', runId, kind: docKind, words, questions, problems, model: message.model ?? MODEL });
     }
     if (mode === 'read') {
       const { result, dropped } = validateReadResult(answer.raw, new Date(at));
