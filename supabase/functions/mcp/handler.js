@@ -32,7 +32,7 @@ import { canBuildQuote } from '../_shared/app/manager-rules.js';
 import { mayUseMcp } from '../_shared/app/mcp-logic.js';
 import { MONEY_RPC, MONEY_RPC_BEFORE } from '../_shared/app/ask-logic.js';
 import { DRAFT_TOOL, DRAFT_SCHEMA, DRAFT_ERRORS, draftDescription, draftAnswer } from '../_shared/app/mcp-draft.js';
-import { MCP_WRITE_TOOLS, WRITE_NAMES, runWrite, guardWrite, mayWrite, CONTRACT_TOOL, MCP_CONTRACT_TOOL, GANTT_NAMES, MCP_GANTT_TOOLS, ILAI_TOOL_NAMES } from './write-tools.js';
+import { MCP_WRITE_TOOLS, WRITE_NAMES, runWrite, guardWrite, mayWrite, CONTRACT_TOOL, MCP_CONTRACT_TOOL, SIDE_DOC_TOOL, MCP_SIDE_DOC_TOOL, GANTT_NAMES, MCP_GANTT_TOOLS, ILAI_TOOL_NAMES } from './write-tools.js';
 // The content Gantt's tools (3.12.2026, docs/ops.md, section 156): whoever edits the Gantt in the app
 // (the owners, Ilai, Irit, Ofir, Lior: public.can_edit_gantt()); Ilai also marks his own protocol
 // items and closes his own tasks (the write tools limit him by ctx.person).
@@ -88,6 +88,7 @@ export const INSTRUCTIONS = [
   'The tools read the system with the rights of the person connected: what they cannot see is simply missing.',
   'A client content Gantt (when those tools are listed): "build me a Gantt for X" is gantt_build (the template), then gantt_add_rows for the videos and graphics the person describes, then gantt_pull_drive for the Drive links; always end with the gantt_link the tool gave.',
   `A closed deal: when the person wants the contract, use ${CONTRACT_TOOL.name}: set the package choices from the deal, take the client's details from what the person wrote (ask for the name or the business and the company id when missing), show the preview, and create it only after a yes. ${DRAFT_TOOL} only when the person asks for a draft to finish on the builder; then give its link inside a code block, whole, so it is not cut.`,
+  `An addendum ("נספח") or an agreement ending the engagement ("הסכם סיום") for an existing client: ${SIDE_DOC_TOOL.name}; write its words yourself from what the person says.`,
   'Tools that change the system: call each first with dry_run: true, show the person the Hebrew preview as it is, and call again with dry_run: false only after they say yes to it. Never ask for or pass on phones, emails or ids, except the client\'s own details for create_contract.',
 ].join('\n');
 
@@ -230,7 +231,7 @@ export function makeHandler(deps) {
     // What goes into mcp_usage as the tool: a name of ours, never words the caller made up.
     const isCall = hasId && msg.method === 'tools/call';
     const asked = isCall && hasFields(msg.params) ? msg.params.name : null;
-    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
+    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || asked === SIDE_DOC_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
 
     // A light limit for each person, before the database is asked anything.
     if (hasId && !allow(user.id, now())) {
@@ -277,7 +278,7 @@ export function makeHandler(deps) {
       case 'ping':
         return rpcResult(id, {});
       case 'tools/list':
-        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : [])] });
+        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL, MCP_SIDE_DOC_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : [])] });
       case 'tools/call': {
         const args = hasFields(msg.params) ? msg.params.arguments ?? {} : null;
         if (!hasFields(msg.params) || typeof asked !== 'string' || !hasFields(args)) {
@@ -291,8 +292,8 @@ export function makeHandler(deps) {
         // Who may run a writing tool: the owners all; whoever builds contracts create_contract; the
         // Gantt's editors the Gantt's tools; Ilai his two (as himself: ctx.person).
         const ilaiOwn = !owner && viewer.me === 'ilai' && ILAI_TOOL_NAMES.has(toolName);
-        const mayRun = toolName === CONTRACT_TOOL.name ? canBuildQuote(viewer) : GANTT_NAMES.has(toolName) ? editsGantt(viewer, owner) : owner || ilaiOwn;
-        const out = WRITE_NAMES.has(toolName) || GANTT_NAMES.has(toolName) || toolName === CONTRACT_TOOL.name
+        const mayRun = toolName === CONTRACT_TOOL.name || toolName === SIDE_DOC_TOOL.name ? canBuildQuote(viewer) : GANTT_NAMES.has(toolName) ? editsGantt(viewer, owner) : owner || ilaiOwn;
+        const out = WRITE_NAMES.has(toolName) || GANTT_NAMES.has(toolName) || toolName === CONTRACT_TOOL.name || toolName === SIDE_DOC_TOOL.name
           ? await callWrite({ userClient, owner: mayRun, person: owner ? null : viewer.me, token, gateKey: await gateKeyOf(), deps, now, baseUrl: baseUrl() }, toolName, args)
           : toolName === DRAFT_TOOL
             ? callDraft(viewer, args)

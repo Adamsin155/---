@@ -83,6 +83,10 @@ begin
   if p_parent is not null then
     select * into q from public.quotes where id = p_parent and status = 'signed';
     if not found then raise exception 'contract not found' using errcode = 'P0002'; end if;
+  elsif c.quote_id is not null then
+    -- None given: the agreement the client was opened from, when it was signed in the system.
+    select * into q from public.quotes where id = c.quote_id and status = 'signed';
+    if found then p_parent := q.id; end if;
   end if;
   v_number := 'AST-' || to_char(v_now at time zone 'Asia/Jerusalem', 'YYYY') || '-' || lpad(nextval('public.quote_number_seq')::text, 4, '0');
   v_model := jsonb_build_object(
@@ -178,5 +182,100 @@ grant execute on function public.sign_client_doc(uuid, text, text, boolean) to a
 -- The office's words for "הכנה עם AI": up to 6,000 characters (a WhatsApp thread pasted whole).
 alter table public.contract_ai_runs drop constraint if exists contract_ai_runs_text_check;
 alter table public.contract_ai_runs add constraint contract_ai_runs_text_check check (char_length(deal_text) between 1 and 6000);
+
+-- The connected app's gate (as 20261227100000_mcp_ilai_gantt.sql, and create_client_doc for the office).
+create or replace function public.mcp_request_gate() returns void
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  claims text := current_setting('request.jwt.claims', true);
+  client text;
+  method text;
+  path text;
+  sent text;
+  owner boolean := false;
+begin
+  -- Everyone but a connected app. Nothing above or on this line can raise.
+  if claims is null or position('client_id' in claims) = 0 then
+    return;
+  end if;
+  begin
+    client := claims::jsonb ->> 'client_id';
+    sent := nullif(current_setting('request.headers', true), '')::jsonb ->> 'x-mcp-gate';
+  exception when others then
+    client := coalesce(client, '');
+    sent := null;
+  end;
+  if coalesce(client, '') = '' then
+    return;
+  end if;
+  method := coalesce(current_setting('request.method', true), '');
+  path := coalesce(current_setting('request.path', true), '');
+  if sent is not null
+    and sent = (select g.key from private.mcp_gate g where g.id) then
+    -- Everyone switched on (the owners, Lior, Ofir): the read tools and who-is-asking.
+    if (method in ('GET', 'HEAD') and path in (
+          '/clients', '/client_tasks', '/staff_tasks', '/protocol_checks', '/editor_progress', '/editor_progress_month',
+          '/client_gantt', '/deal_requests', '/quotes', '/client_files'))
+      or (method = 'POST' and path in (
+          '/rpc/is_office', '/rpc/my_person', '/rpc/mcp_allowed', '/rpc/sees_money', '/rpc/sees_income',
+          '/rpc/can_edit_quotes')) then
+      return;
+    end if;
+    -- An owner: what the write tools use, and nothing else.
+    if ((method in ('GET', 'HEAD') and path in ('/client_scripts', '/photographer_months', '/photographer_changes', '/staff_notes'))
+        or (method = 'POST' and path in ('/protocol_checks', '/staff_notes', '/system_requests'))
+        or (method = 'PATCH' and path in ('/clients', '/client_tasks', '/deal_requests'))
+        or (method = 'DELETE' and path in ('/protocol_checks'))
+        or (method = 'POST' and path in (
+          '/rpc/staff_task_create', '/rpc/staff_task_create_brief', '/rpc/staff_task_done', '/rpc/staff_task_cancel', '/rpc/staff_note_delete',
+          '/rpc/date_change_note', '/rpc/photographer_taken', '/rpc/photographer_taken_by', '/rpc/clients_private', '/rpc/clients_contact',
+          '/rpc/deal_take'))) then
+      -- Anything odd in the token (a sub that is not a uuid) is a no, never another error.
+      begin
+        owner := coalesce(private.is_owner(), false);
+      exception when others then
+        owner := false;
+      end;
+      if owner then
+        return;
+      end if;
+    end if;
+    -- The content Gantt's editors (3.12.2026): its rows, by the table's own policy (can_edit_gantt).
+    if method in ('POST', 'PATCH') and path = '/client_gantt' then
+      begin
+        if coalesce(public.can_edit_gantt(), false) then
+          return;
+        end if;
+      exception when others then
+        null;
+      end;
+    end if;
+    -- "נספח" / "הסכם סיום" from Claude (6.12.2026): whoever builds contracts (the mcp function lists the
+    -- tool for canBuildQuote; the function itself asks is_office()).
+    if method = 'POST' and path = '/rpc/create_client_doc' then
+      begin
+        if coalesce(public.is_office(), false) then
+          return;
+        end if;
+      exception when others then
+        null;
+      end;
+    end if;
+    -- Ilai (3.12.2026): his protocol items and his tasks (the mcp function limits them to his own).
+    if (method in ('GET', 'HEAD') and path in ('/client_scripts', '/photographer_months', '/photographer_changes'))
+        or (method in ('POST', 'DELETE') and path = '/protocol_checks')
+        or (method = 'PATCH' and path = '/client_tasks')
+        or (method = 'POST' and path = '/rpc/staff_task_done') then
+      begin
+        if public.my_person() = 'ilai' then
+          return;
+        end if;
+      exception when others then
+        null;
+      end;
+    end if;
+  end if;
+  raise exception 'not available to a connected app' using errcode = '42501';
+end $$;
 
 notify pgrst, 'reload schema';

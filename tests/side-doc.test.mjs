@@ -90,3 +90,34 @@ test('the function, mode doc: the words back, checked, and kept as a run; an unk
   assert.equal((await bad.handle(post({ text: 'x', mode: 'doc', kind: 'wild' }))).status, 400);
   assert.equal(bad.calls.length, 0);
 });
+
+// Claude's create_side_document (supabase/functions/mcp/write-tools.js): the client by name, the words
+// checked, a preview first, then public.create_client_doc with the person's own client.
+import { runWrite, SIDE_DOC_TOOL } from '../supabase/functions/mcp/write-tools.js';
+function mcpDb() {
+  const calls = [];
+  const clients = [{ id: 'c1', name: 'דנה', business: 'מאפיית הדגמה', quote_id: 'q1', status: 'active' }];
+  const chain = (data) => { const c = { select: () => c, order: () => c, limit: () => c, eq: () => c, then: (r) => r({ data, error: null }) }; return c; };
+  return {
+    calls,
+    from: (t) => chain(t === 'clients' ? clients : []),
+    rpc: async (fn, args) => { calls.push({ fn, args }); return { data: { id: 'd1', number: 'AST-2026-0300', token: '33333333-3333-4333-8333-333333333333' }, error: null }; },
+  };
+}
+test('Claude: a preview first, then the document and its signing link; a phone in the words refused', async () => {
+  const db = mcpDb();
+  const args = { client: 'מאפיית הדגמה', kind: 'addendum', recitals: WORDS.recitals, clauses: WORDS.clauses };
+  const pre = JSON.parse((await runWrite({ db }, SIDE_DOC_TOOL.name, { ...args, dry_run: true })).text);
+  assert.equal(pre.dry_run, true);
+  assert.match(pre.preview, /^ייווצר נספח להסכם ההתקשרות למאפיית הדגמה, להסכם שנחתם במערכת/);
+  assert.match(pre.preview, /1\. ההחזר מאסטרטג לבית העסק/);
+  assert.equal(db.calls.length, 0, 'nothing made on a preview');
+  const out = JSON.parse((await runWrite({ db }, SIDE_DOC_TOOL.name, { ...args, dry_run: false })).text);
+  assert.equal(out.done, true);
+  assert.equal(out.sign_link, 'https://app.astrateg.tech/q.html#d=33333333-3333-4333-8333-333333333333');
+  assert.deepEqual([db.calls[0].fn, db.calls[0].args.p_client, db.calls[0].args.p_kind, db.calls[0].args.p_model.clauses], ['create_client_doc', 'c1', 'addendum', WORDS.clauses]);
+  const bad = JSON.parse((await runWrite({ db: mcpDb() }, SIDE_DOC_TOOL.name, { ...args, clauses: [{ title: 'קשר', items: ['הטלפון 050-1234567'] }], dry_run: true })).text);
+  assert.equal(bad.code, 'personal_details');
+  const wrongKind = JSON.parse((await runWrite({ db: mcpDb() }, SIDE_DOC_TOOL.name, { ...args, kind: 'other', dry_run: true })).text);
+  assert.equal(wrongKind.code, 'bad_input');
+});

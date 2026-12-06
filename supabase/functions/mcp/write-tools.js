@@ -39,6 +39,8 @@ import { fromInputIL, dayKeyIL, partsIL } from '../_shared/app/tz.js';
 import { draftOf, DRAFT_SCHEMA, DRAFT_ERRORS, DRAFT_SITE, PERSONAL } from '../_shared/app/mcp-draft.js';
 import { DOC_TYPES, validityWords } from '../_shared/app/catalog.js';
 import { whatsappLink } from '../_shared/app/quote-doc.js';
+import { SIDE_KINDS, checkSideWords, wordsToText, sideShareText } from '../_shared/app/side-doc.js';
+import { PROVIDER } from '../_shared/app/legal.js';
 import { matchClient } from '../ask/tools.js';
 import { isDriveKey, driveVerdict, cannotCheck } from '../_shared/app/drive-guard-logic.js';
 import { folderIdOf } from '../_shared/drive.js';
@@ -992,6 +994,50 @@ export const CONTRACT_TOOL = {
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   run: createContractTool,
 };
+// "נספח" / "הסכם סיום" from Claude (6.12.2026; docs/ops.md, section 158; app/side-doc.js): Claude writes the
+// document's words from what the person tells it; the system names the parties (from the client's card)
+// and the signed contract, and gives the signing link. For whoever builds contracts, as create_contract.
+async function sideDocTool(ctx, a) {
+  if (!SIDE_KINDS[a.kind]) refuse('kind הוא addendum (נספח) או termination (הסכם סיום).', 'bad_input', { fields: ['kind'] });
+  const client = await clientOf(ctx, a.client);
+  const w = checkSideWords({ recitals: a.recitals, clauses: a.clauses });
+  if (w.problems.length) refuse(`הנוסח לא תקין: ${w.problems.join(' · ')}`, 'bad_input', { fields: ['recitals', 'clauses'] });
+  const all = [...w.recitals, ...w.clauses.flatMap((c) => [c.title, ...c.items])];
+  // A contract's number ("AST-2026-0147") is not a phone or an id.
+  if (all.some((t) => PERSONAL.test(t.replace(/AST-\d{4}-\d{3,5}/g, '')))) refuse('בנוסח יש טלפון, מייל או מספר מזהה. את הצדדים ממלאת המערכת מהכרטיס: להוריד אותם מהנוסח.', 'personal_details');
+  const k = SIDE_KINDS[a.kind];
+  const who = client.business || client.name;
+  if (a.dry_run !== false) {
+    return {
+      preview: `ייווצר ${k.name} ל${who}${client.quote_id ? ', להסכם שנחתם במערכת' : ''}. הצדדים ופרטי הלקוח נלקחים מכרטיס הלקוח. הנוסח:\n${wordsToText(w)}\nאחרי "כן" תקבלו קישור לחתימה של הלקוח והודעה מוכנה לוואטסאפ.`,
+      summary: { document: k.name, for: who },
+    };
+  }
+  const { data, error } = await ctx.db.rpc('create_client_doc', { p_client: client.id, p_kind: k.id, p_parent: null, p_model: { provider: PROVIDER, recitals: w.recitals, clauses: w.clauses } });
+  if (error) refuse(error.code === '42501' ? 'אין הרשאה ליצור נספח או הסכם סיום.' : 'המסמך לא נוצר. אפשר ליצור אותו מכרטיס הלקוח.', error.code === '42501' ? 'not_allowed' : 'doc_failed');
+  const link = `${DRAFT_SITE}${SIGN_PAGE}#d=${encodeURIComponent(data.token)}`;
+  const message = sideShareText({ docTitle: k.name, client: { name: client.name } }, link);
+  return { done: `${k.name} ${data.number} נוצר ל${who}.`, number: data.number, sign_link: link, message, whatsapp: whatsappLink('', message) };
+}
+export const SIDE_DOC_TOOL = {
+  name: 'create_side_document',
+  title: 'נספח להסכם או הסכם סיום התקשרות ללקוח',
+  description: 'WRITES: creates an addendum to a client\'s signed agreement ("נספח", kind addendum) or an agreement ending the engagement ("הסכם סיום", kind termination), with a link for the client to sign, as the client card does. client: the client\'s name as the person says it. Write the document yourself from what the person says, in formal Israeli contract Hebrew, as the office\'s documents read: recitals (1-4 lines, each "הואיל ו…;"; the first names the signed engagement agreement), and clauses [{title, items}] (not numbered: the system numbers them; every item one full sentence; exactly what was agreed: dates, sums such as "3,800 ₪ + מע״מ כחוק", who pays whom; never add a sum, a date or a duty that was not said). An addendum ends with a clause "כללי" (all other terms of the agreement stay; this addendum prevails where it differs). A termination usually has: סיום ההתקשרות, התשלומים, זכויות בתכנים, ויתור על טענות, איסור פגיעה בשם הטוב, כללי. Never write a phone, an email or an id: the parties come from the client\'s card. First call with dry_run: true and show the person the preview; only after they confirm, call again with dry_run: false and the same arguments. Give them the signing link and the WhatsApp link.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      client: { type: 'string', description: 'The client\'s name, as the person says it.' },
+      kind: { type: 'string', enum: ['addendum', 'termination'] },
+      recitals: { type: 'array', items: { type: 'string' }, description: '1-4 lines "הואיל ו…;".' },
+      clauses: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, items: { type: 'array', items: { type: 'string' } } }, required: ['title', 'items'], additionalProperties: false } },
+      dry_run: { type: 'boolean', description: 'true (the default): only a preview. false: create it, only after a yes.' },
+    },
+    required: ['client', 'kind', 'clauses', 'dry_run'], additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  run: sideDocTool,
+};
+export const MCP_SIDE_DOC_TOOL = { name: SIDE_DOC_TOOL.name, title: SIDE_DOC_TOOL.title, description: SIDE_DOC_TOOL.description, inputSchema: SIDE_DOC_TOOL.input_schema, annotations: SIDE_DOC_TOOL.annotations };
 export const MCP_CONTRACT_TOOL = { name: CONTRACT_TOOL.name, title: CONTRACT_TOOL.title, description: CONTRACT_TOOL.description, inputSchema: CONTRACT_TOOL.input_schema, annotations: CONTRACT_TOOL.annotations };
 // The content Gantt's tools (3.12.2026): for whoever edits the Gantt in the app and is switched on for
 // Claude (the owners, Ilai, Irit, Ofir, Lior); the handler lists and runs them for those.
@@ -1066,7 +1112,7 @@ const WORDS = {
 // One call: { text, isError, code } (the code for mcp_usage: ok, preview, or a short code).
 // ctx: { db: guardWrite(the owner's client), now(), createQuote(body) → { ok, status, data } }.
 export async function runWrite(ctx, name, args) {
-  const tool = name === CONTRACT_TOOL.name ? CONTRACT_TOOL : WRITE_TOOLS.find((t) => t.name === name) || GANTT_TOOLS.find((t) => t.name === name);
+  const tool = name === CONTRACT_TOOL.name ? CONTRACT_TOOL : name === SIDE_DOC_TOOL.name ? SIDE_DOC_TOOL : WRITE_TOOLS.find((t) => t.name === name) || GANTT_TOOLS.find((t) => t.name === name);
   if (!tool) return { text: JSON.stringify({ error: 'unknown tool' }), isError: true, code: 'unknown_tool' };
   const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
   const known = Object.keys(tool.input_schema.properties);

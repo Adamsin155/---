@@ -434,3 +434,24 @@ dialog .dlg-foot .btn { min-height: 46px; }
 .cm-row.is-warn { color: var(--ds-amber); font-weight: 600; }
 .cm-row.is-warn .cm-dot { background: var(--ds-amber); }
 .cm-note, .cm-basis { margin: 0; font-size: 13px; color: var(--ds-ink-2); }
+
+/* "נספח או הסכם סיום" (app/side-doc-ui.js, 6.12.2026). */
+#dlg-side { max-width: min(760px, calc(100vw - 24px)); width: 100%; }
+#dlg-side .side-kinds { border: 0; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+#dlg-side .side-kinds legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+#dlg-side .side-kind { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-ctl); background: var(--ds-surface); cursor: pointer; }
+#dlg-side .side-kind:has(input:checked) { border-color: var(--ds-ink); box-shadow: inset 0 0 0 1px var(--ds-ink); }
+#dlg-side .side-kind input { inline-size: 18px; block-size: 18px; margin: 0; }
+#dlg-side .field { margin-top: 12px; display: grid; gap: 4px; }
+#dlg-side textarea { font-size: 16px; min-width: 0; width: 100%; box-sizing: border-box; }
+#dlg-side .side-words { min-height: 260px; line-height: 1.6; }
+#dlg-side .side-ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+#dlg-side .side-ai-row .btn, #dlg-side .dlg-foot .btn, #dlg-side .side-share .btn { min-height: 44px; }
+#dlg-side .side-ai-row .hint { margin: 0; }
+#dlg-side .side-asked { margin: 10px 0 0; padding: 10px 12px 10px 12px; padding-inline-start: 28px; border-radius: var(--ds-r-sm); background: var(--ds-amber-soft); font-size: 14px; }
+#dlg-side .side-preview { margin-top: 14px; max-height: 60vh; overflow: auto; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: #fff; }
+#dlg-side .side-done { margin-top: 14px; display: grid; gap: 8px; padding: 12px; border-radius: var(--ds-r-item); background: var(--ds-surface); }
+#dlg-side .side-done .side-ok { margin: 0; font-weight: 600; color: var(--ds-ink); }
+#dlg-side .side-done input { font-size: 16px; min-width: 0; }
+#dlg-side .side-share { display: flex; flex-wrap: wrap; gap: 8px; }
+#dlg-side .dlg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

@@ -155,11 +155,12 @@ test('ping, unknown methods, tools/list', async () => {
   for (const t of TOOLS) assert.ok(names.includes(t.name), t.name);
   assert.ok(names.includes(DRAFT_TOOL));
   assert.ok(names.includes('create_contract'));
+  assert.ok(names.includes('create_side_document'), 'נספח / הסכם סיום (6.12.2026)');
   for (const t of result.tools) {
     assert.equal(t.inputSchema.type, 'object', t.name);
     assert.equal(t.input_schema, undefined, t.name);
-    // create_contract (23.11.2026) is the only one of Ofir's that writes: the contract, after a yes.
-    assert.equal(t.annotations.readOnlyHint, t.name !== 'create_contract' && !t.name.startsWith('gantt_'), t.name);
+    // create_contract (23.11.2026) and create_side_document (6.12.2026) are Ofir's that write, after a yes.
+    assert.equal(t.annotations.readOnlyHint, !['create_contract', 'create_side_document'].includes(t.name) && !t.name.startsWith('gantt_'), t.name);
     assert.equal(typeof t.description, 'string');
   }
   assert.equal(MCP_READ_TOOLS.length, TOOLS.length, 'all of ask\'s tools, drive_files too');
