@@ -449,9 +449,16 @@ dialog .dlg-foot .btn { min-height: 46px; }
 #dlg-side .side-ai-row .btn, #dlg-side .dlg-foot .btn, #dlg-side .side-share .btn { min-height: 44px; }
 #dlg-side .side-ai-row .hint { margin: 0; }
 #dlg-side .side-asked { margin: 10px 0 0; padding: 10px 12px 10px 12px; padding-inline-start: 28px; border-radius: var(--ds-r-sm); background: var(--ds-amber-soft); font-size: 14px; }
-#dlg-side .side-preview { margin-top: 14px; max-height: 60vh; overflow: auto; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: #fff; }
-#dlg-side .side-done { margin-top: 14px; display: grid; gap: 8px; padding: 12px; border-radius: var(--ds-r-item); background: var(--ds-surface); }
+#dlg-side .side-preview { flex: none; margin-top: 14px; max-height: 60vh; overflow: auto; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: #fff; }
+#dlg-side .side-done { flex: none; margin-top: 14px; display: grid; gap: 8px; padding: 12px; border-radius: var(--ds-r-item); background: var(--ds-surface); }
 #dlg-side .side-done .side-ok { margin: 0; font-weight: 600; color: var(--ds-ink); }
 #dlg-side .side-done input { font-size: 16px; min-width: 0; }
 #dlg-side .side-share { display: flex; flex-wrap: wrap; gap: 8px; }
 #dlg-side .dlg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* The card's dialogs lay their body out as a grid of a fixed height: each part keeps its own height and the body scrolls. */
+#dlg-side .dlg-body { grid-auto-rows: max-content; }
+/* On a phone the three actions stand one under the other, the main one first (no word broken in a small button). */
+@media (max-width: 560px) {
+  #dlg-side .dlg-foot { display: grid; grid-template-columns: 1fr; }
+  #dlg-side .dlg-foot #side-make { order: -1; }
+}

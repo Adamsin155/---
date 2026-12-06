@@ -74,6 +74,7 @@ function render(q) {
     $('sign-h').textContent = `אישור וחתימה על ${q.model.kind === 'termination' ? 'הסכם הסיום' : 'הנספח'}`;
     $('btn-sign').textContent = `חתימה ואישור ${q.model.kind === 'termination' ? 'הסכם הסיום' : 'הנספח'}`;
     document.querySelector('.wa-consent').hidden = true;
+    document.querySelector('#signed h2').textContent = q.model.kind === 'termination' ? 'הסכם הסיום נחתם' : 'הנספח נחתם';
   }
   if (q.consentText) $('consent-text').textContent = q.consentText;
 

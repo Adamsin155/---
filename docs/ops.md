@@ -5613,3 +5613,12 @@ Claude יראה פסקה של "מה ישתנה". עונים "כן" ורק אז �
 - **נוסח ההסכמה בחתימה** (supabase/migrations/20261228100000_once_payment.sql, consent_text_for): בלי חד פעמי — אותן מילים בדיוק.
 - בדיקות: tests/once-payment.test.mjs, tests/sql/once-payment.test.mjs, tests/contract-ai-free.test.mjs, tests/custom-contract.test.mjs, tests/free-text-contract.test.mjs (עילאי ב־MCP_PEOPLE מ־3.12, בלי חוזים).
 - **עוד פתוח:** נספח להסכם קיים והסכם סיום (סוג מסמך חדש).
+
+## 158. "נספח להסכם" ו"הסכם סיום התקשרות" (הבעלים, 6.12.2026)
+- **למה:** אופיר עשה במערכת הישנה 4 נספחים ו־3 הסכמי סיום בחמישה שבועות (החזר והשבה, 5 סרטונים נוספים עם נטלי, סיום בלי יתרת תשלומים). במערכת החדשה לא היה איפה.
+- **בכרטיס הלקוח** (app/side-doc-ui.js), בשורת "החוזה החתום", למי שמכין חוזים (canBuildQuote): "נספח או הסכם סיום" ← בוחרים סוג, כותבים מה סוכם, "ניסוח עם AI" (contract-ai, mode 'doc'; app/side-doc.js SIDE_AI_PROMPT, סכמה קטנה וקשיחה) כותב מבוא וסעיפים, תיבה אחת לתיקון ביד ("2. כותרת" פותח סעיף), תצוגה מקדימה, "יצירת קישור לחתימה" ← העתקה או וואטסאפ. בכרטיס: שורה לכל מסמך, "ממתין לחתימה" / "נחתם", "פתיחה", ו"ביטול" למה שעוד לא נחתם.
+- **החתימה:** אותו דף כמו חוזה, q.html#d=<token> (app/client.js): בלי פס מחיר ובלי הסכמת וואטסאפ; "הנספח נחתם" / "הסכם הסיום נחתם".
+- **במסד** (supabase/migrations/20261229100000_client_docs.sql): טבלה נפרדת public.client_docs (מסמך חתום לא פותח לקוח, לא נספר בהכנסות ולא בתזכורות חתימה, שכולן קוראות את public.quotes). create_client_doc (is_office; המספר מהסדרה של החוזים AST-YYYY-NNNN; הצדדים מהכרטיס, השם לחשבונית קודם; ההסכם המקורי הוא quote_id של הלקוח אם נחתם במערכת), cancel_client_doc, get_client_doc, sign_client_doc (כמו sign_quote: הסכמה, שם, PNG, IP, טביעות), client_doc_consent. השער של אפליקציה מחוברת מתיר POST ‎/rpc/create_client_doc למשרד. וגם: טקסט ל־"הכנה עם AI" עד 6,000 תווים (contract_ai_runs.deal_text; AI_TEXT_MAX).
+- **מ־Claude:** create_side_document (supabase/functions/mcp/write-tools.js) למי שמכין חוזים: Claude כותב את הנוסח בעצמו, dry_run קודם, אחר כך קישור לחתימה והודעה. מספר חוזה (AST-…) לא נחשב פרט אישי.
+- **לא בגרסה הזו:** הסכם סיום לא משנה לבד את סטטוס הלקוח, ונספח לא משנה לבד את הכמויות בכרטיס.
+- בדיקות: tests/side-doc.test.mjs, tests/sql/client-docs.test.mjs, tests/side-doc-e2e.mjs (Chromium 1366 ו־iPhone 13), tests/mcp.test.mjs, tests/sync-functions.test.mjs.

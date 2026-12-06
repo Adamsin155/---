@@ -136,6 +136,8 @@ export function openSideDoc({ client, quote, toast, onMade }) {
           } }, 'העתקת הקישור'),
           h('a', { class: 'btn btn-primary', id: 'side-wa', href: whatsappLink(client.phone || '', share), target: '_blank', rel: 'noopener' }, 'שליחה בוואטסאפ')));
       done.hidden = false;
+      // The draft's preview says "טיוטה": the document made is the link.
+      preview.hidden = true;
       goMake.hidden = true;
       goPreview.hidden = true;
       done.scrollIntoView({ block: 'center' });
