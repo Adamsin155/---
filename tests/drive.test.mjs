@@ -318,3 +318,23 @@ test('the match: a name with the year first links to the row of its date, a Metr
   const kinds = custom.map((r) => ({ ...r, kind: r.id.startsWith('w') ? 'video' : 'graphic' }));
   assert.equal(matchFiles(kinds, files).fills.length, wed.length + thu.length);
 });
+
+// אופנת פוז, 6.12.2026: the file "28.12.2026.mp4" was already on 28.12 as ".../view"; the folder lists it as
+// ".../view?usp=drivesdk", so it was taken for another file and went on the empty 27.12. The same file by id.
+test('matchFiles: a file already in the Gantt under another form of its link is "already", never put next to it', async () => {
+  const { matchFiles, fileKey } = await import('../app/drive-links.js');
+  const ID = '1usDMrZqJOf0cJ0GcZ8Po5DP3erHecw5p';
+  const rows = [
+    { id: 'r27', kind: 'video', day: '2026-12-27', time_il: '18:00:00', num: 62, link: null },
+    { id: 'r28', kind: 'video', day: '2026-12-28', time_il: '18:00:00', num: 8, link: `https://drive.google.com/file/d/${ID}/view` },
+  ];
+  const files = [{ name: '28.12.2026.mp4', mimeType: 'video/mp4', link: `https://drive.google.com/file/d/${ID}/view?usp=drivesdk` }];
+  const plan = matchFiles(rows, files);
+  assert.deepEqual(plan.fills, []);
+  assert.equal(plan.already, 1);
+  assert.equal(fileKey(`https://drive.google.com/file/d/${ID}/view?usp=drive_web`), `id:${ID}`);
+  assert.equal(fileKey('https://drive.google.com/open?id=1abcdefghijk'), 'id:1abcdefghijk');
+  // Another file of 28.12 still goes on 27.12 when 28.12 is taken (the owner's rule of 11.11.2026).
+  const other = matchFiles(rows, [{ name: '28.12.2026 (2).mp4', mimeType: 'video/mp4', link: 'https://drive.google.com/file/d/1otherfile0000000/view' }]);
+  assert.deepEqual(other.fills.map((x) => x.id), ['r27']);
+});

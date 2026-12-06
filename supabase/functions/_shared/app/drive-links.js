@@ -50,6 +50,14 @@ const TAKES = {
 // The items a link can go on: what is published (not a shoot day, a report, the renewal call).
 export const linkable = (row) => !!GANTT_KINDS[row?.kind]?.post;
 const hasLink = (row) => !!String(row?.link || '').trim();
+// The same Drive file however its link was written (6.12.2026: a link pasted as ".../view" and the
+// folder's own ".../view?usp=drivesdk" were two files, so the file already on 28.12 went again on the
+// empty 27.12 next to it, at אופנת פוז): its id, else the link itself.
+export const fileKey = (link) => {
+  const s = String(link || '').trim();
+  const id = /\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(s)?.[1] || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(s)?.[1];
+  return id ? `id:${id}` : s;
+};
 const byOrder = (a, b) => String(a.time_il || '').localeCompare(String(b.time_il || '')) || (a.num ?? 0) - (b.num ?? 0) || String(a.id).localeCompare(String(b.id));
 
 // What a file is to the Gantt: 'video' (a video file), 'image' (a picture, or anything in a
@@ -134,13 +142,13 @@ function basesFor(d, f, daysOf, range = null) {
 export function matchFiles(rows, files, { upTo = null, range = null } = {}) {
   const items = (rows || []).filter(linkable);
   const daysOf = new Set(items.map((r) => r.day));
-  const known = new Set(items.filter(hasLink).map((r) => String(r.link).trim()));
+  const known = new Set(items.filter(hasLink).map((r) => fileKey(r.link)));
   const unplaced = [];
   let already = 0;
   const dated = []; // { f, t, bases }
   for (const f of files || []) {
     if (!f || f.mimeType === 'application/vnd.google-apps.folder') continue;
-    if (f.link && known.has(String(f.link).trim())) { already += 1; continue; }
+    if (f.link && known.has(fileKey(f.link))) { already += 1; continue; }
     const d = dateOfName(f.name);
     if (!d) { unplaced.push({ name: f.name, why: 'אין תאריך בתחילת השם' }); continue; }
     dated.push({ f, d, t: fileKind(f), bases: basesFor(d, f, daysOf, range) });
