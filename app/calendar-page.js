@@ -99,7 +99,7 @@ function eventNode(e) {
       h('span', { class: 'cp-inv-who' }, inv.guests.length ? `מוזמנים: ${guestNames(inv)}` : 'אין כתובות מייל: מוסיפים מוזמנים ב־Google'),
       showHint ? h('p', { class: 'cp-hint' }, 'ב־Google לוחצים ״שמירה״, והזימון נשלח לכולם.') : null);
   }
-  return h('li', { class: 'cp-ev', 'data-kind': e.kind, 'data-uid': e.uid }, main, invite);
+  return h('li', { class: 'cp-ev', 'data-kind': e.kind, 'data-tone': k.tone, 'data-uid': e.uid }, main, invite);
 }
 const eventList = (list) => h('ul', { class: 'cp-evs' }, list.map(eventNode));
 
@@ -112,10 +112,29 @@ function leafOfDay(key, today) {
 // from today on, and the days that passed folded above (calendar-view.js weekPlan).
 const PHONE = '(max-width: 899.98px)';
 const isPhone = () => !!window.matchMedia?.(PHONE).matches;
+// A wide screen (8.12.2026, the owner's "everything on one screen"): the work week Sunday to Thursday
+// side by side, each day a column of small cards; Friday and Saturday only when they have something.
+const WIDE = '(min-width: 1200px)';
+const isWide = () => !!window.matchMedia?.(WIDE).matches;
 let pastOpen = false; // the folded days that passed, opened in this visit
+const dayHead = (key, today) => h('div', { class: 'cp-colh' },
+  h('b', { class: 'cp-colh-n', 'aria-hidden': 'true' }, String(dayNum(key))),
+  h('span', { class: 'cp-colh-w', 'aria-hidden': 'true' }, key === today ? `${shortDay.format(dayFromKeyIL(key))} · היום` : shortDay.format(dayFromKeyIL(key))),
+  h('span', { class: 'sr-only' }, dayFmt.format(dayFromKeyIL(key))));
 function weekView(days) {
   const today = todayKey();
-  const plan = weekPlan(days, weekDays(anchor), today, { phone: isPhone() });
+  const keys = weekDays(anchor);
+  if (isWide()) {
+    const col = (key) => h('li', {
+      class: `cp-day${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}${(days[key] || []).length ? '' : ' is-empty'}`, 'data-day': key,
+    }, dayHead(key, today), (days[key] || []).length ? eventList(days[key]) : h('p', { class: 'cp-free' }, 'אין אירועים'));
+    // Friday and Saturday share one column, and only when they have something.
+    const weekend = keys.slice(5).filter((k) => (days[k] || []).length);
+    const cols = keys.slice(0, 5).map(col);
+    if (weekend.length) cols.push(h('li', { class: 'cp-wkend' }, h('ol', { class: 'cp-week' }, weekend.map(col))));
+    return h('div', { class: 'cp-weekwrap is-cols' }, h('ol', { class: 'cp-week cp-cols', style: `--cols:${cols.length}` }, cols));
+  }
+  const plan = weekPlan(days, keys, today, { phone: isPhone() });
   const dayNode = (key) => h('li', { class: `cp-day${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}`, 'data-day': key },
     leafOfDay(key, today), h('div', { class: 'cp-day-b' }, eventList(days[key])));
   const n = plan.past.reduce((sum, k) => sum + days[k].length, 0);
@@ -127,6 +146,21 @@ function weekView(days) {
       h('ol', { class: 'cp-week' }, plan.past.map(dayNode))) : null,
     ahead.length ? h('ol', { class: 'cp-week' }, ahead) : null,
     plan.rest ? h('p', { class: 'cp-free cp-rest' }, plan.rest) : null);
+}
+// The day (8.12.2026): that day's events, one under the other.
+function dayView(days) {
+  const today = todayKey();
+  const list = days[anchor] || [];
+  return h('div', { class: 'cp-dayview' },
+    h('div', { class: `cp-day cp-oneday${anchor === today ? ' is-today' : ''}`, 'data-day': anchor },
+      leafOfDay(anchor, today),
+      h('div', { class: 'cp-day-b' }, list.length ? eventList(list) : emptyRow({ icon: 'calendar', text: 'אין אירועים ביום הזה.' }))));
+}
+// The kinds of this view's events, each with its colour (the colour is never the only carrier: every card says its kind).
+function legendOf(list) {
+  const seen = [...new Map(list.map((e) => [e.kind, kindOf(e)])).entries()];
+  if (seen.length < 2) return null;
+  return h('ul', { class: 'cp-legend', 'aria-label': 'מקרא' }, seen.map(([kind, k]) => h('li', { 'data-tone': k.tone, 'data-kind': kind }, h('span', { class: 'cp-dot', 'aria-hidden': 'true' }), k.label)));
 }
 function monthView(days) {
   const today = todayKey();
@@ -226,24 +260,27 @@ function render() {
   const days = byDay(list);
   hintShown = false;
   $('cp-title').textContent = titleOf(view, anchor);
+  $('cp-day').setAttribute('aria-pressed', String(view === 'day'));
   $('cp-week').setAttribute('aria-pressed', String(view === 'week'));
   $('cp-month').setAttribute('aria-pressed', String(view === 'month'));
-  const unit = view === 'month' ? 'החודש' : 'השבוע';
-  $('cp-prev').setAttribute('aria-label', `${unit} הקודם`);
-  $('cp-next').setAttribute('aria-label', `${unit} הבא`);
+  const [prevW, nextW] = view === 'month' ? ['החודש הקודם', 'החודש הבא'] : view === 'day' ? ['היום הקודם', 'היום הבא'] : ['השבוע הקודם', 'השבוע הבא'];
+  $('cp-prev').setAttribute('aria-label', prevW);
+  $('cp-next').setAttribute('aria-label', nextW);
   const now = todayKey();
   const { first, last } = rangeOf(view, anchor);
-  $('cp-today').disabled = view === 'week' ? now >= first && now <= last : anchor.slice(0, 7) === now.slice(0, 7);
+  $('cp-today').disabled = view === 'month' ? anchor.slice(0, 7) === now.slice(0, 7) : now >= first && now <= last;
   // The month counts its own days only (the grid also shows the ends of the months around it).
   const n = view === 'month' ? list.filter((e) => dayOf(e).startsWith(anchor.slice(0, 7))).length : list.length;
+  const unit = view === 'month' ? 'חודש' : view === 'day' ? 'יום' : 'שבוע';
   fill($('cp-view'),
-    h('p', { class: 'cp-count', role: 'status' }, `${n ? countWords(n) : 'אין אירועים'} ב${view === 'month' ? 'חודש' : 'שבוע'} הזה`),
-    view === 'month' ? monthView(days) : weekView(days));
+    h('div', { class: 'cp-counts' }, h('p', { class: 'cp-count', role: 'status' }, `${n ? countWords(n) : 'אין אירועים'} ב${unit} הזה`), legendOf(list)),
+    view === 'month' ? monthView(days) : view === 'day' ? dayView(days) : weekView(days));
 }
 
 function go(next) { anchor = next; selected = null; render(); }
 function setView(v) {
   if (v === view) return;
+  if (v === 'day' && view === 'month' && selected) anchor = selected; // the day chosen in the month
   view = v;
   writeKey(VIEW_KEY, v);
   if (v === 'month') selected = anchor;
@@ -253,6 +290,7 @@ function setView(v) {
 // ── Start ─────────────────────────────────
 $('cp-prev').append(icon('go', { size: 20 }));
 $('cp-next').append(icon('go', { size: 20 }));
+$('cp-day').addEventListener('click', () => setView('day'));
 $('cp-week').addEventListener('click', () => setView('week'));
 $('cp-month').addEventListener('click', () => setView('month'));
 $('cp-prev').addEventListener('click', () => go(shift(view, anchor, -1)));
@@ -260,6 +298,7 @@ $('cp-next').addEventListener('click', () => go(shift(view, anchor, 1)));
 $('cp-today').addEventListener('click', () => { const t = todayKey(); anchor = t; selected = t; render(); });
 // A phone turned or a window made narrow: the week is drawn for the width it has now.
 window.matchMedia?.(PHONE).addEventListener?.('change', () => { if (viewer && view === 'week') render(); });
+window.matchMedia?.(WIDE).addEventListener?.('change', () => { if (viewer && view === 'week') render(); });
 
 mountSession(async (staff) => {
   const v = await viewerOf(staff.email);
@@ -305,7 +344,7 @@ mountSession(async (staff) => {
   }
   // The phone opens on the week; a wide screen on the month; a choice made here is kept.
   const saved = readKey(VIEW_KEY);
-  view = saved === 'week' || saved === 'month' ? saved : (window.matchMedia?.('(min-width: 900px)').matches ? 'month' : 'week');
+  view = saved === 'day' || saved === 'week' || saved === 'month' ? saved : (window.matchMedia?.('(min-width: 900px)').matches ? 'month' : 'week');
   $('cp-lede').textContent = v.scope === 'office' && (!v.me || OVERVIEW.has(v.me))
     ? 'פגישות האפיון וימי הצילום של כל הלקוחות. לחיצה על אירוע פותחת את כרטיס הלקוח.'
     : 'הפגישות והאירועים שלך. לחיצה על אירוע פותחת את כרטיס הלקוח.';

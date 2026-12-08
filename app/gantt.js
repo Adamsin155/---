@@ -63,6 +63,11 @@ let selectedDay = null;
 let share;              // the client's link (undefined: none yet / no table)
 let preview = false;
 let viewBeforePrint = null; // set while printing
+// The tab (8.12.2026): 'month' (the month's days, a list or the grid), 'week' (one week's days, the
+// list) or 'year' (the year at a glance). `weekFrom`: the Sunday of the week shown.
+let tab = 'month';
+let weekFrom = null;
+let tabBeforePrint = null;
 
 const fmtMonth = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fmtMonthShort = new Intl.DateTimeFormat('he-IL', { month: 'short', timeZone: 'UTC' });
@@ -122,7 +127,7 @@ async function boot() {
   // The kit, for the office only (docs/ops.md, section 52): the client's link stays as it is.
   const { dress } = await import('./kit.js');
   dress($('app'), [['#gxw-h', 'calendar', 'blue', 'md'], ['#gxc-h', 'users', 'teal', 'md'], ['#ge-h', 'calendar', 'purple', 'md'], ['#gg-h', 'chart', 'teal', 'md'], ['#gs-h', 'link', 'blue', 'md'], ['#na-h', 'lock', 'navy'],
-    ['#gt-more > summary', 'list', 'navy'], ['#gr-h', 'list', 'navy'], ['.gx .gt-none', 'calendar', 'blue'],
+    ['#gr-h', 'list', 'navy'], ['.gx .gt-none', 'calendar', 'blue'],
     ['.gx-client.is-problem > .gx-main', 'alert', 'pink'], ['.gx-client.no-gantt > .gx-main', 'calendar', 'navy'], ['.gx-client > .gx-main', 'calendar-check', 'green']]);
   ui.mountSession(async (staff) => {
     const id = params.get('id');
@@ -164,6 +169,7 @@ async function boot() {
     pickMonth();
     render();
     toToday();
+    if (canShare) renderSide();
   });
 }
 
@@ -227,11 +233,12 @@ function render() {
   $('gt-empty').hidden = has;
   if (!has) renderEmpty();
   for (const id of ['gt-stats', 'gt-glance', 'gt-cal']) $(id).hidden = !has || !shown;
+  $('gt-tabs').hidden = !has || !shown;
+  applyTab();
   $('gt-rules').hidden = SHARE;
   $('gt-share').hidden = SHARE || !canShare || missing || !has;
-  // "עוד": the client's link and the template's rules, folded (20.10.2026).
-  $('gt-more').hidden = $('gt-rules').hidden && $('gt-share').hidden;
-  $('gt-more-sum').textContent = $('gt-share').hidden ? 'עוד: איך התבנית בונה את הגאנט' : 'עוד: קישור ללקוח ואיך התבנית בונה את הגאנט';
+  // "עוד" (a menu since 8.12.2026): the rarer actions, Metricool, the client's link and the template's rules.
+  $('gt-more').hidden = SHARE;
   renderAlerts();
   // The office that only reads is told so (and why there is nothing to press).
   $('gt-readonly').hidden = SHARE || canEdit || !canShare || !has;
@@ -317,23 +324,28 @@ function renderHero() {
   if (deal && n >= 1 && n <= of) parts.push(`חודש ${n} מתוך ${of}`);
   else if (deal && n > of) parts.push('תקופת החוזה הסתיימה');
   $('gt-sub').textContent = parts.join(' · ');
-  const acts = [];
-  if (!SHARE && canShare) acts.push(h('a', { class: 'btn btn-sm btn-ghost', href: 'gantt.html', id: 'to-index' }, 'כל הגאנטים'));
-  if (!SHARE) acts.push(h('a', { class: 'btn btn-sm btn-ghost', href: `client.html?id=${enc(client.id)}`, id: 'to-card' }, 'לכרטיס הלקוח'));
-  if (rows.length) acts.push(h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: 'btn-print', onclick: printMonth }, 'הדפסת החודש'));
-  // The one pink action of the screen is "סימון כתוזמנו" (by the calendar); these stay plain.
+  // The top (8.12.2026): "עדכון מהתבנית" and "סימון כתוזמנו" (the pink one, static in the page);
+  // the rarer actions in "עוד"; the Drive folder and its pull on one line under them.
+  const top = [];
+  const menu = [];
+  if (!SHARE && canShare) menu.push(h('a', { class: 'btn btn-sm btn-ghost', href: 'gantt.html', id: 'to-index' }, 'כל הגאנטים'));
+  if (!SHARE) menu.push(h('a', { class: 'btn btn-sm btn-ghost', href: `client.html?id=${enc(client.id)}`, id: 'to-card' }, 'לכרטיס הלקוח'));
+  if (rows.length) (SHARE ? top : menu).push(h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: 'btn-print', onclick: () => { closeMenu(); printMonth(); } }, 'הדפסת החודש'));
+  let drive = null;
   if (canEdit && rows.length) {
-    acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-add', onclick: () => openEntry(null) }, 'הוספת פריט'));
-    acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-regen', onclick: regenerate }, 'עדכון מהתבנית'));
+    menu.push(h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: 'btn-add', onclick: () => { closeMenu(); openEntry(null); } }, 'הוספת פריט'));
+    top.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-regen', onclick: regenerate }, 'עדכון מהתבנית'));
     // The links of the files in the client's Drive folder, by the date in their names (29.10.2026).
     if (driveUi && String(client.links?.drive || '').trim()) {
-      acts.push(driveUi.driveButton({
+      drive = driveUi.driveButton({
         client, rows: () => rows, setRows: (r) => { rows = r; }, cols: data.ganttCols(), kinds: GANTT_KINDS, today: todayKey,
         redraw: () => { renderStats(); renderGlance(); renderMonth(); }, toast,
-      }));
+      });
     }
   }
-  $('gt-actions').replaceChildren(...acts);
+  $('gt-actions').replaceChildren(...top);
+  $('gt-menu-acts').replaceChildren(...menu);
+  $('gt-drive-act').replaceChildren(...(drive ? [drive] : []));
   // "תיקיית הדרייב" (15.11.2026): mounted once, so a link being typed survives the page's redraws.
   const slot = $('gt-folder-slot');
   if (canEdit && !SHARE && driveUi?.folderRow && !slot.firstChild) {
@@ -343,6 +355,66 @@ function renderHero() {
     }));
     slot.hidden = false;
   }
+  $('gt-drive-line').hidden = slot.hidden && !drive;
+}
+
+// "עוד" closes on a choice, outside it and with Escape.
+function closeMenu() { if ($('gt-more').open) $('gt-more').open = false; }
+document.addEventListener('click', (ev) => { const m = $('gt-more'); if (m.open && !m.contains(ev.target) && !ev.target.closest?.('dialog')) m.open = false; });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && $('gt-more').open) { closeMenu(); $('gt-more-sum').focus(); } });
+
+// ── The clients beside the Gantt (8.12.2026) ──
+// The office that has the index: a list on a wide screen, a select on a phone. Only the names
+// of the clients it already sees (active and ending, as the index); a tap opens that client's Gantt.
+async function renderSide() {
+  if (SHARE || !client) return;
+  let list;
+  try {
+    const { loadClients } = await import('./protocol-data.js');
+    list = (await loadClients()).filter((c) => ['active', 'ending'].includes(c.status) || c.id === client.id);
+  } catch { return; }
+  if (!list.length) return;
+  const name = (c) => clientLabel(c);
+  list.sort((a, b) => name(a).localeCompare(name(b), 'he'));
+  const href = (c) => `gantt.html?id=${enc(c.id)}`;
+  $('gt-pick').replaceChildren(...list.map((c) => h('option', { value: c.id, selected: c.id === client.id ? true : null }, name(c))));
+  $('gt-pick').onchange = (ev) => { location.href = `gantt.html?id=${enc(ev.target.value)}`; };
+  const draw = () => {
+    const q = $('gt-side-q').value.trim().toLowerCase();
+    const shown = list.filter((c) => !q || name(c).toLowerCase().includes(q) || c.id === client.id);
+    $('gt-side-list').replaceChildren(...shown.map((c) => h('li', {},
+      h('a', { class: 'gt-side-c', href: href(c), 'aria-current': c.id === client.id ? 'page' : null }, name(c)))));
+  };
+  $('gt-side-q').oninput = draw;
+  draw();
+  $('gt-side').hidden = false;
+  $('app').classList.add('has-side');
+  $('gt-side-list').querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+}
+
+// ── The tabs: the month, the week, the year (8.12.2026) ──
+function applyTab() {
+  if ($('gt-tabs').hidden) return;
+  for (const [k, id] of [['month', 'gv-month'], ['week', 'gv-week'], ['year', 'gv-year']]) {
+    $(id).setAttribute('aria-selected', String(tab === k));
+    $(id).tabIndex = tab === k ? 0 : -1;
+  }
+  if (tab === 'year') { $('gt-cal').hidden = true; $('gt-glance').open = true; } else { $('gt-glance').hidden = true; }
+  $('gt-glance').classList.toggle('in-tab', tab === 'year');
+  $('gt-cal').dataset.tab = tab;
+}
+function setTab(k) {
+  if (!shown) return;
+  if (k === 'week' && tab !== 'week') weekFrom = weekOf(selectedDay || defaultWeekDay()).from;
+  tab = k;
+  if (k !== 'year') selectedDay = null;
+  render();
+}
+// The week first shown: today's when it is in the month shown, else the month's first.
+function defaultWeekDay() {
+  const t = todayKey();
+  const m = `${shown.year}-${String(shown.month).padStart(2, '0')}`;
+  return t.startsWith(m) ? t : `${m}-01`;
 }
 
 function renderEmpty() {
@@ -420,7 +492,8 @@ function renderGlance() {
 function goTo(y, m) {
   shown = { year: y, month: m };
   selectedDay = null;
-  renderMonth();
+  tab = 'month';
+  render();
   $('gt-cal').scrollIntoView({ block: 'start' });
   $('gm-h').focus?.();
 }
@@ -434,17 +507,30 @@ function pkgText(y, m) {
   return ns.length === 1 ? `חודש ${ns[0]} בחבילה` : `חודשים ${ns[0]}–${ns.at(-1)} בחבילה`;
 }
 
+// The package months a week touches, as pkgText says them.
+function weekPkgText(from, to) {
+  const of = termOf(client);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter((k) => k <= to);
+  const ns = [...new Set(days.map((k) => packageMonthOf(client, k)).filter((n) => n >= 1 && n <= of))];
+  if (!ns.length) return 'מחוץ לתקופת החוזה';
+  return ns.length === 1 ? `חודש ${ns[0]} בחבילה` : `חודשים ${ns[0]}–${ns.at(-1)} בחבילה`;
+}
+
 function renderMonth() {
   const { year, month } = shown;
   const months = calendarMonths(client);
   const i = months.findIndex((m) => m.year === year && m.month === month);
-  $('gm-h').textContent = monthName(year, month);
+  const week = tab === 'week' ? weekOf(weekFrom || defaultWeekDay()) : null;
+  $('gm-h').textContent = week ? `השבוע של ${dm(week.from)}–${dm(week.to)}` : monthName(year, month);
   $('gm-h').setAttribute('tabindex', '-1');
-  $('gm-pkg').textContent = pkgText(year, month);
+  $('gm-pkg').textContent = week ? weekPkgText(week.from, week.to) : pkgText(year, month);
+  $('gm-prev').setAttribute('aria-label', week ? 'השבוע הקודם' : 'החודש הקודם');
+  $('gm-next').setAttribute('aria-label', week ? 'השבוע הבא' : 'החודש הבא');
   $('gp-client').textContent = `גאנט התוכן · ${client.business || client.name}`;
   $('gp-month').textContent = ` · ${monthName(year, month)} · ${pkgText(year, month)}`;
-  $('gm-prev').disabled = i <= 0;
-  $('gm-next').disabled = i < 0 || i >= months.length - 1;
+  $('gm-prev').disabled = week ? week.from <= dayKeyIL(new Date(client.deal_at)) : i <= 0;
+  $('gm-next').disabled = week ? week.to >= contractEndKey(client) : i < 0 || i >= months.length - 1;
+  $('gm-pills').hidden = !!week;
   const now = todayKey().slice(0, 7);
   $('gm-pills').replaceChildren(h('ul', {}, ...months.map((m) => h('li', {},
     h('button', {
@@ -456,7 +542,8 @@ function renderMonth() {
   const pageY = window.scrollY;
   $('gm-pills').querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   if (window.scrollY !== pageY) window.scrollTo(window.scrollX, pageY);
-  const visible = rows.filter((e) => e.day.slice(0, 7) === `${year}-${String(month).padStart(2, '0')}`);
+  const visible = week ? rows.filter((e) => e.day >= week.from && e.day <= week.to)
+    : rows.filter((e) => e.day.slice(0, 7) === `${year}-${String(month).padStart(2, '0')}`);
   const kinds = new Set(rows.map((e) => e.kind));
   $('gt-legend').replaceChildren(...KIND_ORDER.filter((k) => kinds.has(k)).map((k) => h('li', { style: kindStyle(k) }, h('span', { class: 'gt-swatch', 'aria-hidden': 'true' }), GANTT_KINDS[k].label)),
     h('li', { class: 'lg-sched' }, stateMark('scheduled'), 'תוזמן'),
@@ -464,9 +551,12 @@ function renderMonth() {
     ...(SHARE ? [] : [h('li', { class: 'lg-missing' }, stateMark('missing'), 'חסר')]));
   $('view-grid').setAttribute('aria-pressed', String(view === 'grid'));
   $('view-list').setAttribute('aria-pressed', String(view === 'list'));
-  $('gm-grid').hidden = view !== 'grid';
-  $('gm-list').hidden = view !== 'list';
-  if (view === 'grid') renderGrid(year, month, visible); else renderList(visible);
+  // The week is always its list (the grid is the month's).
+  const v = week ? 'list' : view;
+  $('gt-cal').dataset.view = v;
+  $('gm-grid').hidden = v !== 'grid';
+  $('gm-list').hidden = v !== 'list';
+  if (v === 'grid') renderGrid(year, month, visible); else renderList(visible, week ? 'אין פריטים בשבוע הזה.' : 'אין פריטים בחודש הזה.');
   renderDay();
 }
 
@@ -550,29 +640,39 @@ function entryRow(e) {
       onclick: () => tapState(e),
     }, stateMark(s), stateLabel(e, s))
     : h('span', { class: `gt-state s-${s}` }, stateMark(s), stateLabel(e, s));
+  // The file's column (8.12.2026): the content's link, or for whoever changes the Gantt the way to add
+  // one (the same window as a tap on the row, at its link and the client's files).
+  const file = link ? h('a', { class: 'btn btn-sm btn-ghost gt-open', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'לתוכן', h('span', { class: 'sr-only' }, ` (${e.title}, נפתח בחלון חדש)`))
+    : canEdit && !SHARE ? h('button', { type: 'button', class: 'btn-text gt-addlink', onclick: () => openEntry(e, null, 'ed-link'), 'aria-label': `הוספת קישור או קובץ: ${e.title}` }, '+ קישור')
+      : null;
   return h('li', { class: `gt-row s-${s}`, style: kindStyle(e.kind), 'data-key': e.key },
     h('button', { type: 'button', class: 'gt-row-main', onclick: () => openEntry(e) },
       h('span', { class: 'gt-row-time num' }, timeText(e.time_il) || 'כל היום'),
+      h('span', { class: 'gt-row-kind' }, h('span', { class: 'gt-swatch', 'aria-hidden': 'true' }), k.label),
       h('span', { class: 'gt-row-text' },
         h('span', { class: 'gt-row-title' }, e.title),
-        h('span', { class: 'gt-row-meta' }, h('span', { class: 'gt-swatch', 'aria-hidden': 'true' }), k.label,
+        h('span', { class: 'gt-row-meta' }, h('span', { class: 'gt-swatch', 'aria-hidden': 'true' }), h('span', { class: 'gt-row-k' }, k.label),
           e.mc_extra && !SHARE ? h('span', { class: 'gt-from-mc' }, ' · מ־Metricool') : null,
           e.edited && !e.mc_extra && !SHARE ? h('span', { class: 'gt-moved' }, ' · הוזז ידנית') : null))),
     stateEl,
-    thumb,
-    link ? h('a', { class: 'btn btn-sm btn-ghost gt-open', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'לתוכן', h('span', { class: 'sr-only' }, ` (${e.title}, נפתח בחלון חדש)`)) : null);
+    h('span', { class: 'gt-row-file' }, thumb, file));
 }
-function renderList(visible) {
+// The short weekday of a list's day ("ה׳").
+const wdShort = (key) => WD_LETTER[new Date(`${key}T12:00:00Z`).getUTCDay()];
+function renderList(visible, none = 'אין פריטים בחודש הזה.') {
   const byDay = entriesByDay(visible);
-  if (!byDay.size) { $('gm-list').replaceChildren(h('p', { class: 'gt-none' }, 'אין פריטים בחודש הזה.')); return; }
+  if (!byDay.size) { $('gm-list').replaceChildren(h('p', { class: 'gt-none' }, none)); return; }
   const today = todayKey();
+  // A row of a table per entry (8.12.2026): the day once on its side, then the hour, the kind,
+  // what goes up, its state and its file. The heading keeps the day's words for a screen reader.
   $('gm-list').replaceChildren(h('ol', { class: 'gt-agenda' }, ...[...byDay].map(([key, list]) => {
     const hol = holidayName(key);
-    // For the office each day opens with its leaf of the calendar (docs/ops.md, section 62);
-    // the heading keeps its words, and the client's link stays as it was.
-    return h('li', { class: `gt-aday${key === today ? ' is-today' : ''}${SHARE ? '' : ' has-leaf'}`, 'data-day': key },
-      SHARE ? null : dayLeaf(key, today),
-      h('h3', { class: 'gt-aday-h' }, dayLine(key), key === today ? h('span', { class: 'k-pill k-pill-navy' }, 'היום') : null, hol ? h('span', { class: 'gt-hol' }, hol) : null),
+    return h('li', { class: `gt-aday${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}`, 'data-day': key },
+      h('h3', { class: 'gt-aday-h' },
+        h('span', { class: 'gt-aday-d num', 'aria-hidden': 'true' }, dm(key)),
+        h('span', { class: 'gt-aday-w', 'aria-hidden': 'true' }, key === today ? 'היום' : wdShort(key)),
+        h('span', { class: 'sr-only' }, dayLine(key), key === today ? ', היום' : ''),
+        hol ? h('span', { class: 'gt-hol' }, hol) : null),
       h('ul', { class: 'gt-rows' }, ...list.map(entryRow)));
   })));
   loadThumbs($('gm-list'));
@@ -630,7 +730,7 @@ function mcNote(e) {
   if (e.mc_networks?.length) parts.push(e.mc_networks.join(', '));
   return parts.join(' · ');
 }
-function openEntry(e, day = null) {
+function openEntry(e, day = null, focusId = null) {
   const isNew = !e;
   const kind = e?.kind || 'custom';
   $('ed-kind').textContent = isNew ? 'פריט חדש' : kindOf(e).label;
@@ -689,7 +789,7 @@ function openEntry(e, day = null) {
   foot.push(h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg().close() }, 'ביטול'));
   $('ed-foot').replaceChildren(...foot);
   dlg().showModal();
-  title.focus();
+  ($(focusId) || title).focus();
 }
 function shownDefaultDay() {
   const t = todayKey();
@@ -911,11 +1011,17 @@ function renderRules() {
 
 // ── Print ─────────────────────────────────
 function printMonth() { window.print(); }
-window.addEventListener('beforeprint', () => { if (!shown) return; viewBeforePrint = view || 'grid'; view = 'grid'; renderMonth(); });
-window.addEventListener('afterprint', () => { if (viewBeforePrint) { view = viewBeforePrint; viewBeforePrint = null; renderMonth(); } });
+window.addEventListener('beforeprint', () => { if (!shown) return; viewBeforePrint = view || 'grid'; view = 'grid'; tabBeforePrint = tab; if (tab !== 'month') { tab = 'month'; render(); } else renderMonth(); });
+window.addEventListener('afterprint', () => { if (viewBeforePrint) { view = viewBeforePrint; viewBeforePrint = null; if (tabBeforePrint && tabBeforePrint !== tab) { tab = tabBeforePrint; tabBeforePrint = null; render(); } else renderMonth(); } });
 
 // ── Controls ──────────────────────────────
 function step(d) {
+  if (tab === 'week') {
+    const from = addDays(weekFrom || weekOf(defaultWeekDay()).from, 7 * d);
+    const mid = addDays(from, 3);
+    glide(() => { weekFrom = from; shown = { year: +mid.slice(0, 4), month: +mid.slice(5, 7) }; selectedDay = null; renderMonth(); });
+    return;
+  }
   const months = calendarMonths(client);
   const i = months.findIndex((m) => m.year === shown.year && m.month === shown.month);
   const next = months[i + d];
@@ -925,6 +1031,18 @@ $('gm-prev').addEventListener('click', () => step(-1));
 $('gm-next').addEventListener('click', () => step(1));
 $('view-grid').addEventListener('click', () => { view = 'grid'; renderMonth(); });
 $('view-list').addEventListener('click', () => { view = 'list'; selectedDay = null; renderMonth(); });
+$('gv-month').addEventListener('click', () => setTab('month'));
+$('gv-week').addEventListener('click', () => setTab('week'));
+$('gv-year').addEventListener('click', () => setTab('year'));
+// Arrows move between the tabs (RTL: the arrow to the left is the next one).
+$('gt-tabs').addEventListener('keydown', (ev) => {
+  const keys = ['month', 'week', 'year'];
+  const d = { ArrowLeft: 1, ArrowRight: -1 }[ev.key];
+  if (!d) return;
+  ev.preventDefault();
+  setTab(keys[(keys.indexOf(tab) + d + keys.length) % keys.length]);
+  $(`gv-${tab}`).focus();
+});
 $('ed-close').addEventListener('click', () => dlg().close());
 $('rg-close').addEventListener('click', () => $('regen-dlg').close());
 $('rg-cancel').addEventListener('click', () => $('regen-dlg').close());

@@ -386,7 +386,9 @@ async function toGrid(page) {
   if (!(await page.isVisible('#gm-grid'))) await page.click('#view-grid');
   await page.waitForSelector('#gt-cal:not([hidden]) .gt-grid');
 }
+// Since 8.12.2026 the year at a glance is the tab "השנה", and "עוד" is a menu at the top.
 async function openFold(page, id) {
+  if (id === 'gt-glance' && await page.locator('#gv-year').isVisible()) await page.click('#gv-year');
   await page.waitForSelector(`#${id}:not([hidden])`);
   if (!(await page.evaluate((x) => document.getElementById(x).open, id))) await page.click(`#${id} > summary`);
 }
@@ -468,6 +470,7 @@ await step('Ilai: no Gantt yet; the template\'s preview; he creates it, and it o
   assert.equal(await ilai.locator('#gg-table thead th').count(), 13);
   assert.equal((await ilai.locator('#gg-table thead th.is-now').innerText()).trim(),'8\nאוק׳'); // month 8 starts 15.10
   assert.match(await ilai.innerText('#gg-table tbody'), /סרטונים[^]*גרפיקות/);
+  await ilai.click('#gv-month'); // back to the month (the year is a tab since 8.12.2026)
   // Stats: the posts of the year, none up or scheduled yet; everything whose time has
   // passed is "חסר" (the alert colour, since there are some). The old "עברו ולא סומנו" is gone.
   assert.match(await ilai.innerText('.st-posts'), /פרסומים בשנה\s*\d+/);
@@ -921,6 +924,7 @@ await step('"גאנט תוכן" in the menu opens the index: the week across cli
   assert.match(page.url(), new RegExp(`gantt\\.html\\?id=${A.id}&m=2026-11&d=${target.day}$`));
   assert.equal(await page.getAttribute('#side-gantt', 'aria-current'), 'true'); // a page under the index
   // And back.
+  await openFold(page, 'gt-more'); // "כל הגאנטים" is in "עוד" since 8.12.2026
   await page.click('#to-index');
   await page.waitForSelector('#gx:not([hidden]) #gx-list .gx-client');
   // Starting the Gantt of a client that has none, from the index.
@@ -975,10 +979,13 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   const direct = [];
   page.on('request', (r) => { if (/metricool\.com/.test(r.url())) direct.push(r.url()); });
   await signIn(page, `gantt.html?id=${A.id}`, 'ilai@astrateg.test');
+  await page.waitForSelector('#gt-mc:not([hidden])', { state: 'attached' });
+  await openFold(page, 'gt-more'); // the Metricool line is in "עוד" since 8.12.2026
   await page.waitForSelector('#gt-mc:not([hidden])');
   // Not connected: one short line and its one action for Ilai (the owner, 20.10.2026).
   assert.match(await page.innerText('#gt-mc'), /^לא מחובר ל־Metricool\.\s*חיבור למותג$/);
   assert.equal(metricool.calls.length, 0, 'opening a Gantt calls nothing');
+  await openFold(page, 'gt-more');
   await page.click('#btn-brand');
   await page.waitForSelector('#brand-dlg[open] #bd-list .gt-brand');
   assert.deepEqual(metricool.calls, [{ action: 'brands', by: 'ilai@astrateg.test' }]);
@@ -996,7 +1003,9 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   // The same brand cannot be given to another client.
   await page.goto(`${BASE}gantt.html?id=${C.id}`);
   await page.waitForSelector('#btn-create');
+  await openFold(page, 'gt-more');
   assert.equal(await page.isVisible('#gt-mc'), true);
+  await openFold(page, 'gt-more');
   await page.click('#btn-brand');
   await page.waitForSelector('#brand-dlg[open] #bd-list .gt-brand');
   assert.equal(await page.locator('#bd-list .gt-brand.is-taken input').isDisabled(), true);
@@ -1007,9 +1016,12 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   // says so, and Ilai takes the mark back from here (the card is gone when its list is empty).
   C.metricool_none = true;
   await page.reload();
+  await page.waitForSelector('#btn-brand-back', { state: 'attached' });
+  await openFold(page, 'gt-more');
   await page.waitForSelector('#btn-brand-back');
   // Not connected all the same (26.10.2026): the line says so first.
   assert.match(await page.innerText('#gt-mc'), /לא מחובר ל־Metricool: סומן ״לא רלוונטי״\. הסימון ידני\.\s*ביטול הסימון\s*חיבור למותג/);
+  await openFold(page, 'gt-more');
   await page.click('#btn-brand-back');
   await toastHas(page, 'הלקוח חזר לרשימת הלקוחות לחיבור ל־Metricool.');
   assert.equal(C.metricool_none, false);
@@ -1017,6 +1029,7 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   assert.equal(await page.locator('#btn-brand-back').count(), 0);
   // When Metricool does not answer, the dialog says so in Hebrew.
   metricool.down = true;
+  await openFold(page, 'gt-more');
   await page.click('#btn-brand');
   await page.waitForSelector('#bd-err');
   assert.match(await page.innerText('#bd-err'), /לא הצלחנו לקבל את רשימת המותגים\. Metricool ביקש להאט/);
@@ -1056,6 +1069,8 @@ await step('with the switch on, a sync marks the Gantt: scheduled with a clock, 
   const ctx = await newContext({ width: 1440, height: 900 });
   const page = await newPage(ctx);
   await signIn(page, `gantt.html?id=${A.id}`, 'ilai@astrateg.test');
+  await page.waitForSelector('#gt-mc.is-ok', { state: 'attached' });
+  await openFold(page, 'gt-more'); // the Metricool line is in "עוד" since 8.12.2026
   await page.waitForSelector('#gt-mc.is-ok');
   assert.match(await page.innerText('#gt-mc'), /סונכרן מ־Metricool לפני 4 דקות/);
   // The failure is the strip at the top: the post, its day and Metricool's words, and the way to Metricool.
