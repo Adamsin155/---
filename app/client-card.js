@@ -92,6 +92,7 @@ import { mountClientMonth, worksCycle } from './month-ui.js';
 import { freshText } from './protocol-versions.js';
 // The client's files ("תיק לקוח"): materials, deliverables and the client's gallery link.
 import { mountClientFiles, workFilesState, uploadClientFile, downloadClientFile } from './files-ui.js';
+import { mountTabs } from './page-tabs.js';
 import { uploadStepOf, isManager as managesFiles, fileNameOf, uploadError } from './files-logic.js';
 // The client's signed contract as a file (27.10.2026): 'material_other' labelled "חוזה חתום".
 import { CONTRACT_KIND, CONTRACT_LABEL, CONTRACT_ACCEPT, MANUAL_CONTRACT_NOTE, contractFiles, contractFileProblem, p01ToMark } from './contract-file.js';
@@ -407,7 +408,29 @@ function render() {
   renderTimeline(s);
   renderTasks();
   dressCard();
+  cardTabs.arrange();
 }
+
+// ── The card's parts as tabs (the owner, 8.12.2026; docs/ops.md, section 159; app/page-tabs.js) ──
+// "Not 700 scrolls down to the vault": the head stays (beside the tabs on a wide screen, above
+// them on a phone), and each block the card draws goes into its tab. A tab with nothing in it for
+// this viewer is not shown; the blocks themselves, their buttons and their rules are as before.
+let overdueNow = 0;
+const cardTabs = mountTabs({
+  bar: $('cc-tabs'), panels: $('cc-panels'), root: $('app'), storeKey: 'card.tab', label: 'חלקי כרטיס הלקוח',
+  tabs: [
+    { key: 'overview', label: 'סקירה', parts: ['#my-next', '#cc-head > .hhead', '#qa-block', '#ik-slot', '#cc-head > .status-note'] },
+    { key: 'protocol', label: 'פרוטוקול', parts: ['#viewbar', '#phases', '#tl-slot'], badge: () => (overdueNow ? `${overdueNow} באיחור` : null) },
+    { key: 'content', label: 'תוכן וגאנט', parts: ['#cc-head > .cc-mc', '#cc-head > .cm', '#mc-slot', '#fold-gallery'] },
+    { key: 'tasks', label: 'משימות', parts: ['#tasks'] },
+    { key: 'access', label: 'גישות וכספת', parts: ['#fold-access'] },
+    { key: 'contract', label: 'חוזה ומסמכים', parts: ['#fold-contract', '#fold-legacy', '#fold-legacychar'] },
+    { key: 'files', label: 'קבצים ודרייב', parts: ['#cc-head > .cc-links', '#cc-head > .drive-pick', '#fold-files'] },
+    { key: 'status', label: 'דף המצב ללקוח', parts: ['#fold-status'] },
+    { key: 'history', label: 'היסטוריה', parts: ['#fold-history'] },
+  ],
+});
+document.getElementById('app').classList.add('has-tabs');
 
 // ── Ofir's quality control (stage 3, part 2) ──
 // Work with Ofir now (until when: "אופיר באפיון, בקרה עד HH:MM" while he is in a
@@ -989,6 +1012,14 @@ function deliverablesBlock(s) {
     d.updated_at ? h('p', { class: 'hint' }, `עודכן · ${who(d.updated_by)} · ${formatStamp(d.updated_at)}`) : null);
 }
 
+// "עוד פרטים": the details beyond the five the work needs every day, folded (open state kept across drawings).
+let moreOpen = false;
+function moreFacts(dl) {
+  const d = h('details', { class: 'cc-more', id: 'cc-more', open: moreOpen || printing },
+    h('summary', { class: 'cc-more-sum' }, 'עוד פרטים: אימייל, ח.פ, חשבונית, הערות, כתובת ועוד'), dl);
+  d.addEventListener('toggle', () => { if (!printing) moreOpen = d.open; });
+  return d;
+}
 function renderHead(s) {
   const c = client;
   const phone = c.phone ? h('span', {},
@@ -1005,6 +1036,7 @@ function renderHead(s) {
   const prog = own()
     ? { done: counted.filter((x) => x.complete).length, total: counted.length, label: 'התהליכים שלי שהושלמו', overdue: counted.filter((x) => x.status === 'overdue').length, waiting: counted.filter((x) => x.status === 'client').length }
     : { done: s.procsDone, total: s.procsTotal, label: 'תהליכים שהושלמו', overdue: s.overdue, waiting: s.waitingOnClient };
+  overdueNow = prog.overdue || 0;
   // "משפיען לבחירה" (5.11.2026): until the office sets who comes, the card says so.
   const choiceFact = influencerToChoose(c)
     ? fact('משפיען', h('span', { class: 'cc-noeditor' }, 'עוד לא נבחר'), own() ? null : h('button', { type: 'button', class: 'btn btn-sm k-btn-navy', id: 'cc-choose-inf', onclick: () => openEdit('ed-shoot-type') }, 'בחירת משפיען'))
@@ -1049,6 +1081,12 @@ function renderHead(s) {
     own() ? h('dl', { class: 'facts cc-facts' }, fact('כתובת העסק', c.address), choiceFact, shootFact, editorFact)
       : h('dl', { class: 'facts cc-facts' },
         fact('טלפון', phone),
+        choiceFact,
+        shootFact,
+        editorFact,
+        fact('סיום החוזה', c.contract_end ? formatDay(c.contract_end) : null)),
+    // The rest of the details, one tap away (the owner, 8.12.2026: the head stays short, the tabs in view).
+    own() ? null : moreFacts(h('dl', { class: 'facts cc-facts' }, ...[
         // The client's email and company number (28.10.2026): the office's, with the phone.
         fact('אימייל', c.contact_email ? h('a', { href: `mailto:${c.contact_email}`, dir: 'ltr' }, c.contact_email) : null),
         fact('ח.פ / ת.ז', c.company_id ? h('span', { dir: 'ltr', class: 'num' }, c.company_id) : null),
@@ -1061,12 +1099,8 @@ function renderHead(s) {
         fact('כתובת העסק', c.address),
         fact('פרטי העסקה התקבלו', c.deal_at ? formatStamp(c.deal_at) : null),
         fact('פגישת אפיון', c.char_at ? `${formatStamp(c.char_at)}${charBy ? ` · ${charBy}` : ''}` : charBy, calendarMenu('char')),
-        choiceFact,
-        shootFact,
         fact('לוגו', c.has_logo === true ? 'יש' : c.has_logo === false ? 'אין, עילאי מכין' : null),
-        editorFact,
-        editedFact(),
-        fact('סיום החוזה', c.contract_end ? formatDay(c.contract_end) : null)),
+        editedFact()].filter(Boolean))),
     statusNoteBlock(),
     linksRow(),
     own() ? null : drivePickBlock(driveState, { clientId: client.id, driveLink: safeLink(client.links?.drive), onDone: () => load() }),
@@ -1300,6 +1334,7 @@ function goTo(procId) {
   if (st && mineOnly() && !own() && !hasPart(st.proc, me)) showAll = true;
   if (st) { openPhases.add(st.proc.phase); shownDone.add(st.proc.phase); render(); }
   const el = document.getElementById(procId);
+  cardTabs.reveal(el);
   el?.scrollIntoView({ block: 'start' });
   el?.querySelector('.cbx:not(:disabled)')?.focus({ preventScroll: true });
 }
@@ -3151,6 +3186,7 @@ mountSession(async (staff) => {
   const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
   const shut = target?.closest('details.cc-fold:not([open])');
   if (shut) shut.open = true;
+  if (target) cardTabs.reveal(target);
   if (target) target.scrollIntoView({ block: 'start' });
   // "תיעוד שיחה" pressed on "המשימות שלי" (the weekly call's row): its dialog opens here.
   const call = new URLSearchParams(location.search).get('call');
