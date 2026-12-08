@@ -18,6 +18,7 @@ import { shellState, SHELL_KEY } from './shell-state.js';
 import './session-store.js'; // every page with the shell: a kept page belongs to one account (docs/ops.md, section 60)
 import { h } from './quote-doc.js';
 import { mountNoteBanner } from './staff-notes-ui.js';
+import { keepUi } from './ui-preview.js';
 import { PEOPLE, scopeOf, isSilent, oneScreenOf } from './protocol.js';
 import { setMode, modeOf } from './manager-rules.js';
 import {
@@ -367,5 +368,7 @@ async function remember(viewer, email) {
     const user = await sessionUser();
     if (!user?.id || !viewer || viewer.error || String(user.email || '').toLowerCase() !== String(email || '').toLowerCase()) { sessionStorage.removeItem(SHELL_KEY); return; }
     sessionStorage.setItem(SHELL_KEY, JSON.stringify(shellState(viewer, { email, uid: user.id })));
+    // The compact design for whom it is open (app/ui-preview.js): the first visit draws it again.
+    if (keepUi(viewer.me, user.id)) location.reload();
   } catch { /* no storage */ }
 }

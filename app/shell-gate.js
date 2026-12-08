@@ -38,6 +38,14 @@
     }
   } catch (e) { uid = null; }
 
+  // The new compact design, first for the owner (app/ui-preview.js, 8.12.2026): before the
+  // first paint, for the account kept for it on this device (or as set here for this device).
+  try {
+    var ui = JSON.parse(window.localStorage.getItem('astrateg.ui') || 'null');
+    var force = window.localStorage.getItem('astrateg.ui.force');
+    if (force === 'compact' || (force !== 'classic' && ui && uid && ui.uid === uid)) root.classList.add('ui-compact');
+  } catch (e) { /* no storage: the pages as they were */ }
+
   // What this tab kept for someone else (or for nobody) goes before anything is drawn.
   function forget() {
     if (!store) return;
