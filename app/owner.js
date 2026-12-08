@@ -237,6 +237,8 @@ function setView(v, focus = false) {
     $(`view-${t}`).hidden = t !== view;
   }
   if (focus) $(`tab-${view}`).focus();
+  // Once more after the drawing (the row's width is known only then): the chosen tab whole on a phone.
+  requestAnimationFrame(() => showTab($(`tab-${view}`)));
   history.replaceState(null, '', `#${view}`);
   // The app menu marks the shoot-day table as its own entry: it follows the hash (app/shell.js).
   window.dispatchEvent(new Event('hashchange'));

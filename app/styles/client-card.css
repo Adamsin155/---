@@ -10,7 +10,7 @@
 #cc-head > * { min-width: 0; }
 .cc-top > div:first-child { flex: 1 1 260px; min-width: 0; }
 .cc-top h1, .cc-top p, .cc-top .kicker, .cc-notes, .cc-next, .cc-next > span, .cc-sticky .sticky-name,
-#cc-head .auto-note p, #cc-head .land-note, .status-note dd, .cs-when, .cs-flags,
+:is(#cc-head, #cc-panels) .auto-note p, :is(#cc-head, #cc-panels) .land-note, .status-note dd, .cs-when, .cs-flags,
 #tasks .tlist li, #tasks .tlist .wlabel, #hist-list li, #access-log li, .access-main, .access-main .inote,
 #phases .ilabel, #phases .inote, #phases .proc-title h3, #phases .proc-what, #phases .proc-note, #phases .proc-guide, #phases .proc-rule,
 #phases .handoff-list li, #qa-block, #tl-slot .tl-body, #mc-slot, dialog .dlg-body p, dialog .dlg-head h2 { overflow-wrap: anywhere; }
@@ -19,55 +19,55 @@
 .head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* ── The state of the client: its reasons as rows with a dot, not a plain bullet list ── */
-#cc-head .hhead { grid-template-columns: minmax(0, 1fr); margin: 0; gap: 6px; }
-#cc-head .hrest { list-style: none; padding: 0; gap: 4px; }
-#cc-head .hrest > li { position: relative; padding-inline-start: 16px; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
-#cc-head .hrest > li::before { content: ''; position: absolute; inset-inline-start: 3px; inset-block-start: .62em; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ds-line-strong); }
-#cc-head .hline { min-width: 0; }
-#cc-head .hline-why > * { min-width: 0; }
+:is(#cc-head, #cc-panels) .hhead { grid-template-columns: minmax(0, 1fr); margin: 0; gap: 6px; }
+:is(#cc-head, #cc-panels) .hrest { list-style: none; padding: 0; gap: 4px; }
+:is(#cc-head, #cc-panels) .hrest > li { position: relative; padding-inline-start: 16px; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+:is(#cc-head, #cc-panels) .hrest > li::before { content: ''; position: absolute; inset-inline-start: 3px; inset-block-start: .62em; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ds-line-strong); }
+:is(#cc-head, #cc-panels) .hline { min-width: 0; }
+:is(#cc-head, #cc-panels) .hline-why > * { min-width: 0; }
 
 /* ── The details: one card of rows whose lines meet ── */
-#cc-head .cc-facts { gap: 0; padding: 0; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); overflow: hidden; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
-#cc-head .cc-facts .fact { padding: 10px 14px; border: 0; border-inline-end: 1px solid var(--ds-line); border-block-end: 1px solid var(--ds-line); margin: 0 0 -1px; margin-inline-end: -1px; }
-#cc-head .cc-facts dd { font-weight: 600; color: var(--ds-ink); }
-#cc-head .cc-facts dd a { font-weight: 600; }
+:is(#cc-head, #cc-panels) .cc-facts { gap: 0; padding: 0; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); overflow: hidden; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+:is(#cc-head, #cc-panels) .cc-facts .fact { padding: 10px 14px; border: 0; border-inline-end: 1px solid var(--ds-line); border-block-end: 1px solid var(--ds-line); margin: 0 0 -1px; margin-inline-end: -1px; }
+:is(#cc-head, #cc-panels) .cc-facts dd { font-weight: 600; color: var(--ds-ink); }
+:is(#cc-head, #cc-panels) .cc-facts dd a { font-weight: 600; }
 @media (max-width: 760px) {
   /* A wide detail (a date with its calendar) takes a row; the short ones pair up, no empty cell. */
-  #cc-head .cc-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; grid-auto-flow: dense; }
-  #cc-head .cc-facts .fact:has(details.cal) { grid-column: 1 / -1; }
+  :is(#cc-head, #cc-panels) .cc-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; grid-auto-flow: dense; }
+  :is(#cc-head, #cc-panels) .cc-facts .fact:has(details.cal) { grid-column: 1 / -1; }
 }
 @media (max-width: 380px) {
-  #cc-head .cc-facts .fact { padding: 10px 12px; }
+  :is(#cc-head, #cc-panels) .cc-facts .fact { padding: 10px 12px; }
 }
 /* iPhone SE: an international phone number (+972-50-1234567) fits its half without touching the line (worst-case sweep, 22.11.2026). */
 @media (max-width: 340px) {
-  #cc-head .cc-facts .fact { padding-inline: 8px; }
+  :is(#cc-head, #cc-panels) .cc-facts .fact { padding-inline: 8px; }
 }
 
 /* ── The small heads inside the head card take the kit's square like the blocks below ── */
-#cc-head .deliv-head h2, #cc-head .cs-head h2 { font-family: var(--ds-font-h); font-size: 17px; font-weight: 400; }
-#cc-head .cs-head, #cc-head .deliv-head { align-items: center; }
-#cc-head .cc-links { align-items: center; }
-#cc-head .cc-links .me-label { display: inline-flex; align-items: center; gap: 8px; font-family: var(--ds-font-h); font-size: 17px; color: var(--ds-ink); flex: 1 1 100%; }
-#cc-head .chips-row { min-width: 0; flex: 1 1 100%; }
-#cc-head .chips-row > li { min-width: 0; max-inline-size: 100%; }
-#cc-head .chips-row .chip { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; line-height: 1.3; min-height: 44px; display: inline-flex; align-items: center; }
+:is(#cc-head, #cc-panels) .deliv-head h2, :is(#cc-head, #cc-panels) .cs-head h2 { font-family: var(--ds-font-h); font-size: 17px; font-weight: 400; }
+:is(#cc-head, #cc-panels) .cs-head, :is(#cc-head, #cc-panels) .deliv-head { align-items: center; }
+:is(#cc-head, #cc-panels) .cc-links { align-items: center; }
+:is(#cc-head, #cc-panels) .cc-links .me-label { display: inline-flex; align-items: center; gap: 8px; font-family: var(--ds-font-h); font-size: 17px; color: var(--ds-ink); flex: 1 1 100%; }
+:is(#cc-head, #cc-panels) .chips-row { min-width: 0; flex: 1 1 100%; }
+:is(#cc-head, #cc-panels) .chips-row > li { min-width: 0; max-inline-size: 100%; }
+:is(#cc-head, #cc-panels) .chips-row .chip { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; line-height: 1.3; min-height: 44px; display: inline-flex; align-items: center; }
 /* A missing link: the same pill, quieter, with a plus (no dashed outline). */
-#cc-head .chip-missing { border-style: solid; border-color: var(--ds-line-strong); background: var(--ds-soft); color: var(--ds-ink-2); }
+:is(#cc-head, #cc-panels) .chip-missing { border-style: solid; border-color: var(--ds-line-strong); background: var(--ds-soft); color: var(--ds-ink-2); }
 /* "חובר אוטומטית" beside the Drive link, and the pick of a Drive folder (docs/ops.md, section 143). */
-#cc-head .chips-row > li:has(.auto-tag) { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-#cc-head .auto-tag { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--ds-ok-soft); color: var(--ds-ok); white-space: nowrap; }
-#cc-head .drive-pick { background: var(--ds-amber-soft); border: 1px solid var(--ds-amber-line); border-radius: var(--radius, 16px); padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
-#cc-head .drive-pick h2 { margin: 0; font-size: 17px; }
-#cc-head .drive-pick .hint { margin: 0; }
-#cc-head .drive-pick-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-#cc-head .drive-pick-acts .btn { min-height: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+:is(#cc-head, #cc-panels) .chips-row > li:has(.auto-tag) { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+:is(#cc-head, #cc-panels) .auto-tag { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--ds-ok-soft); color: var(--ds-ok); white-space: nowrap; }
+:is(#cc-head, #cc-panels) .drive-pick { background: var(--ds-amber-soft); border: 1px solid var(--ds-amber-line); border-radius: var(--radius, 16px); padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
+:is(#cc-head, #cc-panels) .drive-pick h2 { margin: 0; font-size: 17px; }
+:is(#cc-head, #cc-panels) .drive-pick .hint { margin: 0; }
+:is(#cc-head, #cc-panels) .drive-pick-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(#cc-head, #cc-panels) .drive-pick-acts .btn { min-height: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 
 /* What the package holds: label, count, bar and the two round buttons on one line. */
-#cc-head .deliv-row { grid-template-columns: minmax(96px, 180px) minmax(0, 240px) minmax(80px, 160px) auto; }
-#cc-head .deliv-row > span { min-width: 0; overflow-wrap: anywhere; }
+:is(#cc-head, #cc-panels) .deliv-row { grid-template-columns: minmax(96px, 180px) minmax(0, 240px) minmax(80px, 160px) auto; }
+:is(#cc-head, #cc-panels) .deliv-row > span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
-  #cc-head .deliv-row { grid-template-columns: minmax(0, 1fr) auto; }
+  :is(#cc-head, #cc-panels) .deliv-row { grid-template-columns: minmax(0, 1fr) auto; }
 }
 .cs-item { min-width: 0; }
 
@@ -132,11 +132,11 @@
 #tasks .brief-grid .input { inline-size: 100%; box-sizing: border-box; }
 
 /* ── The phone: rows that keep their icon beside them, taps of 44px ── */
-#cc-head .cc-facts dd a[href^='tel:'] { white-space: nowrap; }
+:is(#cc-head, #cc-panels) .cc-facts dd a[href^='tel:'] { white-space: nowrap; }
 @media (max-width: 760px) {
   #access .access-main { flex: 1 1 150px; }
   #st-slot details > summary, #ik-slot details > summary, #mc-slot details > summary, #tl-slot details > summary { min-height: 44px; }
-  #cc-head .cc-links .btn-text, #viewbar .btn-text, #viewbar .btn { min-height: 44px; }
+  :is(#cc-head, #cc-panels) .cc-links .btn-text, #viewbar .btn-text, #viewbar .btn { min-height: 44px; }
 }
 
 /* ── History and the timeline ── */
@@ -183,14 +183,14 @@ dialog .dlg-foot .btn { min-height: 46px; }
 
 /* "אין עורך · שיוך עורך" and "שינוי" beside the editor (the owner, 29.10.2026; app/card-assign-logic.js):
    the editor's row takes the whole width, the words and a 44px button on one line when they fit. */
-#cc-head .cc-facts .fact:has(.cc-assign) { grid-column: 1 / -1; }
-#cc-head .cc-facts .fact:has(.cc-assign) dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-#cc-head .cc-noeditor { color: var(--ds-danger); }
-#cc-head .cc-facts .cc-assign { min-block-size: 44px; min-inline-size: 44px; padding-inline: 16px; }
+:is(#cc-head, #cc-panels) .cc-facts .fact:has(.cc-assign) { grid-column: 1 / -1; }
+:is(#cc-head, #cc-panels) .cc-facts .fact:has(.cc-assign) dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+:is(#cc-head, #cc-panels) .cc-noeditor { color: var(--ds-danger); }
+:is(#cc-head, #cc-panels) .cc-facts .cc-assign { min-block-size: 44px; min-inline-size: 44px; padding-inline: 16px; }
 
 @media print {
-  #cc-head .cc-assign { display: none !important; }
-  #cc-head .cc-facts { border: 1px solid #999; }
+  :is(#cc-head, #cc-panels) .cc-assign { display: none !important; }
+  :is(#cc-head, #cc-panels) .cc-facts { border: 1px solid #999; }
 }
 /* The owner and the date of a new task stand on exactly one line (their labels and fields were a pixel apart). */
 #tasks .task-form > .field { display: grid; grid-template-rows: 20px 46px; row-gap: 6px; align-content: end; margin: 0; }
@@ -224,9 +224,9 @@ dialog .dlg-foot .btn { min-height: 46px; }
 #phases .proc-meta .sla { color: var(--ds-ink-2); }
 
 /* The contract's month, its end and the renewal window: pills beside the heading. */
-#cc-head .cs-when { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border-radius: 12px; background: var(--ds-soft); color: var(--ds-ink-2); font-size: 13px; font-weight: 600; }
-#cc-head .cs-when:has(.is-open) { background: var(--ds-amber-soft); }
-#cc-head .cs-when .is-open { color: var(--ds-amber); }
+:is(#cc-head, #cc-panels) .cs-when { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border-radius: 12px; background: var(--ds-soft); color: var(--ds-ink-2); font-size: 13px; font-weight: 600; }
+:is(#cc-head, #cc-panels) .cs-when:has(.is-open) { background: var(--ds-amber-soft); }
+:is(#cc-head, #cc-panels) .cs-when .is-open { color: var(--ds-amber); }
 #mc-slot .mc-count { font-weight: 700; color: var(--ds-ink); }
 
 /* ── Tasks: each a white row with its deadline as a pill ── */
@@ -315,9 +315,9 @@ dialog .dlg-foot .btn { min-height: 46px; }
 .cc-fold > .cf-body #gal-slot > .fl-gallery > h3 { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cc-fold .cf-none, .cc-fold .fl-none, .st-none, #tasks .cf-none { margin: 0; padding: 4px 0; color: var(--ds-ink-2); font-size: 14px; list-style: none; background: none; box-shadow: none; }
 /* Inside the head: the contract and the package, a quiet bordered row. */
-#cc-head .cc-fold-in { border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); }
-#cc-head .cc-fold-in > .cf-sum { min-height: 48px; padding: 6px 12px; }
-#cc-head .cc-fold-in > .cf-body { padding: 0 12px 12px; display: grid; gap: 12px; }
+:is(#cc-head, #cc-panels) .cc-fold-in { border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); }
+:is(#cc-head, #cc-panels) .cc-fold-in > .cf-sum { min-height: 48px; padding: 6px 12px; }
+:is(#cc-head, #cc-panels) .cc-fold-in > .cf-body { padding: 0 12px 12px; display: grid; gap: 12px; }
 @media (max-width: 760px) {
   .cc-fold > .cf-sum { padding: 8px 12px; flex-wrap: wrap; row-gap: 4px; }
   .cc-fold > .cf-body { padding: 0 12px 12px; }
@@ -362,33 +362,33 @@ dialog .dlg-foot .btn { min-height: 46px; }
 }
 
 /* ── The old system's signed documents (the owner, 25.10.2026): one row each, "פתיחה" to the document ── */
-#cc-head .lc-list .hint { margin: 0; }
-#cc-head .lc-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-#cc-head .lc-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); }
-#cc-head .lc-text { flex: 1; min-width: 0; }
-#cc-head .lc-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-weight: 600; }
-#cc-head .lc-num { font-size: 13px; font-weight: 500; color: var(--ds-ink-2); }
-#cc-head .lc-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--ds-ink-2); margin-top: 2px; }
-#cc-head .lc-sub > span + span::before { content: '·'; margin-inline-end: 10px; color: var(--ds-muted); }
-#cc-head .lc-open { min-height: 44px; flex: none; text-decoration: none; display: inline-flex; align-items: center; }
-#cc-head .lc-tag { font-size: 12px; font-weight: 600; line-height: 1.4; padding: 1px 8px; border-radius: var(--ds-r-pill); background: var(--ds-ok-soft); color: var(--ds-ok); }
-#cc-head .lc-tag-pending { background: var(--ds-amber-soft); color: var(--ds-amber); }
-#cc-head .lc-tag-quote { background: var(--ds-soft); color: var(--ds-ink-2); }
-#cc-head .lc-sub:empty { display: none; }
-@media print { #cc-head .lc-open { display: none; } }
+:is(#cc-head, #cc-panels) .lc-list .hint { margin: 0; }
+:is(#cc-head, #cc-panels) .lc-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+:is(#cc-head, #cc-panels) .lc-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); }
+:is(#cc-head, #cc-panels) .lc-text { flex: 1; min-width: 0; }
+:is(#cc-head, #cc-panels) .lc-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-weight: 600; }
+:is(#cc-head, #cc-panels) .lc-num { font-size: 13px; font-weight: 500; color: var(--ds-ink-2); }
+:is(#cc-head, #cc-panels) .lc-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--ds-ink-2); margin-top: 2px; }
+:is(#cc-head, #cc-panels) .lc-sub > span + span::before { content: '·'; margin-inline-end: 10px; color: var(--ds-muted); }
+:is(#cc-head, #cc-panels) .lc-open { min-height: 44px; flex: none; text-decoration: none; display: inline-flex; align-items: center; }
+:is(#cc-head, #cc-panels) .lc-tag { font-size: 12px; font-weight: 600; line-height: 1.4; padding: 1px 8px; border-radius: var(--ds-r-pill); background: var(--ds-ok-soft); color: var(--ds-ok); }
+:is(#cc-head, #cc-panels) .lc-tag-pending { background: var(--ds-amber-soft); color: var(--ds-amber); }
+:is(#cc-head, #cc-panels) .lc-tag-quote { background: var(--ds-soft); color: var(--ds-ink-2); }
+:is(#cc-head, #cc-panels) .lc-sub:empty { display: none; }
+@media print { :is(#cc-head, #cc-panels) .lc-open { display: none; } }
 
 /* ── The signed contract (the owner, 27.10.2026): the agreement signed in the system, and a contract's file ── */
-#cc-head .cd { margin-bottom: 14px; }
-#cc-head .cd > .muted { margin: 6px 0 0; }
-#cc-head .cd-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-#cc-head .cd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); }
-#cc-head .cd-k { font-weight: 600; }
-#cc-head .cd-v { flex: 1 1 160px; min-width: 0; font-size: 13px; color: var(--ds-ink-2); overflow-wrap: anywhere; }
-#cc-head .cd-get { min-height: 44px; flex: none; margin-inline-start: auto; }
-#cc-head .cd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
-#cc-head .cd-acts .btn { min-height: 44px; }
-#cc-head .cd-acts .hint { margin: 0; }
-@media print { #cc-head .cd-acts, #cc-head .cd-get { display: none; } }
+:is(#cc-head, #cc-panels) .cd { margin-bottom: 14px; }
+:is(#cc-head, #cc-panels) .cd > .muted { margin: 6px 0 0; }
+:is(#cc-head, #cc-panels) .cd-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+:is(#cc-head, #cc-panels) .cd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-item); background: var(--ds-surface); }
+:is(#cc-head, #cc-panels) .cd-k { font-weight: 600; }
+:is(#cc-head, #cc-panels) .cd-v { flex: 1 1 160px; min-width: 0; font-size: 13px; color: var(--ds-ink-2); overflow-wrap: anywhere; }
+:is(#cc-head, #cc-panels) .cd-get { min-height: 44px; flex: none; margin-inline-start: auto; }
+:is(#cc-head, #cc-panels) .cd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+:is(#cc-head, #cc-panels) .cd-acts .btn { min-height: 44px; }
+:is(#cc-head, #cc-panels) .cd-acts .hint { margin: 0; }
+@media print { :is(#cc-head, #cc-panels) .cd-acts, :is(#cc-head, #cc-panels) .cd-get { display: none; } }
 
 /* "לא התקבל" on the editor's start checks (29.10.2026): a plain 44px button under the pill
    (on a phone on the line of "לא רלוונטי", across from it),
@@ -408,22 +408,22 @@ dialog .dlg-foot .btn { min-height: 46px; }
 #dlg-notgot .field .input { min-height: 44px; font-size: 16px; }
 
 /* "קריאת חוזה חתום" (5.11.2026; docs/ops.md, section 104): what was read under the file, and the review. */
-#cc-head .cd-read { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--ds-ink-2); }
-#cc-head .cd-read-v { min-width: 0; overflow-wrap: anywhere; }
-#cc-head .cd-read .btn-text { min-height: 44px; }
-#cc-head .cd-read-go { min-height: 44px; flex: none; }
+:is(#cc-head, #cc-panels) .cd-read { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--ds-ink-2); }
+:is(#cc-head, #cc-panels) .cd-read-v { min-width: 0; overflow-wrap: anywhere; }
+:is(#cc-head, #cc-panels) .cd-read .btn-text { min-height: 44px; }
+:is(#cc-head, #cc-panels) .cd-read-go { min-height: 44px; flex: none; }
 .cr-dlg .cr-state { margin: 0 0 8px; font-weight: 600; }
 .cr-dlg .cr-notes { margin: 0 0 12px; padding-inline-start: 20px; color: var(--ds-ink-2); font-size: 14px; }
 .cr-dlg .cr-pair { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
 .cr-dlg .cr-pair .field { min-width: 0; }
 .cr-dlg .cr-ferr { margin: 4px 0 0; }
 @media (max-width: 420px) { .cr-dlg .cr-pair { grid-template-columns: 1fr; } }
-@media print { #cc-head .cd-read-go, #cc-head .cd-fix { display: none; } }
+@media print { :is(#cc-head, #cc-panels) .cd-read-go, :is(#cc-head, #cc-panels) .cd-fix { display: none; } }
 
 /* "נערכו" (17.11.2026): the shared number first; a fix by hand and the parts under it, small. */
-#cc-head .cc-facts #cc-edited .cc-edited-fix { display: block; margin-block-start: 2px; font-size: 12px; font-weight: 600; color: var(--k-purple, #5B3BA8); }
-#cc-head .cc-facts #cc-edited .cc-edited-more { display: block; margin-block-start: 2px; font-size: 12.5px; font-weight: 500; color: var(--ds-muted); overflow-wrap: anywhere; }
-#cc-head .cc-facts #cc-edited .cc-edited-part { white-space: nowrap; }
+:is(#cc-head, #cc-panels) .cc-facts #cc-edited .cc-edited-fix { display: block; margin-block-start: 2px; font-size: 12px; font-weight: 600; color: var(--k-purple, #5B3BA8); }
+:is(#cc-head, #cc-panels) .cc-facts #cc-edited .cc-edited-more { display: block; margin-block-start: 2px; font-size: 12.5px; font-weight: 500; color: var(--ds-muted); overflow-wrap: anywhere; }
+:is(#cc-head, #cc-panels) .cc-facts #cc-edited .cc-edited-part { white-space: nowrap; }
 
 /* "תכנים מול החוזה" (22.11.2026; app/content-month-logic.js): one line a month under the Metricool line. */
 .cm { display: grid; gap: 4px; padding: 8px 12px; border-radius: var(--ds-r-item); background: var(--ds-soft); }
@@ -462,3 +462,58 @@ dialog .dlg-foot .btn { min-height: 46px; }
   #dlg-side .dlg-foot { display: grid; grid-template-columns: 1fr; }
   #dlg-side .dlg-foot #side-make { order: -1; }
 }
+
+/* ── The card's parts as tabs (the owner, 8.12.2026; docs/ops.md, section 159; app/page-tabs.js) ──
+   One row of tabs; the chosen part below it. On a wide screen the head (name, actions, details)
+   stands beside the tabs and stays in view; on a phone it is above them and the tabs wrap. */
+.ptabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: var(--ds-r-card, 20px); background: var(--ds-ground); box-shadow: var(--ds-shadow-1, 0 1px 2px rgba(7, 20, 51, .06)); }
+.ptab {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--ds-ink-2); font: inherit; font-size: 14.5px; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--ds-t-fast, .15s), color var(--ds-t-fast, .15s);
+}
+.ptab:hover { background: var(--ds-soft); color: var(--ds-ink); }
+.ptab[aria-selected='true'] { background: var(--ds-navy); color: #fff; font-weight: 600; }
+.ptab:focus-visible { outline: 2px solid var(--ds-navy-2); outline-offset: 2px; }
+.ptab-n { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--ds-hot-soft, #FDE4EE); color: var(--ds-hot-text, #B0124F); }
+.ptab[aria-selected='true'] .ptab-n { background: rgba(255, 255, 255, .18); color: #fff; }
+.ptab-panels { min-width: 0; }
+.ptab-panel { display: grid; gap: 14px; min-width: 0; outline: none; }
+.ptab-panel > * { min-width: 0; margin: 0; }
+/* A closed row moved into its tab is open; its summary stays as the block's title (with its count), not a toggle. */
+.ptab-panel > details.cc-fold.in-tab > summary { pointer-events: none; cursor: default; }
+.ptab-panel > details.cc-fold.in-tab > summary::after, .ptab-panel > details.cc-fold.in-tab > summary::-webkit-details-marker { display: none; }
+.ptab-panel > details.cc-fold.in-tab > .cf-body { padding-top: 0; }
+/* The blocks that were inside the head card get a card of their own in their tab. */
+#cc-panels .ptab-panel > :is(.hhead, .status-note, .cc-mc, .cm, .drive-pick, .cc-fold-in) {
+  background: var(--ds-ground); border-radius: var(--ds-r-card, 20px); padding: 16px 18px; box-shadow: var(--ds-shadow-1, 0 1px 2px rgba(7, 20, 51, .06));
+}
+#cc-panels .ptab-panel > .drive-pick { background: var(--ds-amber-soft); }
+@media (min-width: 1100px) {
+  .pr-app.has-tabs { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'back back' 'head tabs' 'head panels' 'foot panels'; column-gap: 20px; align-items: start; }
+  .pr-app.has-tabs > .back { grid-area: back; }
+  .pr-app.has-tabs > #cc-head { grid-area: head; position: sticky; top: 12px; max-block-size: calc(100vh - 24px); overflow: auto; }
+  .pr-app.has-tabs > #cc-tabs { grid-area: tabs; }
+  .pr-app.has-tabs > #cc-panels { grid-area: panels; }
+  .pr-app.has-tabs > #cc-foot { grid-area: foot; }
+  .pr-app.has-tabs > #cc-sticky { display: none !important; }
+  /* In the narrow side column the details are one under the other. */
+  .pr-app.has-tabs #cc-head .cc-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .ptabs { padding: 5px; gap: 3px; }
+  .ptab { min-height: 44px; padding: 7px 12px; font-size: 14px; }
+}
+/* On paper every part is printed, one after the other. */
+@media print {
+  .ptabs { display: none !important; }
+  .ptab-panel[hidden] { display: grid !important; }
+}
+/* "עוד פרטים" under the five daily details (8.12.2026). */
+.cc-more { min-width: 0; }
+.cc-more > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: var(--ds-r-item, 14px); background: var(--ds-soft); color: var(--ds-navy-text, #1C2F6B); font-weight: 600; font-size: 14px; cursor: pointer; list-style: none; }
+.cc-more > summary::-webkit-details-marker { display: none; }
+.cc-more > summary::after { content: '▾'; margin-inline-start: auto; transition: transform .2s; }
+.cc-more[open] > summary::after { transform: rotate(180deg); }
+.cc-more[open] > summary { margin-bottom: 8px; }
+#cc-panels .ptab-panel > .cc-links { background: var(--ds-ground); border-radius: var(--ds-r-card, 20px); padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 8px; }

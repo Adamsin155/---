@@ -71,6 +71,7 @@ import { loadDeals } from './deal-data.js';
 import { fixTaskOf, fixNote, FIX_ITEM_LABEL, lateItems, countsLate, lateKey } from './late-chain.js';
 // The shared look (docs/ops.md, section 50): icon squares, the counted line, the empty state.
 import { headIcon, sectionHead, emptyState, countedLine, dateLeaf, leafRow, cardMark, iconSquare } from './kit.js';
+import { mountTabs } from './page-tabs.js';
 import { canSeeDeals, canSeeQuoteList } from './manager-rules.js';
 // Everything that waits for me on another page, as counted lines (docs/ops.md, section 46).
 import { flowLines, flowNeeds, joinDecisions } from './mine-flow.js';
@@ -495,6 +496,57 @@ function setView(v, focus = false) {
   try { startFromAnswers(); render(); } finally { switching = false; }
 }
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => setView(t));
+
+// ── "המשימות שלי" in parts (the owner, 8.12.2026: "everything organized and small, not scrolling
+// 100 times"; app/page-tabs.js) ── The day's work is the first tab; the page's other cards (Stav's
+// deals, the notes to the staff, the calendar, the month) each wait in a tab of
+// their own beside it instead of above or under it. A tab with nothing in it for this person is
+// not offered; when only the work is there, there is no tab row at all. The cards are as before.
+// A question from the owners stays with the work, above the list: it is asked of this person now.
+const countIn = (sel) => document.querySelectorAll(sel).length || null;
+const MINE_ITEMS = '#deals-card .deal-task, #approvals-card .apv-item';
+const mineTabs = mountTabs({
+  bar: $('mine-tabs'), panels: $('mine-panels'), root: $('view-mine'), storeKey: 'mine.tab', label: 'חלקי המשימות שלי', first: 'mwork',
+  tabs: [
+    { key: 'mwork', label: 'העבודה שלי', parts: ['#now-bar', '#staff-tasks-card', '#my-questions', '#mine-people', '#mine-tools', '#mine-list', '#mine-foot'] },
+    { key: 'mdeals', label: 'עסקאות וחוזים', parts: ['#deals-card', '#approvals-card'], badge: () => countIn('#deals-card .deal-task, #approvals-card .apv-item') },
+    { key: 'mnotes', label: 'הערות לעובדים', parts: ['#staff-notes-card'] },
+    { key: 'mmonth', label: 'החודש', parts: ['#my-months'] },
+    { key: 'mcal', label: 'היומן', parts: ['#cal-card'] },
+    { key: 'mmetri', label: 'Metricool', parts: ['#metricool-card'] },
+  ],
+});
+// A card that fills or empties itself later (a new deal, a question answered) keeps its tab's number.
+{
+  let soon = 0;
+  const items = (list) => [...list].some((n) => n.nodeType === 1 && (n.matches(MINE_ITEMS) || n.querySelector(MINE_ITEMS)));
+  new MutationObserver((list) => {
+    if (!list.some((m) => items(m.addedNodes) || items(m.removedNodes))) return;
+    cancelAnimationFrame(soon);
+    soon = requestAnimationFrame(() => mineTabs.arrange());
+  }).observe($('view-mine'), { childList: true, subtree: true });
+}
+
+// The counts on top of "המשימות שלי" (8.12.2026): the numbers of the list's own groups, as their
+// headings say them; a tap goes to that group (and "באיחור" to its tab, where the person has it).
+const COUNTS = [['urgent', 'דחוף'], ['overdue', 'באיחור'], ['today', 'היום'], ['week', 'השבוע'], ['client', 'מחכה ללקוח']];
+function paintCounts(counts, { lateTab = false } = {}) {
+  const box = $('mine-count');
+  const shown = counts ? COUNTS.filter(([k]) => k !== 'urgent' || counts[k]) : [];
+  box.hidden = !shown.length;
+  fill(box, ...shown.map(([k, label]) => h('button', {
+    type: 'button', class: `mc-n mc-${k}${counts[k] ? '' : ' is-zero'}`, 'data-group': k,
+    'aria-label': `${label}: ${counts[k] || 0}`,
+    onclick: () => {
+      if (k === 'overdue' && lateTab && counts[k]) { setView('late', true); return; }
+      mineTabs.show('mwork');
+      const g = document.querySelector(`#mine-list .wgroup.g-${k}`);
+      if (!g) return;
+      if (g.tagName === 'DETAILS') g.open = true;
+      g.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+  }, h('b', { class: 'num' }, String(counts[k] || 0)), h('span', {}, label))));
+}
 document.querySelector('.tabs').addEventListener('keydown', (e) => {
   const list = tabsShown();
   const i = list.indexOf(view);
@@ -1765,6 +1817,10 @@ function renderMine() {
   mineFor = mineKey();
   mineShares = false;
   syncLateTab(); // every redraw of the list (a tick, a refresh) keeps the tab's number with it
+  paintCounts(null); // drawn again below, with the list's groups
+  try { drawMine(); } finally { mineTabs.arrange(); }
+}
+function drawMine() {
   const wrap = $('mine-list');
   const own = scope === 'own';
   paintConnect();
@@ -1897,6 +1953,7 @@ function renderMine() {
   const fixedOf = (k) => (k === 'client' ? 0 : flowIn(k).length) + (k === 'today' ? ownReviews.length : 0);
   const cap = (ul, k) => (full ? ul : capList(ul, MINE_CAP + fixedOf(k), `mine:${person || 'all'}:${k}`));
   // Thursday's pass is a fixed card of its own, right after urgent work.
+  const counts = {}; // the number of each group, as its heading says it (the counts on top)
   const thuGroup = thursday ? h('section', { class: 'wgroup g-thu', 'aria-label': 'מעבר חובה של יום חמישי' }, h('ul', { class: 'wprocs' }, thursday)) : null;
   fill(wrap, banner, ilai, ...BUCKETS.flatMap(([k, title]) => [k === 'today' ? thuGroup : null, k === 'client' ? soon : null, (() => {
     let g = list.filter((x) => bucketFor(x) === k);
@@ -1905,6 +1962,7 @@ function renderMine() {
     if (joinsByClient(person) && k !== 'client') g = joinByClient(g);
     if (person === 'lior' && k !== 'client') g = joinDrives(g);
     if (k === 'overdue' && lateFolded) {
+      counts[k] = lateTotal;
       return h('section', { class: 'wgroup g-overdue g-late-line', 'aria-label': title },
         // What waits on another page stays its own line (it is one thing to do there); the cards are behind the line.
         h('ul', { class: 'wprocs' }, ...flowIn('overdue'), h('li', { class: 'wproc flow-card late-fold' },
@@ -1914,6 +1972,7 @@ function renderMine() {
     if (!g.length && !extra.length && !(k === 'overdue' && inCards)) return null;
     // The number of "באיחור" is the number of the tab: Ilai's late work inside his cards is part of it.
     const more = k === 'overdue' ? inCards : 0;
+    counts[k] = (k === 'client' ? g.length : g.length + extra.length) + more;
     const head = (tag, n) => headIcon(h(tag, { class: 'wgroup-h' }, k === 'urgent' || k === 'escalation' ? [h('span', { class: 'sicon', 'aria-hidden': 'true' }), title] : title,
       h('span', { class: 'n' }, String(n + more))), ...GROUP_ICON[k], { size: 'sm', end: true });
     if (k === 'client') {
@@ -1937,6 +1996,7 @@ function renderMine() {
       head('h2', g.length + extra.length),
       cap(h('ul', { class: 'wprocs' }, k === 'overdue' ? lateNote : null, ...extra, ...g.map((x) => cardOf(x, person))), k));
   })()]));
+  paintCounts(counts, { lateTab: person === me && hasLateTab() });
 }
 
 // ── Morning summary via WhatsApp (spec §6a) ──
@@ -2275,6 +2335,7 @@ function myNextIn(c, work, soon) {
 
 function renderClients() {
   const own = scope === 'own';
+  $('view-clients').classList.toggle('is-own', own); // no progress column in a person's own list (app/styles/clients-compact.css)
   if (!own && scope === 'office') askLogins();
   const noLogins = (c) => (c.status === 'active' || c.status === 'ending') && withLogins && !withLogins.has(c.id);
   const FILTERS = [['active', 'פעילים'], ['late', 'עם איחור'], ['client', 'ממתין ללקוח'],

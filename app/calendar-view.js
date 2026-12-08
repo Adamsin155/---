@@ -114,13 +114,14 @@ export function monthWeeks(key) {
 }
 // The days a view shows, first and last: { first, last, from, until } (until: the moment the day after `last` starts).
 export function rangeOf(view, key) {
-  const days = view === 'month' ? monthWeeks(key).weeks.flat() : weekDays(key);
+  const days = view === 'month' ? monthWeeks(key).weeks.flat() : view === 'day' ? [key] : weekDays(key);
   const first = days[0];
   const last = days.at(-1);
   return { first, last, from: dayFromKeyIL(first), until: new Date(dayFromKeyIL(addDays(last, 1)).getTime() - 1) };
 }
 // The next or the previous week or month (dir: 1 or -1); a month moves to its 1st.
 export function shift(view, key, dir) {
+  if (view === 'day') return addDays(key, dir); // the day view (8.12.2026): one day at a time
   if (view !== 'month') return addDays(key, 7 * dir);
   const [y, m] = split(key);
   return keyOf(y, m + dir, 1);
@@ -129,8 +130,10 @@ export function shift(view, key, dir) {
 const monthFmt = new Intl.DateTimeFormat('he-IL', { timeZone: TZ, month: 'long', year: 'numeric' });
 const monthName = new Intl.DateTimeFormat('he-IL', { timeZone: TZ, month: 'long' });
 // The heading of a view: "אוקטובר 2026", or the week "18–24 באוקטובר 2026" (across months: "27.9–3.10.2026").
+const dayTitle = new Intl.DateTimeFormat('he-IL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export function titleOf(view, key) {
   if (view === 'month') return monthFmt.format(dateIL(...split(firstOfMonth(key)), 12));
+  if (view === 'day') return dayTitle.format(dateIL(...split(key), 12));
   const days = weekDays(key);
   const [a, b] = [split(days[0]), split(days[6])];
   if (a[1] === b[1]) return `${a[2]}–${b[2]} ב${monthName.format(dateIL(b[0], b[1], 1, 12))} ${b[0]}`;

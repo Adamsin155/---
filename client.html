@@ -100,6 +100,7 @@
   <link rel="modulepreload" href="app/month-ui.js">
   <link rel="modulepreload" href="app/protocol-versions.js">
   <link rel="modulepreload" href="app/files-ui.js">
+  <link rel="modulepreload" href="app/page-tabs.js">
   <link rel="modulepreload" href="app/files-logic.js">
   <link rel="modulepreload" href="app/contract-file.js">
   <link rel="modulepreload" href="app/contract-summary.js">
@@ -195,6 +196,9 @@
       <a class="back" href="clients.html#clients">→ כל הלקוחות</a>
       <header class="block cc-head" id="cc-head"></header>
       <div class="cc-sticky" id="cc-sticky" aria-hidden="true"></div>
+      <!-- The card's parts as tabs (the owner, 8.12.2026; app/page-tabs.js): the blocks below move into their tab's panel. -->
+      <nav class="cc-tabs" id="cc-tabs" hidden></nav>
+      <div class="cc-panels" id="cc-panels"></div>
       <!-- "הצעד הבא שלך" (the owner, 20.10.2026): the viewer's own open items on this client, first. -->
       <section class="block cc-side my-next" id="my-next" aria-labelledby="my-next-h" hidden></section>
       <div id="ik-slot"></div>
