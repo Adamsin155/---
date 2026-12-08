@@ -19,7 +19,7 @@ export const TEAM_MANAGERS = ['irit', 'lior', 'ofir'];
 // The office accounts: they see every client, the quotes and the office screens
 // (public.is_office() in the database; SCOPE 'office' and Ilai in app/protocol.js).
 // Keep in step with OFFICE_PERSONS in app/team-rules.js (the unit tests compare them).
-export const OFFICE_PERSONS = ['irit', 'lior', 'ofir', 'ilai', 'amit', 'shiel']; // Amit since 15.11.2026 (sees every client, as Ilai)
+export const OFFICE_PERSONS = ['irit', 'lior', 'ofir', 'ilai', 'amit', 'shiel', 'nadia', 'anna']; // Amit since 15.11.2026 (sees every client, as Ilai)
 
 // Pages a sign-in link may open. The link is only for the office's own site.
 export const LINK_PAGES = ['https://adamsin155.github.io/---/clients.html', 'https://app.astrateg.tech/clients.html'];

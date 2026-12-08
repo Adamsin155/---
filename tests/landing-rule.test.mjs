@@ -114,7 +114,7 @@ test('"מבט מנהל" is a choice of this tab: a new tab, a new launch and a s
   assert.equal(modeOf(OWNER, storage()), 'mine', 'another tab, or the next launch of the app');
   resetMode(tab);
   assert.equal(modeOf(OWNER, tab), 'mine');
-  assert.equal(modeOf(v('nadia', 'own'), storage({ 'astrateg.profile': 'manager' })), null, 'no profiles: no mode');
+  assert.equal(modeOf(v('yariv', 'own'), storage({ 'astrateg.profile': 'manager' })), null, 'no profiles: no mode');
   // The module no longer reads the browser's storage for the choice.
   const src = readFileSync(new URL('../app/manager-rules.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /storage = globalThis\.localStorage/);

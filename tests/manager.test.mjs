@@ -24,11 +24,16 @@ const at = (s) => new Date(s);
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, x) => m.set(k, String(x)), removeItem: (k) => m.delete(k) }; };
 
 test('the managers: the owner, Irit, Ofir and Lior (4.11.2026), with the money and the archive; the purge the owners\' only', () => {
-  const who = [OWNER, v('irit'), v('ofir'), v('lior'), v('ilai', 'own'), v('nadia', 'own'), v('eli', 'own')];
+  const who = [OWNER, v('irit'), v('ofir'), v('lior'), v('ilai', 'own'), v('yariv', 'own'), v('eli', 'own')];
   assert.deepEqual(who.map(isManager), [true, true, true, true, false, false, false]);
   // The prices (6.10.2026: the owners only); since 4.11.2026 the managers too (public.sees_income()).
   assert.deepEqual(who.map(seesFinance), [true, true, true, true, false, false, false]);
   assert.deepEqual(who.map(canPurge), [true, false, false, false, false, false, false]);
+  // Nadia and Anna (8.12.2026): managers, with the archive, but without the money.
+  for (const m of ['nadia', 'anna']) {
+    assert.deepEqual([isManager, canArchive, hasProfiles].map((fn) => fn(v(m))), [true, true, true], m);
+    assert.deepEqual([seesFinance, canPurge].map((fn) => fn(v(m))), [false, false], m);
+  }
   // The list of sent quotes: the owners, Irit, who builds the contracts, and Ofir (29.10.2026);
   // its amounts and the month's sums: the owners and Ofir. The sellers' deals: the owners, Irit and Ofir (31.10.2026).
   // Since 4.11.2026 all of it the managers' too (Lior included).
@@ -52,9 +57,9 @@ test('the two profiles: everyone starts in their own work (the owners too, 6.10.
   assert.equal(modeOf(OWNER, s), 'mine');
   assert.equal(modeOf(v('irit'), s), 'mine');
   assert.equal(modeOf(v('lior'), s), 'mine');
-  assert.equal(modeOf(v('nadia', 'own'), s), null);
+  assert.equal(modeOf(v('yariv', 'own'), s), null);
   // Who has the two profiles behind the button: the owners, Ofir, Lior, and Irit (7.10.2026; her switch was in the menu).
-  assert.deepEqual([OWNER, v('ofir'), v('lior'), v('irit'), v('ilai', 'own'), v('nadia', 'own'), v(null, 'office', new Error('x')), null].map(hasProfiles), [true, true, true, true, false, false, false, false]);
+  assert.deepEqual([OWNER, v('ofir'), v('lior'), v('irit'), v('ilai', 'own'), v('yariv', 'own'), v(null, 'office', new Error('x')), null].map(hasProfiles), [true, true, true, true, false, false, false, false]);
   assert.equal(hasProfiles(v('irit', 'office', new Error('x'))), false);
   assert.deepEqual([OWNER, v('ofir'), v('lior'), v('irit')].map(managerHome), ['owner.html#now', 'owner.html#now', 'owner.html#now', 'owner.html#now']); // Lior's screen 1 since 4.11.2026
   setMode('manager', s);
@@ -133,7 +138,7 @@ test('which profile a page is shown in: a manager screen by its address opens th
   assert.equal(p(v('ofir'), '/decisions.html', '', 'mine'), 'manager');
   assert.equal(p(v('lior'), '/qa.html', '', 'mine'), 'manager');
   // Nobody else has profiles: one menu.
-  for (const viewer of [v('ilai', 'own'), v('nadia', 'own'), v('stav', 'own'), v(null, 'office', new Error('x')), null]) {
+  for (const viewer of [v('ilai', 'own'), v('yariv', 'own'), v('stav', 'own'), v(null, 'office', new Error('x')), null]) {
     assert.equal(p(viewer, '/owner.html', '#now', 'manager'), null);
     assert.equal(profileSwitch(viewer, 'mine'), null);
     assert.deepEqual(managerTabs(viewer), []);
@@ -144,7 +149,7 @@ test('which profile a page is shown in: a manager screen by its address opens th
   assert.deepEqual(profileSwitch(v('lior'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#now' }); // screen 1 since 4.11.2026
   assert.deepEqual(profileSwitch(v('irit'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#now' });
   for (const viewer of [OWNER, v('ofir'), v('lior'), v('irit')]) assert.deepEqual(profileSwitch(viewer, 'manager'), { to: 'mine', label: 'חזרה למשימות שלי', href: 'clients.html#mine' });
-  assert.deepEqual(Object.keys(PERSONAL).sort(), ['irit', 'lior', 'ofir', 'owner']);
+  assert.deepEqual(Object.keys(PERSONAL).sort(), ['anna', 'irit', 'lior', 'nadia', 'ofir', 'owner']); // Nadia and Anna since 8.12.2026
 });
 
 // The owner's rule of 9.10.2026 (docs/ops.md, section 54): everyone starts on "המשימות שלי"

@@ -192,7 +192,7 @@ export const validLink = (v) => /^https:\/\/[^\s"<>]+$/.test(String(v || '').tri
 // delete anything; Ilai uploads graphics, highlights, the site and a logo he made, and edits every
 // deliverable (he posts them); an editor uploads videos for a client assigned to
 // them (the database also counts a task someone opened for them).
-export const MANAGERS = ['irit', 'lior', 'ofir'];
+export const MANAGERS = ['irit', 'lior', 'ofir', 'nadia', 'anna'];
 export const isManager = (me) => me === null || MANAGERS.includes(me);
 export const EDITORS = ['nadia', 'yariv', 'anna', 'nirel'];
 // (The logo: protocol v10. "עילאי הכין לוגו חדש" is ticked only once a logo is in the client's files,
@@ -310,7 +310,7 @@ export function uploadStepOf(key, person, clientId = '') {
 
 // ── The client's gallery link ─────────────
 // Irit, Lior and the owner make it (public.can_manage_status_links()).
-export const LINK_MANAGERS = ['irit', 'lior', 'ofir']; // Ofir since 4.11.2026 (public.can_manage_status_links)
+export const LINK_MANAGERS = ['irit', 'lior', 'ofir', 'nadia', 'anna']; // Ofir since 4.11.2026 (public.can_manage_status_links)
 export const canManageGallery = (me) => me === null || LINK_MANAGERS.includes(me);
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 // The token rides in the fragment (app/link-token.js): it reaches no log of the host.

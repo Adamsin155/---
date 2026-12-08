@@ -147,7 +147,8 @@ test('the pre-shoot form in the protocol: Lior\'s after the meeting, no clock, h
   assert.equal(clientState(c, assigned, IL(2026, 11, 22)).states.find((x) => x.proc.id === 'p36').complete, true);
   // Only the office writes it (Lior, Irit, Ofir and the owner); the database's writers table has no row of its own.
   assert.ok(!writerRows().some((r) => r.key === PRESHOOT_KEY || r.key === SCRIPTS_KEY || r.key === CAMPAIGN_KEY));
-  assert.deepEqual(['lior', 'irit', 'ofir', 'ilai', 'nadia', 'eli'].map((p) => mayWrite({ person: p, client: {}, key: PRESHOOT_KEY })), [true, true, true, false, false, false]);
+  // Nadia since 8.12.2026: a manager (SCOPE 'office'); Yariv, an editor only, does not.
+  assert.deepEqual(['lior', 'irit', 'ofir', 'ilai', 'nadia', 'yariv', 'eli'].map((p) => mayWrite({ person: p, client: {}, key: PRESHOOT_KEY })), [true, true, true, false, true, false, false]);
 });
 
 test('current clients: what left Lior stops ringing and counting as late, for a client of any version, whatever it had open', () => {

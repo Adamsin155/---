@@ -56,21 +56,30 @@ test('every mark an app page writes is an item, a known rule, a listed extra mar
 });
 
 const dana = { editor: 'nadia', rounds: [{ n: 2, editor: 'yariv' }, { n: 3 }] };
+const yoni = { editor: 'yariv', rounds: [{ n: 2, editor: 'nirel' }, { n: 3 }] };
 const cases = [
   // [person, key, client, note, expected]
   [null, 'p25.approved', dana, null, true],
   ['irit', 'p27.toilai', dana, null, true],
   ['lior', 'p13.zoomat', dana, 'ייבוא', true],
+  // An editor who is only an editor (Yariv, the client's editor here): their own items and marks.
+  ['yariv', 'p22.check.footage', yoni, null, true],
+  ['yariv', 'p22.received', yoni, null, false], // v14: retired, no longer the editor's ("התקבל הכונן")
+  ['yariv', 'p24.notify', yoni, null, true], ['yariv', 'p22.self.complete', yoni, null, false],
+  ['yariv', 'p25.approved', yoni, null, false],
+  ['yariv', 'p27.toilai', yoni, null, false],
+  ['yariv', 'p25.return.1', yoni, null, false],
+  ['yariv', 'p25.fixed.1', yoni, null, true],
+  ['yariv', 'p25.fixed.1.3', yoni, null, true],
+  ['yariv', 'p22.check.footage', yoni, 'ייבוא', false],
+  ['yariv', 'r2.p22.check.footage', yoni, null, false],
+  // Nadia and Anna are managers since 8.12.2026 (SCOPE 'office'): the office writes every key, also
+  // what is not an editor's (a retired item, an approval, an import note), as Irit, Lior and Ofir.
   ['nadia', 'p22.check.footage', dana, null, true],
-  ['nadia', 'p22.received', dana, null, false], // v14: retired, no longer hers ("התקבל הכונן")
-  ['nadia', 'p24.notify', dana, null, true], ['nadia', 'p22.self.complete', dana, null, false],
-  ['nadia', 'p25.approved', dana, null, false],
-  ['nadia', 'p27.toilai', dana, null, false],
-  ['nadia', 'p25.return.1', dana, null, false],
-  ['nadia', 'p25.fixed.1', dana, null, true],
-  ['nadia', 'p25.fixed.1.3', dana, null, true],
-  ['nadia', 'p22.check.footage', dana, 'ייבוא', false],
-  ['nadia', 'r2.p22.check.footage', dana, null, false],
+  ['nadia', 'p22.received', dana, null, true],
+  ['nadia', 'p25.approved', dana, null, true],
+  ['nadia', 'p22.check.footage', dana, 'ייבוא', true],
+  ['nadia', 'r2.p22.check.footage', dana, null, true],
   ['yariv', 'r2.p22.check.footage', dana, null, true],
   ['yariv', 'r3.p22.pause', dana, null, true], // round 3 has no editor: any editor may pause
   ['yariv', 'r3.p22.check.footage', dana, null, false],
@@ -83,7 +92,8 @@ const cases = [
   ['ilai', 'r2.p07.made', dana, null, false],
   ['ilai', 'p07.sent', dana, null, false],
   ['anna', 'p05.snooze', dana, null, true],
-  ['anna', 'p05.access', dana, null, false],
+  ['anna', 'p05.access', dana, null, true], // a manager since 8.12.2026
+  ['nirel', 'p05.access', dana, null, false],
   [undefined, 'p22.check.footage', dana, null, false],
 ];
 test('mayWrite: the office everything; the rest their own items and marks', () => {

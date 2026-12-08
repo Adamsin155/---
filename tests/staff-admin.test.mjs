@@ -22,7 +22,7 @@ test('the function knows the same people and managers as the app', () => {
   // The latest migration that replaces public.is_office() (Noam joined it on 1.11.2026).
   const migDir = new URL('../supabase/migrations/', import.meta.url);
   const officeFile = readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort().reverse()
-    .find((f) => readFileSync(new URL(f, migDir), 'utf8').includes('create or replace function public.is_office()'));
+    .find((f) => readFileSync(new URL(f, migDir), 'utf8').toLowerCase().includes('create or replace function public.is_office()'));
   const office = readFileSync(new URL(officeFile, migDir), 'utf8');
   assert.ok(office.includes(`s.person in (${OFFICE_PERSONS.map((p) => `'${p}'`).join(', ')})`), 'is_office() names the same people');
   // The latest migration that sets staff_person_check allows every one of them; or, for someone
@@ -208,7 +208,9 @@ test('link: a manager gets no link into an office account, a vault account or a 
   assert.equal(linkByOwnerOnly(row(OWNER, null)), true);
   assert.equal(linkByOwnerOnly(row('il@a.test', 'ilai')), true);
   assert.equal(linkByOwnerOnly(row('ni@a.test', 'nirel', true)), true);
-  assert.equal(linkByOwnerOnly(nadia), false);
+  // Nadia is of the office since 8.12.2026 (a manager without money): her login link is the owner's too.
+  assert.equal(linkByOwnerOnly(nadia), true);
+  assert.equal(linkByOwnerOnly(row('y@a.test', 'yariv')), false);
   // The team screen hides the button on the same rows (every row, for a manager, since 4.11.2026).
   for (const target of [ofir, lior, irit, nadia, row(OWNER, null), row('ni@a.test', 'nirel', true), row('s@a.test', 'stav')]) {
     for (const me of [irit, lior]) {

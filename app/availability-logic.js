@@ -36,12 +36,12 @@ export const HANDS_OVER = [];
 // when a shoot is already set on it, and nothing else.
 export const keepsAvailability = (person) => PHOTOGRAPHERS.includes(person);
 // Who reads it besides the photographer himself (public.can_read_availability).
-export const READERS = ['owner', 'irit', 'lior', 'ofir'];
+export const READERS = ['owner', 'irit', 'lior', 'ofir', 'nadia', 'anna'];
 // Who is told (missing after the 15th, handed over, an unexpected change): the work
 // manager and whoever sets the shoot days.
 export const MANAGERS = ['irit', 'lior'];
 // Who may enter it in his name, after a phone call (public.can_manage_availability).
-export const ON_BEHALF = ['owner', 'irit', 'lior', 'ofir']; // Ofir since 4.11.2026 (the managers)
+export const ON_BEHALF = ['owner', 'irit', 'lior', 'ofir', 'nadia', 'anna']; // Ofir since 4.11.2026 (the managers)
 
 export const DEADLINE_DAY = 15;
 export const NUDGE_DAY = 10;

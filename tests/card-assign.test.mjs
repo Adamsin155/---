@@ -27,7 +27,7 @@ const marks = (station, extra = {}) => ({
 const modeOf = (viewer, c, checks) => cardAssignMode({ viewer, client: c, checks, state: clientState(c, checks, NOW) });
 
 test('who may assign from the card: Ofir, Lior, Irit and the owners', () => {
-  assert.deepEqual(CARD_ASSIGNERS, ['ofir', 'lior', 'irit']);
+  assert.deepEqual(CARD_ASSIGNERS, ['ofir', 'lior', 'irit', 'nadia', 'anna']); // Nadia and Anna: managers since 8.12.2026
   for (const who of ['ofir', 'lior', 'irit']) assert.equal(canAssignFromCard(v(who)), true, who);
   assert.equal(canAssignFromCard(v(null)), true, 'an owner');
   for (const who of ['ilai', 'nadia', 'yariv', 'anna', 'nirel', 'eli']) assert.equal(canAssignFromCard(v(who, 'own')), false, who);

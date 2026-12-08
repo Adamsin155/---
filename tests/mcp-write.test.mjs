@@ -496,7 +496,8 @@ test('create-quote: the key the mcp function holds, then an owner who is switche
   assert.equal(await mcpCallerMayCreate(rpcOf('ilai', true)), false);
   assert.equal(await mcpCallerMayCreate(rpcOf('yariv', true)), false);
   assert.equal(await mcpCallerMayCreate(rpcOf(null, false)), false);
-  assert.deepEqual(MCP_QUOTE_BUILDERS, QUOTE_BUILDERS);
+  // Nadia and Anna build quotes in the app since 8.12.2026, but have no Claude connector (MCP_PEOPLE): not here.
+  assert.deepEqual(MCP_QUOTE_BUILDERS, QUOTE_BUILDERS.filter((p) => !['nadia', 'anna'].includes(p)));
   assert.equal(await mcpCallerMayCreate(async () => ({ data: null, error: { code: 'x' } })), false);
   assert.equal(MCP_GATE_HEADER, GATE_HEADER);
   const src = readFileSync(new URL('../supabase/functions/create-quote/index.ts', import.meta.url), 'utf8');

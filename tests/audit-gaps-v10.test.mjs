@@ -610,9 +610,10 @@ test('6. the raw material and the chosen take per script: one mark per shoot rou
   assert.ok(filesNote(full).length <= 2000, String(filesNote(full).length));
   // It is a mark, not an item: it holds nothing open (the closing of the shoot day does not ask for it).
   assert.ok(!PROCESSES.some((p) => p.items.some((i) => i.key === FILES_KEY)));
-  // Who writes it: Eli (and the office, Lior); the editor only reads.
+  // Who writes it: Eli (and the office, Lior); the editor only reads. Nadia, the client's editor,
+  // writes it too since 8.12.2026: she is a manager (SCOPE 'office'); Yariv, an editor only, reads.
   const dana = { editor: 'nadia', rounds: [{ n: 2, editor: 'yariv' }] };
-  assert.deepEqual(['eli', 'lior', 'nadia', 'ilai'].map((p) => mayWrite({ person: p, client: dana, key: 'p18b.files', note })), [true, true, false, false]);
+  assert.deepEqual(['eli', 'lior', 'nadia', 'yariv', 'ilai'].map((p) => mayWrite({ person: p, client: dana, key: 'p18b.files', note })), [true, true, true, false, false]);
   assert.equal(mayWrite({ person: 'eli', client: dana, key: 'r2.p18b.files', note }), true);
   assert.equal(describeOfficeMark('p18b.files', 'done', note), 'עודכנו חומרי הגלם והטייקים שנבחרו ליד התסריטים');
 });
@@ -766,7 +767,8 @@ test('9. a task on the spot ("נודניק") for Nirel carries the four fields o
 test('10. "קראתי את התסריטים" is Eli\'s own mark (the database lets him write it, and his "קיבלתי"); it holds nothing open', () => {
   const dana = { editor: 'nadia', rounds: [{ n: 2 }] };
   assert.deepEqual(['p16.read', 'r2.p16.read', 'p16.photographer'].map((k) => mayWrite({ person: 'eli', client: dana, key: k, note: 'x' })), [true, true, true]);
-  assert.deepEqual(['nadia', 'ilai'].map((p) => mayWrite({ person: p, client: dana, key: 'p16.read', note: 'x' })), [false, false]);
+  // Nadia writes every key as a manager since 8.12.2026 (SCOPE 'office'); an editor only (Yariv) and Ilai do not.
+  assert.deepEqual(['nadia', 'yariv', 'ilai'].map((p) => mayWrite({ person: p, client: dana, key: 'p16.read', note: 'x' })), [true, false, false]);
   assert.ok(!PROCESSES.some((p) => p.items.some((i) => i.key === 'p16.read')), 'a mark, not an item');
   assert.equal(describeOfficeMark('p16.read', 'done', null), 'הצלם קרא את התסריטים של יום הצילום');
   // (The 20:00 line to Lior: tests/reminder-engine.test.mjs, "photographer briefing (16)".)

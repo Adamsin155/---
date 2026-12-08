@@ -9,7 +9,7 @@ import { accessUrl, waitingLink } from './access-logic.js';
 export const LINK_COLS = 'id, client_id, created_at, created_by, expires_at, revoked_at, revoked_by, submitted_at, attempts, summary, client_note';
 // Who makes, copies and revokes a link (can_manage_access_links() in the database decides).
 // Amit (15.11.2026, as Noam from 3.11 until she left on 10.11.2026): the link is part of process 5, hers when she runs the meeting.
-export const LINK_MANAGERS = ['irit', 'lior', 'ofir', 'amit'];
+export const LINK_MANAGERS = ['irit', 'lior', 'ofir', 'amit', 'nadia', 'anna'];
 export const canManageAccessLinks = ({ me = null, scope = 'office', error = null } = {}) => !error && (scope === 'office' || me === 'amit') && (me === null || LINK_MANAGERS.includes(me));
 // Who sees a link's state and what the client chose (never a login): the office as the
 // database knows it (is_office(): the owner, Irit, Lior, Ofir and Ilai, whose screens are his own work).

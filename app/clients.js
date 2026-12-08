@@ -629,7 +629,9 @@ function zoomFixesLine(g) {
       h('button', { type: 'button', class: 'btn btn-sm', id: `${id}-y`, onclick: (ev) => answer(true, ev.currentTarget) }, 'נשארו תיקונים'),
       h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: `${id}-n`, onclick: (ev) => answer(false, ev.currentTarget) }, 'אין תיקונים')));
 }
-const viaPage = (e) => (e.task || scope === 'office' ? null : uploadStepOf(e.item.key, me, e.client.id));
+// Nadia and Anna are of the office since 8.12.2026 (managers): on their own list their editing is still
+// marked on the editor's page, where the files go up; on the team's list or another person's, here.
+const viaPage = (e) => (e.task || (scope === 'office' && (!me || (minePerson || null) !== me)) ? null : uploadStepOf(e.item.key, me, e.client.id));
 function viaLine(e) {
   const via = viaPage(e);
   return via ? h('p', { class: 'hint via-page' }, via.text, ' ', h('a', { href: via.href }, 'לעמוד')) : null;
@@ -977,7 +979,7 @@ function linkLine(g, entry = null) {
   if (!kind || g.task) return null;
   const id = `link-${g.key}`.replace(/[^\w-]/g, '_');
   // The status-page and gallery links: the owners, Irit, Lior, and Ofir since 4.11.2026 (public.can_manage_status_links).
-  const may = kind === 'access' ? canManageAccessLinks({ me, scope, error: viewerError }) : scope === 'office' && !viewerError && (me === null || ['irit', 'lior', 'ofir'].includes(me));
+  const may = kind === 'access' ? canManageAccessLinks({ me, scope, error: viewerError }) : scope === 'office' && !viewerError && (me === null || ['irit', 'lior', 'ofir', 'nadia', 'anna'].includes(me));
   if (!may) return null;
   const shown = linkShown.get(g.key);
   return h('div', { class: 'wlink', role: 'group', 'aria-label': 'הקישור ללקוח' },
