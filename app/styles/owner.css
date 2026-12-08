@@ -423,3 +423,136 @@
 .cmo-sub { grid-area: sub; font-size: 13px; color: var(--ds-ink-2); }
 .cmo-ok { margin: 8px 0 0; color: var(--ds-ok); font-weight: 600; }
 .cmo-foot { margin: 8px 0 0; font-size: 13px; color: var(--ds-ink-2); }
+
+/* ── Compact (the owner, 8.12.2026: "everything organized and small, not scrolling 100 times") ──
+   Look only: the same blocks, ids, words and buttons. The title is one short line, the tabs come
+   right under it (on a computer they all show, wrapped, as the client card's tabs; on a phone they
+   stay one row that scrolls inside itself), the landing control goes after the views, and every
+   list has lower rows with the secondary words on the same line. */
+.ow-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ow-page > * { margin-block: 0; min-width: 0; }
+.ow-page > .page-head { order: -3; align-items: center; gap: 6px 16px; }
+.ow-page > #ow-tabs { order: -2; }
+.ow-page > #approvals-card { order: -1; }
+.ow-page > #landing { order: 99; }
+.ow-page > .page-head .kicker.latin { display: none; }
+.ow-page > .page-head h1 { font-size: 26px; line-height: 1.2; }
+.ow-page > .page-head p { margin-top: 2px; font-size: 14px; }
+.ow-page > .page-head .head-actions .btn { min-height: 40px; }
+/* The words take the line; the two buttons stand at its end, also on a phone. */
+.ow-page > .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.ow-page > .page-head > div:first-child { min-width: 0; }
+.ow-page > .page-head > .head-actions { justify-content: flex-end; }
+
+/* The tabs: the client card's look (app/styles/client-card.css, .ptab). */
+#ow-tabs { border-radius: var(--ds-r-card); background: var(--ds-ground); }
+#ow-tabs > .tab { color: var(--ds-ink-2); font-weight: 500; }
+#ow-tabs > .tab:not([aria-selected='true']):hover { background: var(--ds-soft); color: var(--ds-ink); }
+#ow-tabs > .tab[aria-selected='true'] { background: var(--ds-navy); color: #fff; font-weight: 600; }
+@media (min-width: 761px) {
+  #ow-tabs.tabs-scroll { flex-wrap: wrap; overflow: visible; justify-self: stretch; padding: 6px; gap: 4px; }
+  #ow-tabs.tabs-scroll > .tab { flex: none; min-height: 40px; padding: 8px 14px; font-size: 14.5px; }
+}
+
+/* "מה דורש אותי": four small tiles, then the rows beside the week. */
+#view-now.ow-view { gap: 12px; }
+.ow-page .ow-stats { gap: 10px; }
+.ow-page .ow-stat { padding: 12px 14px; }
+#ow-stats .ow-stat { row-gap: 4px; }
+.ow-page .ow-stat .v { font-size: 32px; }
+.ow-page .ow-stat .sub { font-size: 12.5px; }
+.ow-page .ow-c { padding: 3px 2px; }
+.ow-page .ow-main { padding: 14px; }
+.ow-page .ow-main .wgroup-h { font-size: 17px; margin-bottom: 2px; }
+.ow-page .ow-rows { gap: 6px; }
+.ow-page .ow-row { padding: 8px 12px; }
+.ow-page .ow-row-h { gap: 2px 8px; }
+.ow-page .ow-row-h .wclient { font-size: 15px; }
+.ow-page .ow-reason { margin-top: 2px; font-size: 14px; }
+.ow-page .ow-q { margin-top: 6px; padding: 6px 10px; font-size: 13.5px; }
+.ow-page .ow-acts { margin-top: 6px; }
+@media (min-width: 761px) {
+  /* The buttons stand at the row's end, beside its words. */
+  .ow-page .ow-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+  .ow-page .ow-row > * { grid-column: 1; }
+  .ow-page .ow-row > .ow-acts { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; flex-direction: column; align-items: stretch; gap: 6px; }
+  .ow-page .ow-acts .btn { min-height: 38px; }
+}
+.ow-page .wk { padding: 14px; gap: 8px; }
+.ow-page .wk h2 { font-size: 17px; }
+.ow-page .wk-bars { block-size: 120px; }
+.ow-page .ow-answers { margin-top: 0; }
+.ow-page .ow-alist { gap: 6px; }
+
+/* "כל הלקוחות במבט": one low row a client; on a computer "הבא" stands beside the name. */
+.ow-page .ga-filters { margin-bottom: 8px; }
+.ow-page .ga-list { gap: 4px; }
+.ow-page .ga-row { min-height: 44px; padding: 6px 12px; padding-inline-end: 40px; gap: 4px; }
+.ow-page .ga-row::after { inset-block-start: 18px; }
+.ow-page .ga-name { font-size: 15px; }
+.ow-page .ga-why { font-size: 13.5px; }
+.ow-page .ga-l2 { margin-block-start: 0; padding: 4px 10px; font-size: 13px; border-radius: 10px; }
+@media (min-width: 761px) {
+  .ow-page .ga-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .ow-page .ga-l2 { margin-inline-start: 0; }
+}
+.ow-page .ga-more { padding-block: 10px 12px; gap: 8px; }
+.ow-page .board { margin-top: 14px; }
+.ow-page .board-day.has-leaf + .board-day.has-leaf { margin-top: 10px; }
+.ow-page .board-day.has-leaf > .k-leaf { inline-size: 46px; }
+.ow-page .board-day.has-leaf > .board-list { gap: 4px; }
+.ow-page .board-ev { padding: 6px 10px; }
+
+/* "סיכום היום": a lower table, and each item one line on a computer. */
+.ow-page .eod-head { margin-bottom: 8px; font-size: 19px; }
+.ow-page .eod th, .ow-page .eod td { padding-block: 7px; }
+.ow-page .eod-wrap { margin-bottom: 12px; }
+.ow-page .eod-items { gap: 4px; }
+.ow-page .eod-item { padding: 6px 12px; }
+@media (min-width: 761px) {
+  .ow-page .eod-item { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; }
+  .ow-page .eod-item .eod-what { grid-column: 2; grid-row: 1; }
+  .ow-page .eod-item .eod-who { grid-column: 3; grid-row: 1; align-self: center; }
+  .ow-page .eod-item .eod-how { grid-column: 4; grid-row: 1; align-self: center; }
+}
+
+/* "עבודה לפי עובד": lower rows. */
+.ow-page .wh-list { gap: 4px; }
+.ow-page .wh-row { min-height: 44px; padding: 6px 12px; }
+.ow-page .wh-name { margin-bottom: 8px; font-size: 19px; }
+.ow-page .wh-back, .ow-page .wh-more { margin-bottom: 8px; }
+
+/* The table, the shoot days, the contents and the archive: lower rows. */
+.ow-page .mt-view, .ow-page .ar-view { padding: 14px; }
+.ow-page .mt th, .ow-page .mt td { padding-block: 7px; }
+.ow-page .mt-tools { gap: 6px 8px; }
+.ow-page .mt-count { margin: 8px 0; }
+.ow-page .ar-view { gap: 10px; }
+.ow-page .ar-list { gap: 6px; }
+.ow-page .ar-item { padding: 8px 12px; }
+.ow-page .cmo-list { gap: 4px; }
+.ow-page .cmo-row { padding: 6px 12px; }
+@media (min-width: 761px) {
+  .ow-page .cmo-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; grid-template-areas: "name sub n"; }
+}
+
+@media (max-width: 760px) {
+  .ow-page { gap: 10px; }
+  .ow-page > .page-head h1 { font-size: 22px; }
+  .ow-page > .page-head p { font-size: 13px; }
+  .ow-page > .page-head .head-actions .btn { min-height: 44px; }
+  .ow-page .ow-view { padding: 10px; }
+  .ow-page .ow-stats { gap: 8px; }
+  .ow-page .ow-stat { padding: 10px 12px; }
+  .ow-page .ow-stat .v { font-size: 28px; }
+  .ow-page .ow-main, .ow-page .wk { padding: 10px; }
+  .ow-page .wk-bars { block-size: 100px; }
+  .ow-page .ow-row { padding: 8px 10px; }
+  .ow-page .eod-head { font-size: 17px; }
+  .ow-page .mt-view, .ow-page .ar-view { padding: 10px; }
+  /* The shoot-day cards: their facts three in a line. */
+  .ow-page .sd tbody { gap: 6px; }
+  .ow-page .sd tbody tr:not(.sd-group, .ow-page .more-row, .ow-page .sd-none) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 8px 12px 10px; }
+  .ow-page .sd tbody td { font-size: 13.5px; }
+  .ow-page .sd tbody td::before { font-size: 11.5px; }
+}
