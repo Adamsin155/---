@@ -440,9 +440,9 @@
 .ow-page > .page-head p { margin-top: 2px; font-size: 14px; }
 .ow-page > .page-head .head-actions .btn { min-height: 40px; }
 /* The words take the line; the two buttons stand at its end, also on a phone. */
-.ow-page > .page-head { flex-wrap: nowrap; }
-.ow-page > .page-head > div:first-child { flex: 1 1 auto; min-width: 0; }
-.ow-page > .page-head > .head-actions { flex: 0 1 auto; justify-content: flex-end; }
+.ow-page > .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.ow-page > .page-head > div:first-child { min-width: 0; }
+.ow-page > .page-head > .head-actions { justify-content: flex-end; }
 
 /* The tabs: the client card's look (app/styles/client-card.css, .ptab). */
 #ow-tabs { border-radius: var(--ds-r-card); background: var(--ds-ground); }
