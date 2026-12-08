@@ -3,7 +3,7 @@
 // late items, a shoot tomorrow, Stav's new deals; Tuesday 20.10.2026, 10:00 in Israel).
 // The review of 4.10.2026: every role signs in on a 375px phone and
 //  - lands on its own first screen (the owner: "מה דורש אותי"; Irit: the now-bar, the
-//    deals, her work; Lior: "החלטות"; Ofir: the quality-control queue; Ilai: his cards;
+//    deals (a tab beside the work since 8.12.2026), her work; Lior: "החלטות"; Ofir: the quality-control queue; Ilai: his cards;
 //    the editors and Nirel: their editing page; Eli: his shoot days; Stav: "עסקה חדשה");
 //  - "המשימות שלי" is short: grouped by urgency, a short card per client and process with
 //    ONE action, the checklist a tap away, five cards a group and "הצג עוד"; "תצוגה מלאה"
@@ -19,6 +19,7 @@ import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { NOW, SUPA, emailOf, buildWorld, makeFake } from './roles-world.mjs';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -144,16 +145,21 @@ await step('Irit lands on "המשימות שלי": the now-bar, Stav\'s deals, t
   assert.equal(await page.innerText('#tab-mine'), 'המשימות שלי');
   await tidy(page, 'irit');
   // The order of the first screen, and the now-bar inside the first screenful.
-  const tops = await page.evaluate(() => ['now-bar', 'deals-card', 'mine-list'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY)));
+  // Since 8.12.2026 Stav's deals are a tab of their own beside the work (app/page-tabs.js): the tab,
+  // with their number, comes before the now-bar, and the now-bar before her list.
+  const tops = await page.evaluate(() => ['tabbtn-mdeals', 'now-bar', 'mine-list'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY)));
   assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `order: ${tops}`);
-  assert.ok(tops[0] < 740, `the now-bar starts at ${tops[0]}px`);
+  assert.ok(tops[1] < 740, `the now-bar starts at ${tops[1]}px`);
   // The design keeps pink for the screen's one main action: "לקוח חדש". The rows' own actions
   // ("אני לוקח", "חיבור ליומן") are the outlined style.
   const pink = await page.evaluate(() => [...document.querySelectorAll('#app .btn-primary')]
     .filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !el.closest('dialog'); }).map((el) => el.id || el.textContent.trim()));
   assert.deepEqual(pink.filter((x) => x !== 'btn-new'), [], `pink actions on Irit's work screen: ${pink}`);
+  assert.equal(await page.innerText('#tabbtn-mdeals .ptab-n'), '2');
+  await mineTab(page, 'mdeals');
   assert.equal(await page.locator('#deals-card button.btn', { hasText: 'אני לוקח' }).first().evaluate((el) => el.classList.contains('btn-primary')), false);
   assert.match(await page.innerText('#deals-card'), /עסקאות חדשות מהשטח \(2\)[^]*להכין חוזה ל־קפה הפינה[^]*להכין חוזה ל־מאפיית השכונה/);
+  await mineTab(page, 'mwork');
   const list = await shortList(page, 'irit');
   // Protocol v8: what was her one card of "מחר" (the eight follow-up topics of the client that shoots
   // tomorrow) is now part of the one counted line of the daily follow-up, in "היום".
@@ -477,7 +483,7 @@ const imported = (db) => { for (const c of db.clients) { c.created_by_email = 's
 await step('Irit: imported clients are not news, the setup cards are one line each, and one plain heading', async () => {
   const { page } = await open('irit', { viewport: { width: 390, height: 844 }, prepare: imported, calendar: true });
   await page.waitForSelector('#mine-list .wproc.wc');
-  await page.waitForSelector('#cal-card:not([hidden])');
+  await page.waitForSelector('#cal-card:not([hidden])', { state: 'attached' }); // in its own tab (8.12.2026)
   await settle(page);
   assert.equal(await page.innerText('h1'), 'שלום עירית');
   // No "לקוח חדש נפתח אוטומטית … ועוד 38", and no "חדש" tag on an imported client, here or in the list.
@@ -500,7 +506,9 @@ await step('Irit: imported clients are not news, the setup cards are one line ea
   await page.click('#push-card summary');
   assert.match(await page.innerText('#push-card'), /ההתראות חסומות[^]*לאפשר/);
   await page.keyboard.press('Escape');
-  // The calendar: a line, the text a tap away.
+  // The calendar: a tab of its own beside the work (8.12.2026); in it, a line, the text a tap away.
+  const giver = await boxOf(page, '#staff-tasks-card');
+  await mineTab(page, 'mcal');
   assert.ok(await boxOf(page, '#cal-card') <= 56, `the calendar card is ${await boxOf(page, '#cal-card')}px`);
   assert.equal(await page.locator('#cal-card p:visible, #cal-make:visible').count(), 0);
   assert.ok(await boxOf(page, '#cal-card summary') >= 44, '#cal-card summary');
@@ -509,8 +517,9 @@ await step('Irit: imported clients are not news, the setup cards are one line ea
   assert.ok((await page.locator('#cal-make').boundingBox()).height >= 44);
   await page.click('#cal-card summary');
   // The cards together take less room than one of them did.
-  const used = await boxOf(page, '#staff-tasks-card') + await boxOf(page, '#cal-card');
+  const used = giver + await boxOf(page, '#cal-card');
   assert.ok(used <= 140, `the giver's row and the calendar line take ${used}px`);
+  await mineTab(page, 'mwork');
   await tidy(page, 'irit first screen');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#view-mine a, #view-mine button, #view-mine summary, #view-mine select')]
     .filter((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.height < 43.5; }).map((el) => `${el.innerText.trim().slice(0, 20)}:${Math.round(el.getBoundingClientRect().height)}`)), [], 'targets under 44px in "המשימות שלי"');
@@ -525,7 +534,7 @@ await step('Irit: imported clients are not news, the setup cards are one line ea
 await step('Ilai and an editor: the first card of work is on the first screen of a phone', async () => {
   const ilai = await open('ilai', { viewport: { width: 390, height: 844 }, calendar: true });
   await ilai.page.waitForSelector('#mine-list .g-ilai');
-  await ilai.page.waitForSelector('#cal-card:not([hidden])');
+  await ilai.page.waitForSelector('#cal-card:not([hidden])', { state: 'attached' });
   await settle(ilai.page);
   const top = await firstTop(ilai.page, '#mine-list .il-list > li');
   assert.ok(top !== null && top < 560, `Ilai's first card starts at ${top}px (it was about 690)`);
@@ -534,7 +543,7 @@ await step('Ilai and an editor: the first card of work is on the first screen of
   const nadia = await open('nadia', { viewport: { width: 390, height: 844 }, calendar: true });
   await nadia.page.goto(`${BASE}clients.html#mine`);
   await nadia.page.waitForSelector('#mine-list .wproc');
-  await nadia.page.waitForSelector('#cal-card:not([hidden])');
+  await nadia.page.waitForSelector('#cal-card:not([hidden])', { state: 'attached' });
   await settle(nadia.page);
   assert.equal(await nadia.page.innerText('h1'), 'שלום נדיה');
   const ntop = await firstTop(nadia.page, '#mine-list .wproc');

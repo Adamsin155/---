@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { withClientColumns } from './fake-clients.mjs';
 import { WRITERS, NOTE_MAX } from '../app/staff-notes-logic.js';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -216,9 +217,11 @@ try {
   await signIn(lior, 'clients.html#mine', 'lior');
 
   await step('Lior (390px phone): "הערות מיוחדות לעובדים" under the "נודניק" card, nothing written yet', async () => {
+    // Since 8.12.2026 the card is a tab of its own beside the work, "הערות לעובדים" (app/page-tabs.js).
+    await mineTab(lior, 'mnotes');
     await lior.locator(`${CARD}:not([hidden])`).waitFor();
-    const order = await lior.evaluate(() => [...document.querySelectorAll('#view-mine > *')].map((e) => e.id));
-    assert.equal(order.indexOf('staff-notes-card'), order.indexOf('staff-tasks-card') + 1);
+    assert.equal(await lior.evaluate(() => document.getElementById('staff-notes-card').closest('.ptab-panel')?.id), 'tab-mnotes');
+    assert.equal(await lior.innerText('#tabbtn-mnotes'), 'הערות לעובדים');
     assert.equal(await text(lior, '#sn-h'), 'הערות מיוחדות לעובדים');
     assert.match(await text(lior, CARD), /אין הערות פעילות\./);
     assert.doesNotMatch(await text(lior, CARD), /null|undefined/);
@@ -268,6 +271,7 @@ try {
   await step('Lior on an iPhone 13 (WebKit): a second note, typed key by key with deleting', async () => {
     const ios = await newPage(safari, IPHONE);
     await signIn(ios, 'clients.html#mine', 'lior');
+    await mineTab(ios, 'mnotes');
     await ios.locator(`${CARD} .sn-item`).waitFor();
     await ios.click('#sn-new');
     await ios.selectOption('#sn-person', 'ilai');
@@ -337,6 +341,7 @@ try {
   await step('Lior on a wide screen sees both; he deletes the first: Ilai sees only the second', async () => {
     const wide = await newPage(chrome, WIDE);
     await signIn(wide, 'clients.html#mine', 'lior');
+    await mineTab(wide, 'mnotes');
     await wide.locator(`${CARD} .sn-item >> nth=1`).waitFor();
     await shot(wide, '12-lior-wide-two');
     await wide.locator(`${CARD} .sn-item`, { hasText: NOTE1 }).locator('[data-act="delete"]').click();
@@ -351,6 +356,7 @@ try {
     await shot(ilai, '13-ilai-phone-one');
     // Lior deletes the other one (on his phone): the box is gone from Ilai's page when he comes back to it.
     await lior.reload();
+    await mineTab(lior, 'mnotes');
     await lior.locator(`${CARD} .sn-item`).waitFor();
     await lior.locator(`${CARD} [data-act="delete"]`).click();
     await lior.locator(`${CARD} .sn-item`).waitFor({ state: 'detached' });
