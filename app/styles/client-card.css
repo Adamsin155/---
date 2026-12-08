@@ -480,8 +480,9 @@ dialog .dlg-foot .btn { min-height: 46px; }
 .ptab-panels { min-width: 0; }
 .ptab-panel { display: grid; gap: 14px; min-width: 0; outline: none; }
 .ptab-panel > * { min-width: 0; margin: 0; }
-/* A closed row moved into its tab is open, and the tab is its title. */
-.ptab-panel > details.cc-fold.in-tab > summary { display: none; }
+/* A closed row moved into its tab is open; its summary stays as the block's title (with its count), not a toggle. */
+.ptab-panel > details.cc-fold.in-tab > summary { pointer-events: none; cursor: default; }
+.ptab-panel > details.cc-fold.in-tab > summary::after, .ptab-panel > details.cc-fold.in-tab > summary::-webkit-details-marker { display: none; }
 .ptab-panel > details.cc-fold.in-tab > .cf-body { padding-top: 0; }
 /* The blocks that were inside the head card get a card of their own in their tab. */
 #cc-panels .ptab-panel > :is(.hhead, .status-note, .cc-mc, .cm, .drive-pick, .cc-fold-in) {
@@ -507,7 +508,6 @@ dialog .dlg-foot .btn { min-height: 46px; }
 @media print {
   .ptabs { display: none !important; }
   .ptab-panel[hidden] { display: grid !important; }
-  .ptab-panel > details.cc-fold.in-tab > summary { display: flex; }
 }
 /* "עוד פרטים" under the five daily details (8.12.2026). */
 .cc-more { min-width: 0; }

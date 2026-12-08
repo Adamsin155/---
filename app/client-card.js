@@ -419,13 +419,13 @@ let overdueNow = 0;
 const cardTabs = mountTabs({
   bar: $('cc-tabs'), panels: $('cc-panels'), root: $('app'), storeKey: 'card.tab', label: 'חלקי כרטיס הלקוח',
   tabs: [
-    { key: 'overview', label: 'סקירה', parts: ['#my-next', '#cc-head > .hhead', '#qa-block', '#ik-slot', '#cc-head > .status-note'] },
+    { key: 'overview', label: 'סקירה', parts: ['#my-next', '#cc-head > .hhead', '#qa-block', '#ik-slot', '#fold-legacychar', '#cc-head > .status-note', '#cc-head > .cc-links'] },
     { key: 'protocol', label: 'פרוטוקול', parts: ['#viewbar', '#phases', '#tl-slot'], badge: () => (overdueNow ? `${overdueNow} באיחור` : null) },
     { key: 'content', label: 'תוכן וגאנט', parts: ['#cc-head > .cc-mc', '#cc-head > .cm', '#mc-slot', '#fold-gallery'] },
     { key: 'tasks', label: 'משימות', parts: ['#tasks'] },
     { key: 'access', label: 'גישות וכספת', parts: ['#fold-access'] },
-    { key: 'contract', label: 'חוזה ומסמכים', parts: ['#fold-contract', '#fold-legacy', '#fold-legacychar'] },
-    { key: 'files', label: 'קבצים ודרייב', parts: ['#cc-head > .cc-links', '#cc-head > .drive-pick', '#fold-files'] },
+    { key: 'contract', label: 'חוזה ומסמכים', parts: ['#fold-contract', '#fold-legacy'] },
+    { key: 'files', label: 'קבצים ודרייב', parts: ['#cc-head > .drive-pick', '#fold-files'] },
     { key: 'status', label: 'דף המצב ללקוח', parts: ['#fold-status'] },
     { key: 'history', label: 'היסטוריה', parts: ['#fold-history'] },
   ],
