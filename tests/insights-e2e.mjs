@@ -26,6 +26,7 @@ import { computeInsights, pct, monthRange } from '../app/insights.js';
 import { feedEvents, feedName, tokenFrom, feedUrl } from '../app/calendar-feed.js';
 import { buildCalendar } from '../app/ics.js';
 import { withClientColumns } from './fake-clients.mjs';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -274,6 +275,7 @@ let firstUrl = null;
 
 await step('"היומן שלי" in "המשימות שלי": not connected, one button', async () => {
   await signIn(lior, 'clients.html#mine', 'lior@astrateg.test');
+  await mineTab(lior, 'mcal');
   // One quiet line until it is opened (6.10.2026): the text and the button are a tap away.
   await lior.waitForSelector('#cal-card:not([hidden]) summary');
   assert.equal(await lior.locator('#cal-make').isVisible(), false);

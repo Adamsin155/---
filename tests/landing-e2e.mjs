@@ -433,7 +433,9 @@ try {
     for (const t of await irit.locator('#land-line a.flow-line strong').allInnerTexts()) assert.match(t, /· בקליטה, בלי שעון$/);
     // The line is the first thing under the tabs, above the panel and its cards.
     assert.equal(await irit.evaluate(() => document.getElementById('view-mine').previousElementSibling.id), 'land-line');
-    assert.equal(await irit.locator('#view-mine > *').first().getAttribute('id'), 'now-bar');
+    // The panel opens on the counts and then the work tab (8.12.2026), whose first card is "עכשיו".
+    assert.equal(await irit.locator('#view-mine > *').first().getAttribute('id'), 'mine-count');
+    assert.equal(await irit.locator('#tab-mwork > *').first().getAttribute('id'), 'now-bar');
     const mine = await irit.locator('#view-mine').innerText();
     for (const b of ['קפה דנה', 'מוסך הצפון', 'פיצה רון', 'מספרת יעל', 'סטודיו נועה']) assert.ok(!mine.includes(b), `${b} is in the list`);
     assert.ok(mine.includes('לקוח חדש'), 'the client signed today is in the list');
