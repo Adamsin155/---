@@ -499,18 +499,18 @@ for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => setView(t));
 
 // ── "המשימות שלי" in parts (the owner, 8.12.2026: "everything organized and small, not scrolling
 // 100 times"; app/page-tabs.js) ── The day's work is the first tab; the page's other cards (Stav's
-// deals, the notes to the staff, the calendar, the questions, the month) each wait in a tab of
+// deals, the notes to the staff, the calendar, the month) each wait in a tab of
 // their own beside it instead of above or under it. A tab with nothing in it for this person is
 // not offered; when only the work is there, there is no tab row at all. The cards are as before.
+// A question from the owners stays with the work, above the list: it is asked of this person now.
 const countIn = (sel) => document.querySelectorAll(sel).length || null;
-const MINE_ITEMS = '#deals-card .deal-task, #approvals-card .apv-item, #my-questions .myq-item';
+const MINE_ITEMS = '#deals-card .deal-task, #approvals-card .apv-item';
 const mineTabs = mountTabs({
   bar: $('mine-tabs'), panels: $('mine-panels'), root: $('view-mine'), storeKey: 'mine.tab', label: 'חלקי המשימות שלי', first: 'mwork',
   tabs: [
-    { key: 'mwork', label: 'העבודה שלי', parts: ['#now-bar', '#staff-tasks-card', '#mine-people', '#mine-tools', '#mine-list', '#mine-foot'] },
+    { key: 'mwork', label: 'העבודה שלי', parts: ['#now-bar', '#staff-tasks-card', '#my-questions', '#mine-people', '#mine-tools', '#mine-list', '#mine-foot'] },
     { key: 'mdeals', label: 'עסקאות וחוזים', parts: ['#deals-card', '#approvals-card'], badge: () => countIn('#deals-card .deal-task, #approvals-card .apv-item') },
     { key: 'mnotes', label: 'הערות לעובדים', parts: ['#staff-notes-card'] },
-    { key: 'mq', label: 'שאלות', parts: ['#my-questions'], badge: () => countIn('#my-questions .myq-item') },
     { key: 'mmonth', label: 'החודש', parts: ['#my-months'] },
     { key: 'mcal', label: 'היומן', parts: ['#cal-card'] },
     { key: 'mmetri', label: 'Metricool', parts: ['#metricool-card'] },

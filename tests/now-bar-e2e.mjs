@@ -199,7 +199,9 @@ await page.clock.runFor(1000); // let the countdowns catch up with the paused cl
 const T1 = new Date(T0.getTime() + 1000);
 
 // ── The bar: first in "my work", most urgent first, the right time left ──
-assert.equal(await page.locator('#view-mine > *').first().getAttribute('id'), 'now-bar');
+// The panel opens on the counts of the list and then the work tab (8.12.2026), whose first card is the bar.
+assert.equal(await page.locator('#view-mine > *').first().getAttribute('id'), 'mine-count');
+assert.equal(await page.locator('#tab-mwork > *').first().getAttribute('id'), 'now-bar');
 assert.match(await page.locator('#now-h').innerText(), /^עכשיו\s*5$/);
 const order = await page.locator('#now-bar .now-clock').evaluateAll((els) => els.map((e) => `${e.dataset.clock.split(':')[0]}:${e.querySelector('.now-client').textContent}:${e.dataset.state}`));
 // The new deal's two clocks (group, meeting date) end together: one row. So do the two processes due at 10:40.

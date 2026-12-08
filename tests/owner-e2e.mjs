@@ -331,7 +331,9 @@ await step('the one asked sees it at the top of "המשימות שלי", answers
   assert.match(await box.innerText(), /שאלה אליך\s*1[^]*מספרת רון · הבעלים · [^]*על: צילום בסיכון[^]*״הלקוח יאשר את התסריטים עד מחר\?״/);
   // At the top of "המשימות שלי": after the "now" bar and his calendar, before the list; the hidden
   // cards keep their place. (The notifications and WhatsApp cards left the list on 26.10.2026.)
-  assert.deepEqual(await lior.evaluate(() => [...document.querySelectorAll('#view-mine > *')].slice(0, 8).map((e) => e.id)), ['now-bar', 'staff-tasks-card', 'staff-notes-card', 'deals-card', 'approvals-card', 'metricool-card', 'cal-card', 'my-questions']);
+  // Since 8.12.2026 the page's other cards wait in tabs beside the work (app/page-tabs.js): the question
+  // stays in the work tab, after the "now" bar and the staff tasks, before the list.
+  assert.deepEqual(await lior.evaluate(() => [...document.querySelectorAll('#tab-mwork > *')].slice(0, 3).map((e) => e.id)), ['now-bar', 'staff-tasks-card', 'my-questions']);
   // His top bar links screen 2, never screen 1.
   assert.equal(await lior.getAttribute('#nav-owner', 'href'), 'owner.html#all');
   assert.equal(await text(lior, '#nav-owner'), 'כל הלקוחות במבט');
