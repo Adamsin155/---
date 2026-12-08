@@ -106,6 +106,8 @@
   .mc-n > span { font-size: 12px; }
   #mine-tabs .ptab { min-height: 44px; padding: 7px 12px; font-size: 14px; }
   #mine-list .wproc.wc.pc { padding: 8px 10px; }
+  /* The client's name is a link: a 44px target, its padding drawn over the lines around it (as before). */
+  #mine-list .wc.pc .wc-head .wclient { line-height: 20px; padding-block: 12px; margin-block: -12px; }
   /* The action under the row, at its end and as wide as its words (not a whole-width bar). */
   #mine-list .wc.pc > .wc-go { inline-size: auto; justify-self: end; min-width: 120px; min-height: 44px; padding-inline: 16px; }
 }

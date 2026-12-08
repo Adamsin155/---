@@ -22,6 +22,7 @@ import { importKeys } from '../app/client-open.js';
 import { buildQuoteModel, emptySelection } from '../app/pricing.js';
 import { dateIL } from '../app/tz.js';
 import { withClientColumns } from './fake-clients.mjs';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -248,6 +249,7 @@ const ilai = await newPage(ictx);
 
 await step('Ilai: his items of the monthly cycle in "המשימות שלי", labelled a draft; next month\'s plan due today', async () => {
   await signIn(ilai, 'clients.html#mine', 'ilai@astrateg.test');
+  await mineTab(ilai, 'mmonth'); // a tab of its own beside the work since 8.12.2026 (app/page-tabs.js)
   await ilai.waitForSelector('#my-months:not([hidden]) .mitem');
   const box = ilai.locator('#my-months');
   assert.match(await box.locator('#mc-h').innerText(), /המחזור החודשי\s*טיוטה\s*1/);
@@ -259,8 +261,9 @@ await step('Ilai: his items of the monthly cycle in "המשימות שלי", lab
   assert.equal(await box.locator('.mc-head a').getAttribute('href'), `client.html?id=${A.id}#month`);
   // Nothing of Galia (all done) or of the old shop (its cycle starts next month); nothing of others.
   assert.doesNotMatch(await box.innerText(), /קפה גליה|חנות ישנה|דוח חודשי|צלם/);
-  // Under the list, folded (the owner, 20.10.2026: the protocol's own work first; it was above the list until then).
-  assert.deepEqual(await ilai.evaluate(() => [...document.querySelectorAll('#view-mine > *')].map((e) => e.id).slice(-3)), ['mine-list', 'my-months', 'mine-foot']);
+  // Not above the list (the owner, 20.10.2026: the protocol's own work first): since 8.12.2026 it is
+  // a tab of its own, "החודש", beside the work tab that holds the list.
+  assert.deepEqual(await ilai.evaluate(() => ['my-months', 'mine-list'].map((id) => document.getElementById(id).closest('.ptab-panel')?.id)), ['tab-mmonth', 'tab-mwork']);
   // The year left Ilai's menu on 20.10.2026 (the owner): it repeats his task list; it opens by its address.
   await ilai.waitForSelector('#side-gantt');
   assert.equal(await ilai.locator('#side-year').count(), 0);
@@ -271,6 +274,7 @@ await step('Ilai on a phone (360px): the list fits, targets are 44px', async () 
   const pctx = await newContext({ width: 360, height: 780 });
   const ph = await newPage(pctx);
   await signIn(ph, 'clients.html#mine', 'ilai@astrateg.test');
+  await mineTab(ph, 'mmonth');
   await ph.waitForSelector('#my-months:not([hidden]) .mitem');
   assert.equal(await noHScroll(ph), true);
   assert.deepEqual(await smallTargets(ph, '#my-months'), []);
@@ -300,6 +304,7 @@ await step('Ofir sees his late report (and no one else\'s items); an editor sees
   const octx = await newContext();
   const ofir = await newPage(octx);
   await signIn(ofir, 'clients.html#mine', 'ofir@astrateg.test');
+  await mineTab(ofir, 'mmonth');
   await ofir.waitForSelector('#my-months:not([hidden]) .mitem');
   const items = ofir.locator('#my-months .mitem');
   assert.equal(await items.count(), 1);
@@ -337,6 +342,7 @@ await step('versions: Dana (version 4) is not late on the scripts\' version-5 de
   assert.equal(await lior.locator(`#mine-list .g-today .wproc[data-key="${C.id}:p12"]`).count(), 1);
   assert.equal(await card(G).evaluate((el) => el.classList.contains('s-today')), true);
   // His own item of the cycle: the monthly photographer, late.
+  await mineTab(lior, 'mmonth');
   assert.match(await lior.locator('#my-months').innerText(), /הצלם החודשי צילם, והתכנים \(8 תכנים\) עברו לעריכה/);
   await shot(lior, 'year-03-lior-mine');
 });
