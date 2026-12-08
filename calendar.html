@@ -69,12 +69,13 @@
           <h1>יומן</h1>
           <p id="cp-lede">פגישות האפיון וימי הצילום.</p>
         </div>
-        <!-- "פגישה חדשה": the office and the owners (app/new-meeting.js). -->
-        <button type="button" class="btn btn-primary cp-new" id="cp-new" hidden>פגישה חדשה</button>
+        <!-- "אירוע חדש" (a meeting or a shoot day; "פגישה חדשה" until 8.12.2026): the office and the owners (app/new-meeting.js). -->
+        <button type="button" class="btn btn-primary cp-new" id="cp-new" hidden>אירוע חדש</button>
       </div>
-      <!-- The view (week / month) and the way through it (app/calendar-page.js). -->
+      <!-- The view (day / week / month; the day since 8.12.2026) and the way through it (app/calendar-page.js). -->
       <div class="cp-bar" id="cp-bar">
         <div class="cp-views" role="group" aria-label="תצוגה">
+          <button type="button" class="cp-view" id="cp-day" aria-pressed="false">יום</button>
           <button type="button" class="cp-view" id="cp-week" aria-pressed="true">שבוע</button>
           <button type="button" class="cp-view" id="cp-month" aria-pressed="false">חודש</button>
         </div>

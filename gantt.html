@@ -97,22 +97,65 @@
         </section>
       </div>
 
+      <!-- The clients beside the Gantt (the owner, 8.12.2026: "everything one tap away"): a list on
+           a wide screen, a select on a phone. The office that has the index only (app/gantt.js renderSide). -->
+      <aside class="gt-side" id="gt-side" hidden aria-label="הלקוחות">
+        <label class="gt-pick"><span>לקוח</span><select class="input" id="gt-pick" aria-label="מעבר לגאנט של לקוח אחר"></select></label>
+        <div class="gt-side-box">
+          <input class="input" id="gt-side-q" type="search" placeholder="חיפוש לקוח" aria-label="חיפוש לקוח" autocomplete="off">
+          <ul class="gt-side-list" id="gt-side-list"></ul>
+          <a class="gt-side-all" href="gantt.html" id="gt-side-all">כל הגאנטים</a>
+        </div>
+      </aside>
+
+      <div class="gt-page" id="gt-page">
       <p class="gt-preview" id="gt-preview" hidden>תצוגה מקדימה: כך הלקוח רואה את הגאנט בקישור שלו.</p>
 
       <div class="gt-hero" id="gt-hero" hidden>
-        <div class="gt-hero-text">
-          <div class="kicker latin">CONTENT GANTT</div>
-          <h1 id="gt-title">גאנט התוכן</h1>
-          <p class="gt-sub" id="gt-sub"></p>
+        <div class="gt-hero-row">
+          <div class="gt-hero-text">
+            <div class="kicker latin">CONTENT GANTT</div>
+            <h1 id="gt-title">גאנט התוכן</h1>
+            <p class="gt-sub" id="gt-sub"></p>
+          </div>
+          <!-- The view (8.12.2026): the month, its week, the year at a glance. -->
+          <div class="gt-tabs ptabs" id="gt-tabs" role="tablist" aria-label="תצוגה" hidden>
+            <button type="button" class="ptab" role="tab" id="gv-month" aria-selected="true" aria-controls="gt-cal">החודש</button>
+            <button type="button" class="ptab" role="tab" id="gv-week" aria-selected="false" aria-controls="gt-cal">השבוע</button>
+            <button type="button" class="ptab" role="tab" id="gv-year" aria-selected="false" aria-controls="gt-glance">השנה</button>
+          </div>
+          <div class="gt-top-acts">
+            <div class="gt-actions" id="gt-actions"></div>
+            <button type="button" class="btn btn-sm btn-primary gt-bulk" id="btn-bulk" hidden>סימון כתוזמנו</button>
+            <!-- "עוד" (20.10.2026; a menu since 8.12.2026): the rarer actions, the Metricool brand,
+                 the client's link and the template's rules. -->
+            <details class="gt-menu" id="gt-more" hidden>
+              <summary id="gt-more-sum"><span>עוד</span></summary>
+              <div class="gt-menu-panel" id="gt-menu-panel">
+                <div class="gt-menu-acts" id="gt-menu-acts"></div>
+                <p class="gt-mc" id="gt-mc" hidden></p>
+                <section class="gt-share" id="gt-share" hidden aria-labelledby="gs-h">
+                  <h2 id="gs-h">קישור ללקוח</h2>
+                  <p class="hint">קישור לצפייה בלבד: הלקוח רואה את התאריכים, מה עלה והקישורים לתוכן. בלי תכנון פנימי, בלי הערות ובלי שיחת החידוש.</p>
+                  <div id="gs-body"></div>
+                </section>
+                <details class="gt-rules" id="gt-rules" hidden>
+                  <summary><h2 id="gr-h">איך התבנית בונה את הגאנט</h2></summary>
+                  <ul id="gt-rules-list"></ul>
+                </details>
+              </div>
+            </details>
+          </div>
         </div>
-        <div class="gt-actions" id="gt-actions"></div>
-        <!-- "תיקיית הדרייב" (15.11.2026): the Gantt's editors paste or replace the client's Drive folder (app/gantt-drive.js). -->
-        <div class="gt-folder-slot" id="gt-folder-slot" hidden></div>
+        <!-- "תיקיית הדרייב" (15.11.2026) and "משיכת קישורים מהדרייב": one line of the Drive (app/gantt-drive.js). -->
+        <div class="gt-drive-line" id="gt-drive-line" hidden>
+          <div class="gt-folder-slot" id="gt-folder-slot" hidden></div>
+          <span class="gt-drive-act" id="gt-drive-act"></span>
+        </div>
       </div>
 
       <!-- "משיכת קישורים מהדרייב" (29.10.2026): what was linked, and what was not (app/gantt-drive.js). -->
       <section class="gt-drive" id="gt-drive" hidden aria-labelledby="gd-h" tabindex="-1"></section>
-      <p class="gt-mc" id="gt-mc" hidden></p>
       <!-- What failed in Metricool, and a Gantt with no plan yet (20.10.2026). -->
       <section class="gt-alerts" id="gt-alerts" hidden aria-label="דורש טיפול"></section>
       <p class="gt-readonly" id="gt-readonly" hidden>צפייה בלבד: את הגאנט מעדכנים עילאי, עירית, אופיר, ליאור ובעל המשרד. אפשר להדפיס חודש ולשלוח ללקוח את קישור הצפייה.</p>
@@ -125,7 +168,7 @@
         <div class="gt-empty-acts" id="ge-acts"></div>
       </section>
 
-      <!-- Folded (20.10.2026): the page opens on this month's list, at today. -->
+      <!-- "השנה" (a tab since 8.12.2026; folded before): how many of each kind in each month. -->
       <details class="block gt-glance" id="gt-glance" hidden>
         <summary class="gt-glance-sum"><h2 id="gg-h">השנה במבט אחד</h2></summary>
         <p class="hint" id="gg-hint">כמה מכל סוג בכל חודש בחבילה. מלא: עלה. מקווקו: תוזמן. לחיצה על חודש פותחת אותו בלוח.</p>
@@ -146,40 +189,27 @@
         <nav class="gt-pills" id="gm-pills" aria-label="חודשי החוזה"></nav>
         <div class="gt-toolbar">
           <div class="gt-view" role="group" aria-label="תצוגה">
-            <button type="button" class="gt-view-btn" id="view-grid" aria-pressed="true">לוח</button>
             <button type="button" class="gt-view-btn" id="view-list" aria-pressed="false">רשימה</button>
+            <button type="button" class="gt-view-btn" id="view-grid" aria-pressed="true">לוח</button>
           </div>
           <ul class="gt-legend" id="gt-legend" aria-label="מקרא"></ul>
-          <button type="button" class="btn btn-sm btn-primary gt-bulk" id="btn-bulk" hidden>סימון כתוזמנו</button>
         </div>
         <div class="gt-print-head" aria-hidden="true">
           <img src="app/assets/logo.png" alt="" width="403" height="280">
           <div><strong id="gp-client"></strong><span id="gp-month"></span></div>
         </div>
+        <div class="gt-thead" id="gt-thead" aria-hidden="true"><span>יום</span><span class="gt-thead-r"><span>שעה</span><span>סוג</span><span>מה עולה</span><span>מצב</span><span>קובץ</span></span></div>
         <div id="gm-grid" class="gt-grid-wrap"></div>
         <div id="gm-list" class="gt-list-wrap" hidden></div>
         <div id="gm-day" class="gt-day" hidden aria-live="polite"></div>
       </section>
-
-      <!-- "עוד" (20.10.2026): the client's link (Irit sends it) and the template's rules, folded. -->
-      <details class="block gt-more" id="gt-more" hidden>
-        <summary id="gt-more-sum">עוד: קישור ללקוח ואיך התבנית בונה את הגאנט</summary>
-        <section class="gt-share" id="gt-share" hidden aria-labelledby="gs-h">
-          <h2 id="gs-h">קישור ללקוח</h2>
-          <p class="hint">קישור לצפייה בלבד: הלקוח רואה את התאריכים, מה עלה והקישורים לתוכן. בלי תכנון פנימי, בלי הערות ובלי שיחת החידוש.</p>
-          <div id="gs-body"></div>
-        </section>
-        <section class="gt-rules" id="gt-rules" hidden aria-labelledby="gr-h">
-          <h2 id="gr-h">איך התבנית בונה את הגאנט</h2>
-          <ul id="gt-rules-list"></ul>
-        </section>
-      </details>
 
       <section class="block ow-noaccess" id="no-access" hidden aria-labelledby="na-h">
         <h2 id="na-h">אין לך גישה ללקוח הזה</h2>
         <p>הגאנט פתוח למשרד ולמי שעובד על הלקוח.</p>
         <a class="btn" href="clients.html#mine">מעבר להמשימות שלי</a>
       </section>
+      </div>
     </div>
 
     <section class="block gt-closed" id="closed" hidden></section>
