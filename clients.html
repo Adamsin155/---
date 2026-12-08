@@ -44,6 +44,8 @@
   <link rel="stylesheet" href="app/styles/files.css">
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/shell.css">
+  <!-- The compact look of this page (8.12.2026): low rows, the counts on top, its cards in tabs. Last, so it wins. -->
+  <link rel="stylesheet" href="app/styles/clients-compact.css">
 </head>
 <body>
   <header class="topbar">
@@ -116,6 +118,12 @@
            section 41): one line, to landing.html. Above the panel, so the order of its cards stays. -->
       <div id="land-line" hidden></div>
       <section class="block" id="view-mine" role="tabpanel" aria-labelledby="tab-mine" hidden>
+        <!-- Compact (the owner, 8.12.2026: "everything organized and small"): the counts of the list
+             on top, each one tap to its group; and the page's other cards in tabs beside the day's
+             work (app/page-tabs.js), so they do not push it down. Nothing is drawn differently. -->
+        <div class="mine-count" id="mine-count" role="group" aria-label="כמה יש בכל קבוצה" hidden></div>
+        <div id="mine-tabs"></div>
+        <div id="mine-panels"></div>
         <!-- One order for the cards of "המשימות שלי": now, the work cards, then my calendar, then the
              questions, whose list, the month, the work. -->
         <section class="now-bar" id="now-bar" aria-labelledby="now-h" hidden></section>
@@ -151,6 +159,8 @@
           <div role="group" aria-label="סינון לפי סטטוס" id="client-filters" class="chips-row"></div>
           <label class="search"><span class="sr-only">חיפוש לקוח</span><input class="input" id="client-search" type="search" placeholder="חיפוש לקוח"></label>
         </div>
+        <!-- The names of the columns of the rows below, on a wide screen (8.12.2026). -->
+        <div class="cl-head" id="cl-head" aria-hidden="true"><span>לקוח</span><span>שלב</span><span class="cl-head-prog">התקדמות</span><span>הצעד הבא</span><span>מצב</span></div>
         <div id="client-list" class="client-list"></div>
       </section>
 
