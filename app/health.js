@@ -47,11 +47,11 @@ const COLOR_RANK = { red: 0, yellow: 1, green: 2 };
 // Irit and Ofir: the manager profile, app/manager-rules.js); screen 2 ("כל הלקוחות
 // במבט") also Lior's; the whole team on screen 4 only the owner's and Lior's
 // (everyone else sees their own row).
-export const ALL_CLIENTS_VIEWERS = ['irit', 'lior', 'ofir'];
+export const ALL_CLIENTS_VIEWERS = ['irit', 'lior', 'ofir', 'nadia', 'anna'];
 export const canSeeOwnerScreen = (v) => isManager(v);
 export const canSeeAllClients = (v) => isOwnerView(v) || (!!v && !v.error && ALL_CLIENTS_VIEWERS.includes(v.me));
 // The whole team's performance: the owners and Lior; Irit and Ofir since 4.11.2026 (the managers).
-export const seesWholeTeam = (v) => isOwnerView(v) || (!!v && !v.error && ['lior', 'irit', 'ofir'].includes(v.me));
+export const seesWholeTeam = (v) => isOwnerView(v) || (!!v && !v.error && ['lior', 'irit', 'ofir', 'nadia', 'anna'].includes(v.me));
 
 // Defaults waiting for the office's decision (docs/protocols/README.md).
 export const EDITOR_CAP = 2;          // editing jobs an editor holds at once

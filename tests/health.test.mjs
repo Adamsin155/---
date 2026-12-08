@@ -463,9 +463,11 @@ test('the weekly call (31) left the protocol in v12: nothing is due or late; the
 
 test('who sees what: screen 1 the owner and the managers (Lior too since 4.11.2026); the whole team the owner and the managers', () => {
   const v = (me, scope = 'office', error = null) => ({ me, scope, error });
-  assert.deepEqual([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia'].map((m) => canSeeOwnerScreen(v(m, m && m !== 'irit' && m !== 'lior' && m !== 'ofir' ? 'own' : 'office'))), [true, true, true, true, false, false]);
+  assert.deepEqual([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia'].map((m) => canSeeOwnerScreen(v(m, m && m !== 'irit' && m !== 'lior' && m !== 'ofir' ? 'own' : 'office'))), [true, true, true, true, false, true]);
+  // Nadia (and Anna) since 8.12.2026: managers without money; an editor only (Yariv) has no screen 1.
+  assert.equal(canSeeOwnerScreen(v('yariv', 'own')), false);
   assert.deepEqual([null, 'irit', 'lior', 'ofir', 'ilai', 'eli'].map((m) => canSeeAllClients(v(m))), [true, true, true, true, false, false]);
-  assert.deepEqual([null, 'irit', 'lior', 'ofir', 'nadia'].map((m) => seesWholeTeam(v(m))), [true, true, true, true, false]);
+  assert.deepEqual([null, 'irit', 'lior', 'ofir', 'nadia', 'anna', 'yariv'].map((m) => seesWholeTeam(v(m))), [true, true, true, true, true, true, false]);
   assert.equal(canSeeOwnerScreen(v(null, 'office', new Error('x'))), false);
   assert.equal(canSeeAllClients(null), false);
   // Responsible for editing before an editor is assigned: Ofir assigns.

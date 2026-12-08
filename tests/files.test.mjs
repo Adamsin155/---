@@ -55,12 +55,13 @@ test('the path: <client>/<kind>/<uuid>-<ASCII name>', () => {
 
 test('who uploads what: managers all, Ilai his three and a logo he made, an editor only videos of an assigned client', () => {
   const dana = { editor: 'nadia', rounds: [{ n: 2, editor: 'yariv' }] };
-  for (const me of [null, 'irit', 'lior', 'ofir']) assert.deepEqual(uploadKinds(me, dana), Object.keys(KINDS), String(me));
+  // Nadia and Anna are managers since 8.12.2026: every kind (the deliverable videos among them).
+  for (const me of [null, 'irit', 'lior', 'ofir', 'nadia', 'anna']) assert.deepEqual(uploadKinds(me, dana), Object.keys(KINDS), String(me));
   // (The logo: protocol v10. "עילאי הכין לוגו חדש" is ticked only once a logo is in the client's files.)
   assert.deepEqual(uploadKinds('ilai', dana), ['deliverable_graphic', 'deliverable_highlight', 'deliverable_site', 'logo']);
-  assert.deepEqual(uploadKinds('nadia', dana), ['deliverable_video']);
+  assert.ok(uploadKinds('nadia', dana).includes('deliverable_video'));
   assert.deepEqual(uploadKinds('yariv', dana), ['deliverable_video']); // a round's editor
-  assert.deepEqual(uploadKinds('anna', dana), []);
+  assert.deepEqual(uploadKinds('nirel', dana), []); // an editor not of this client (Anna is a manager since 8.12.2026)
   assert.deepEqual(uploadKinds('nirel', { editor: 'anna', shoot_type: 'natali' }), []);
   assert.deepEqual(uploadKinds('eli', dana), []);
   assert.deepEqual(uploadKinds(undefined, dana), []); // not known: nothing
@@ -69,7 +70,8 @@ test('who uploads what: managers all, Ilai his three and a logo he made, an edit
   assert.equal(canDelete('ilai', { ...f, uploaded_by: 'ilai@x' }, 'ilai@x'), true);
   assert.equal(canDelete('ofir', f, 'ofir@x'), true);
   assert.equal(canEdit('ilai', { kind: 'deliverable_video', uploaded_by: 'nadia@x' }, 'ilai@x', dana), true);
-  assert.equal(canEdit('nadia', f, 'nadia@x', dana), false);
+  assert.equal(canEdit('yariv', f, 'yariv@x', dana), false);
+  assert.equal(canEdit('nadia', f, 'nadia@x', dana), true); // a manager since 8.12.2026
   assert.equal(canManageGallery(null) && canManageGallery('irit') && canManageGallery('lior'), true);
   assert.equal(canManageGallery('ofir'), true); // a manager since 4.11.2026
   assert.equal(canManageGallery('ilai'), false);

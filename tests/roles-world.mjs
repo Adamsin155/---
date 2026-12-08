@@ -18,7 +18,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 // ── People ────────────────────────────────
 export const ROLES = { owner: null, irit: 'irit', lior: 'lior', ofir: 'ofir', ilai: 'ilai', nirel: 'nirel', nadia: 'nadia', yariv: 'yariv', anna: 'anna', eli: 'eli', stav: 'stav' };
 export const emailOf = (role) => `${role}@astrateg.test`;
-const OFFICE = new Set([null, 'irit', 'lior', 'ofir', 'ilai']);
+const OFFICE = new Set([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna']); // public.is_office(); Nadia and Anna since 8.12.2026
 
 const id = (n) => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const client = (n, fields) => ({

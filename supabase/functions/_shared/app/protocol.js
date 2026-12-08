@@ -306,7 +306,7 @@ export const isSilent = (person) => SILENT_PEOPLE.includes(person);
 // deals (no client is theirs). 'makeup': only makeup.html, Natali's shoot days (Tal, 15.11.2026).
 // 'bookkeeper': only bookkeeper.html, the active clients for invoices (Gal, 16.11.2026).
 // The owner (no person) sees the office.
-export const SCOPE = { irit: 'office', lior: 'office', ofir: 'office', ilai: 'own', nirel: 'own', nadia: 'own', yariv: 'own', anna: 'own', eli: 'own', amit: 'own', shiel: 'own', stav: 'sales', amos: 'sales', tal: 'makeup', gal: 'bookkeeper' };
+export const SCOPE = { irit: 'office', lior: 'office', ofir: 'office', ilai: 'own', nirel: 'own', nadia: 'office', yariv: 'own', anna: 'office', eli: 'own', amit: 'own', shiel: 'own', stav: 'sales', amos: 'sales', tal: 'makeup', gal: 'bookkeeper' };
 export const scopeOf = (person) => (person ? SCOPE[person] || 'own' : 'office');
 export const isSales = (person) => !!PEOPLE[person]?.sales;
 // The field sales who see which days are taken by shoot days on "יומן" (Lior's request,

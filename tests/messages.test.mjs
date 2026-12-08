@@ -521,7 +521,8 @@ test('who works in the queue: the owner, Irit, Lior, and Ofir (the managers, 4.1
   assert.equal(canSendMessages({ me: 'irit', scope: 'office', error: null }), true);
   assert.equal(canSendMessages({ me: 'lior', scope: 'office', error: null }), true);
   assert.equal(canSendMessages({ me: 'ofir', scope: 'office', error: null }), true);
-  for (const me of ['ilai', 'nirel', 'nadia', 'eli']) assert.equal(canSendMessages({ me, scope: 'own', error: null }), false, me);
+  for (const me of ['ilai', 'nirel', 'yariv', 'eli']) assert.equal(canSendMessages({ me, scope: 'own', error: null }), false, me);
+  for (const me of ['nadia', 'anna']) assert.equal(canSendMessages({ me, scope: 'office', error: null }), true, me); // Nadia and Anna: managers since 8.12.2026
   assert.equal(canSendMessages({ me: null, scope: 'own', error: null }), false, 'an unknown role');
   assert.equal(canSendMessages({ me: null, scope: 'own', error: new Error('x') }), false);
   assert.equal(canSendMessages(null), false);

@@ -222,7 +222,8 @@ test('who opens it: the owner and the managers (Irit and Ofir since 4.11.2026); 
   assert.equal(canSeeInsights(owner), true);
   assert.equal(canSeeInsights(v('lior')), true);
   for (const p of ['irit', 'ofir']) assert.equal(canSeeInsights(v(p)), true, p);
-  for (const p of ['ilai', 'nadia', 'eli']) assert.equal(canSeeInsights(v(p)), false, p);
+  for (const p of ['ilai', 'yariv', 'eli']) assert.equal(canSeeInsights(v(p)), false, p);
+  for (const p of ['nadia', 'anna']) assert.equal(canSeeInsights(v(p)), true, p); // Nadia and Anna: managers since 8.12.2026
   assert.equal(canSeeInsights({ me: null, scope: 'own', error: new Error('x') }), false);
   assert.equal(canSeeInsights(null), false);
   assert.equal(canSeePayouts(owner), true);

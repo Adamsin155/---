@@ -40,9 +40,9 @@ test('the lists: the photographers, who reads, who is told, who enters it in his
   assert.ok(PEOPLE.eli, 'Eli still has an account (he still films)');
   assert.ok(!PEOPLE.eliel, 'Eliel has no account: not a person of the team');
   assert.deepEqual(['eli', 'eliel'].map(A.personName), ['אלי', 'אליאל']);
-  assert.deepEqual(A.READERS, ['owner', 'irit', 'lior', 'ofir']);
+  assert.deepEqual(A.READERS, ['owner', 'irit', 'lior', 'ofir', 'nadia', 'anna']); // Nadia and Anna: managers since 8.12.2026
   assert.deepEqual(A.MANAGERS, ['irit', 'lior']);
-  assert.deepEqual(A.ON_BEHALF, ['owner', 'irit', 'lior', 'ofir']); // Ofir since 4.11.2026 (the managers)
+  assert.deepEqual(A.ON_BEHALF, ['owner', 'irit', 'lior', 'ofir', 'nadia', 'anna']); // Ofir since 4.11.2026 (the managers); Nadia and Anna since 8.12.2026
   assert.deepEqual([A.DEADLINE_DAY, A.NUDGE_DAY, A.CHANGE_MAX_DAYS], [15, 10, 2]);
   // The four rules are in the engine's list, and in the map the digests name topics from.
   for (const id of OURS) { assert.ok(RULES.some((r) => r.id === id), id); assert.equal(RULE_BY_ID.get(id)?.id, id); }

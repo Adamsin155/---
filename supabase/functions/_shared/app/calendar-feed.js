@@ -54,7 +54,7 @@ export const SHOOT_PEOPLE = new Set(['lior', 'eli', 'irit', OWNER]);
 export const ADDRESS_ON_SHOOT = new Set(['eli', 'lior', 'irit']);
 export const ADDRESS_ON_MEETING = new Set(['ofir', 'lior', 'amit']); // Amit since 17.11.2026 (she runs meetings too)
 // Amit too since 17.11.2026: she shares the characterization of every client with Ofir (CHAR_PAIR).
-const OFFICE = new Set([OWNER, 'irit', 'lior', 'ofir', 'ilai', 'amit']);
+const OFFICE = new Set([OWNER, 'irit', 'lior', 'ofir', 'ilai', 'amit', 'nadia', 'anna']);
 export const PAST_DAYS = 30;
 export const AHEAD_DAYS = 180;
 export const ELI_BACK = 7;

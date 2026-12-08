@@ -42,7 +42,14 @@ test('everything each role may open, in one order', () => {
   assert.deepEqual(ids(v('irit')), MANAGER_MENU.filter((id) => id !== 'messages'), 'irit');
   // The builder left the menus of Ilai, Nirel, the editors and Eli (8.10.2026): not theirs to do.
   assert.deepEqual(ids(v('ilai')), ['mine', 'clients', 'gantt', 'tracking', 'year', 'calendar', 'ask']);
-  for (const editor of ['nirel', 'nadia', 'yariv', 'anna']) assert.deepEqual(ids(v(editor)), ['mine', 'clients', 'editor', 'calendar', 'ask'], editor);
+  for (const editor of ['nirel', 'yariv']) assert.deepEqual(ids(v(editor)), ['mine', 'clients', 'editor', 'calendar', 'ask'], editor);
+  // Nadia and Anna (managers without money, 8.12.2026): the editors' menu in their own profile, the managers'
+  // screens behind "מבט מנהל", and nothing of the money or the team page.
+  for (const m of ['nadia', 'anna']) {
+    assert.deepEqual(profileMenu(v(m), 'mine').map((it) => it.id), ['mine', 'clients', 'editor', 'calendar', 'ask'], m);
+    assert.deepEqual(ids(v(m)), ['mine', 'manager', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'editor', 'shoot', 'calendar', 'shoot-table', 'quote', 'ask'], m);
+    for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.equal(ids(v(m)).includes(id), false, `${m}: ${id}`);
+  }
   assert.deepEqual(ids(v('eli')), ['mine', 'clients', 'shoot', 'calendar', 'ask']);
   // The field agents: their own page, and the bot (29.10.2026).
   // Stav also has "יומן" since 22.11.2026: which days are taken by shoot days (SALES_CALENDAR).
@@ -79,8 +86,8 @@ test('the menu offers a screen exactly when the page\'s own rule opens it', () =
     // The content Gantt's index: Ilai, the owner, Irit, Lior and Ofir (gantt.html's own gate is worksCycle too).
     assert.equal(has('gantt'), worksCycle(viewer), `${who}: gantt`);
     assert.equal(has('gantt'), seesGantt(viewer), `${who}: gantt`);
-    assert.equal(has('gantt'), [null, 'irit', 'lior', 'ofir', 'ilai'].includes(viewer.me), `${who}: gantt, by name`);
-    assert.equal(editsGantt(viewer), [null, 'ilai', 'irit', 'ofir', 'lior'].includes(viewer.me), `${who}: edits the gantt`);
+    assert.equal(has('gantt'), [null, 'irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna'].includes(viewer.me), `${who}: gantt, by name`);
+    assert.equal(editsGantt(viewer), [null, 'ilai', 'irit', 'ofir', 'lior', 'nadia', 'anna'].includes(viewer.me), `${who}: edits the gantt`);
     assert.equal(has('prep'), viewer.scope === 'office', `${who}: prep`);
     // qa, pass and decisions open for the office only (their pages' gate).
     for (const id of ['qa', 'pass', 'decisions']) if (has(id)) assert.equal(viewer.scope, 'office', `${who}: ${id}`);
@@ -97,7 +104,7 @@ test('nobody has a switch inside the menu (Irit\'s two entries went on 7.10.2026
   assert.deepEqual(menuOf(v('lior'))[1], { id: 'manager', href: 'owner.html#now', label: 'מבט מנהל' });
   // Without profiles the menu of either profile is the whole menu, unchanged; Ilai's leaves out
   // the package year and the calendar (the owner, 20.10.2026: they repeat his task list).
-  for (const viewer of ['nadia', 'eli', 'stav'].map(v)) for (const p of ['mine', 'manager', null]) assert.deepEqual(profileMenu(viewer, p), menuOf(viewer), viewer.me);
+  for (const viewer of ['yariv', 'eli', 'stav'].map(v)) for (const p of ['mine', 'manager', null]) assert.deepEqual(profileMenu(viewer, p), menuOf(viewer), viewer.me);
   for (const p of ['mine', 'manager', null]) assert.deepEqual(profileMenu(v('ilai'), p).map((it) => it.id), ['mine', 'clients', 'gantt', 'tracking', 'ask']);
 });
 
@@ -114,7 +121,7 @@ test('the builder\'s entry: "הצעה חדשה והכנת חוזה", with a shor
 
 // The owner's rule of 8.10.2026: nobody has, on any page, something that is not theirs to do.
 test('the builder is for whoever builds a contract: the owners, Irit, Lior and Ofir; nobody else has the entry or the page', () => {
-  const BUILDERS = [null, 'irit', 'lior', 'ofir'];
+  const BUILDERS = [null, 'irit', 'lior', 'ofir', 'nadia', 'anna']; // Nadia and Anna since 8.12.2026 (QUOTE_BUILDERS)
   for (const viewer of [OWNER, ...ROLES.map(v)]) {
     const who = viewer.me || 'owner';
     assert.equal(canBuildQuote(viewer), BUILDERS.includes(viewer.me), who);
@@ -134,7 +141,7 @@ test('the builder is for whoever builds a contract: the owners, Irit, Lior and O
 test('"החלטות" and "בקרה ושיוך": the owners and the managers (Irit too since 4.11.2026), and whoever has them in the menu gets in', () => {
   for (const viewer of [OWNER, ...ROLES.map(v)]) {
     const who = viewer.me || 'owner';
-    assert.equal(canSeeOfficeQueues(viewer), [null, 'lior', 'ofir', 'irit'].includes(viewer.me), who);
+    assert.equal(canSeeOfficeQueues(viewer), [null, 'lior', 'ofir', 'irit', 'nadia', 'anna'].includes(viewer.me), who);
     // The menu never offers one of the two to someone its page would refuse.
     if (ids(viewer).includes('decisions')) assert.equal(canSeeOfficeQueues(viewer), true, `${who}: decisions`);
     if (ids(viewer).includes('qa')) assert.equal(canSeeQa(viewer), true, `${who}: qa`);
@@ -142,7 +149,8 @@ test('"החלטות" and "בקרה ושיוך": the owners and the managers (Iri
   assert.equal(ids(v('irit')).includes('decisions'), true);
   assert.equal(ids(v('irit')).includes('qa'), true);
   assert.equal(canSeeQa(v('irit')), true);
-  for (const p of ['ilai', 'nadia', 'noam']) assert.equal(canSeeQa(v(p)), false, p);
+  for (const p of ['ilai', 'yariv', 'noam']) assert.equal(canSeeQa(v(p)), false, p);
+  for (const p of ['nadia', 'anna']) assert.equal(canSeeQa(v(p)), true, p); // managers since 8.12.2026
   assert.equal(canSeeOfficeQueues({ me: null, scope: 'office', error: new Error('x') }), false);
   assert.equal(canSeeOfficeQueues(null), false);
 });
@@ -226,7 +234,8 @@ test('the office screens: the same list the page heads had', () => {
   // The managers since 4.11.2026: all of them, as the owners.
   for (const who of ['ofir', 'lior', 'irit']) assert.deepEqual(list(v(who)), ['qa', 'pass', 'decisions', 'insights', 'year'], who);
   assert.deepEqual(list(v('ilai')), ['year']);
-  assert.deepEqual(list(v('nadia')), []);
+  assert.deepEqual(list(v('yariv')), []);
+  for (const who of ['nadia', 'anna']) assert.deepEqual(list(v(who)), ['qa', 'pass', 'decisions', 'insights', 'year'], who); // 8.12.2026
   assert.deepEqual(list({ me: null, scope: 'own', error: new Error('x') }), []);
 });
 
@@ -245,9 +254,11 @@ test('the phone\'s bar: the role\'s three screens and "עוד"; four or fewer al
   // "מעקב לקוחות" (10.11.2026: he fixes the graphics count there) is his fourth; the bot went behind "עוד".
   assert.deepEqual(barOf(profileMenu(v('ilai'), 'mine'), v('ilai')).bar.map((it) => it.id), ['mine', 'clients', 'gantt', 'tracking']);
   // The editors and Eli: their three screens and the calendar stay in the bar; the bot alone under "עוד".
-  assert.deepEqual(bar(v('nadia')), [['mine', 'clients', 'editor', 'calendar'], 1]);
+  assert.deepEqual(bar(v('yariv')), [['mine', 'clients', 'editor', 'calendar'], 1]);
+  // Nadia (a manager since 8.12.2026): her own profile's bar is the editors' bar, as before.
+  assert.deepEqual(barOf(profileMenu(v('nadia'), 'mine'), v('nadia')).bar.map((it) => it.id), ['mine', 'clients', 'editor', 'calendar']);
   assert.deepEqual(bar(v('eli')), [['mine', 'clients', 'shoot', 'calendar'], 1]);
-  assert.deepEqual(barOf(menuOf(v('nadia')), v('nadia')).more.map((it) => it.id), ['ask']);
+  assert.deepEqual(barOf(menuOf(v('yariv')), v('yariv')).more.map((it) => it.id), ['ask']);
   // The field sales: their deals, Stav's calendar (22.11.2026) and the bot, all in the bar.
   assert.deepEqual(bar(v('stav')), [['deal', 'calendar', 'ask'], 0]);
   assert.deepEqual(bar(v('amos')), [['deal', 'ask'], 0]);
@@ -280,7 +291,7 @@ test('the current page: the screen itself, the two halves of clients.html, and a
   // The Gantt's index is its own screen; a client's Gantt is a page under it. Whoever has no index (an editor) stays under the clients list.
   assert.deepEqual(cur('/gantt.html'), { id: 'gantt', exact: true });
   assert.deepEqual(currentOf(items, '/gantt.html', '', '?id=abc&m=2026-11'), { id: 'gantt', exact: false });
-  assert.deepEqual(currentOf(menuOf(v('nadia')), '/gantt.html', '', '?id=abc'), { id: 'clients', exact: false });
+  assert.deepEqual(currentOf(menuOf(v('yariv')), '/gantt.html', '', '?id=abc'), { id: 'clients', exact: false });
   assert.deepEqual(cur('/scripts.html'), { id: 'clients', exact: false });
   assert.deepEqual(cur('/staff-privacy.html'), { id: null, exact: false });
   assert.deepEqual(currentOf(menuOf(v('lior')), '/owner.html', '#all'), { id: 'manager', exact: true }); // 'overview' until 4.11.2026
@@ -297,7 +308,7 @@ test('a head link is hidden only when the menu offers that screen', () => {
   assert.equal(inMenu(irit, '/messages.html'), false); // off for Irit since 9.11.2026
   assert.equal(inMenu(irit, '/insights.html'), true);         // hers since 4.11.2026 (the managers)
   assert.equal(inMenu(irit, '/client.html'), false);
-  const nadia = menuOf(v('nadia'));
+  const nadia = menuOf(v('yariv')); // an editor only (Nadia is a manager since 8.12.2026)
   assert.equal(inMenu(nadia, '/editor.html'), true);
   assert.equal(inMenu(nadia, '/shoot.html'), false);
 });
@@ -353,20 +364,20 @@ test('a long menu is two parts: the daily screens, then the rest under "עוד";
     const first = firstScreenOf(viewer?.me, viewer, null);
     if (first && g.rest.length) assert.ok(g.daily.some((it) => it.href.split('#')[0] === first.split('#')[0]), `${who}: the first screen is daily`);
   }
-  for (const who of ['ilai', 'nadia', 'eli', 'stav']) assert.deepEqual(groupsOf(menuOf(v(who)), v(who)).rest, [], who);
+  for (const who of ['ilai', 'yariv', 'eli', 'stav']) assert.deepEqual(groupsOf(menuOf(v(who)), v(who)).rest, [], who);
 });
 
 // The owner, 20.10.2026: the pink "לקוח חדש" only for whoever opens clients; Lior and Ofir too since 27.10.2026.
 test('"לקוח חדש": the owners, Irit, Lior and Ofir', () => {
   assert.equal(opensClients(OWNER), true);
-  for (const who of ROLES) assert.equal(opensClients(v(who)), ['irit', 'lior', 'ofir'].includes(who), who);
+  for (const who of ROLES) assert.equal(opensClients(v(who)), ['irit', 'lior', 'ofir', 'nadia', 'anna'].includes(who), who);
   assert.equal(opensClients({ me: null, scope: 'office', error: new Error('x') }), false);
 });
 
 // The owner, 27.10.2026: the characterization at any time, for the same four.
 test('"אפיון חדש" / "עדכון אפיון": the owners, Irit, Lior and Ofir', () => {
   assert.equal(writesChar(OWNER), true);
-  for (const who of ROLES) assert.equal(writesChar(v(who)), ['irit', 'lior', 'ofir'].includes(who), who);
+  for (const who of ROLES) assert.equal(writesChar(v(who)), ['irit', 'lior', 'ofir', 'nadia', 'anna'].includes(who), who);
   assert.equal(writesChar({ me: null, scope: 'office', error: new Error('x') }), false);
   assert.equal(writesChar({ me: null, scope: 'own' }), false);
 });
@@ -376,7 +387,7 @@ test('"אפיון חדש" / "עדכון אפיון": the owners, Irit, Lior and 
 test('"מעקב לקוחות": the owners, Irit, Lior and Ofir; Irit\'s own profile', () => {
   const has = (viewer) => menuOf(viewer).some((it) => it.id === 'tracking' && it.href === 'tracking.html' && it.label === 'מעקב לקוחות');
   assert.equal(has(OWNER), true);
-  for (const who of ROLES) assert.equal(has(v(who)), ['irit', 'lior', 'ofir', 'ilai'].includes(who), who);
+  for (const who of ROLES) assert.equal(has(v(who)), ['irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna'].includes(who), who);
   assert.equal(has({ me: null, scope: 'own', error: new Error('x') }), false);
   assert.equal(PERSONAL.irit.includes('tracking'), true);
   for (const [viewer, p] of [[OWNER, 'manager'], [v('lior'), 'manager'], [v('ofir'), 'manager'], [v('irit'), 'mine']]) {

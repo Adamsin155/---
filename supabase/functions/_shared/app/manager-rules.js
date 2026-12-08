@@ -19,12 +19,17 @@ import { isOwnerView } from './team-rules.js';
 // In the database: public.sees_income() and public.is_manager()
 // (supabase/migrations/20261128100000_managers_all.sql); public.sees_money() stays the owners'.
 export const MANAGERS = ['irit', 'ofir', 'lior'];  // and the owner
-export const ARCHIVERS = MANAGERS;                  // and the owner: archive and restore a client
-export const TABLE_VIEWERS = ['irit', 'ofir', 'lior'];
-export const SHOOT_TABLE_VIEWERS = ['ofir', 'lior', 'irit']; // and the owner: "טבלת ימי צילום" (6.10.2026; Irit 4.11.2026)
+// Nadia and Anna (the owner, 8.12.2026; docs/ops.md, section 160): managers in everything except money —
+// every manager screen and action, the archive and the contracts, but no income, no amounts in the list of
+// sent quotes, no client payments. In the database: public.is_manager() and public.is_office(), not
+// public.sees_income() (supabase/migrations/20261230100000_managers_no_money.sql).
+export const MANAGERS_NO_MONEY = ['nadia', 'anna'];
+export const ARCHIVERS = [...MANAGERS, ...MANAGERS_NO_MONEY]; // and the owner: archive and restore a client
+export const TABLE_VIEWERS = ['irit', 'ofir', 'lior', 'nadia', 'anna'];
+export const SHOOT_TABLE_VIEWERS = ['ofir', 'lior', 'irit', 'nadia', 'anna']; // and the owner: "טבלת ימי צילום" (6.10.2026; Irit 4.11.2026)
 
 const known = (v) => !!v && !v.error;
-export const isManager = (v) => isOwnerView(v) || (known(v) && MANAGERS.includes(v.me));
+export const isManager = (v) => isOwnerView(v) || (known(v) && (MANAGERS.includes(v.me) || MANAGERS_NO_MONEY.includes(v.me)));
 export const canArchive = (v) => isOwnerView(v) || (known(v) && ARCHIVERS.includes(v.me));
 // The permanent purge of an archived client: the owners only (public.can_archive_clients(),
 // which public.purge_client() asks; Ofir until 4.11.2026).
@@ -34,7 +39,7 @@ export const canPurge = (v) => isOwnerView(v);
 // sum of income: the owners and the managers. In the database: public.sees_income()
 // (supabase/migrations/20261128100000_managers_all.sql). The payments app is not this: it
 // stays public.payout_owners' (the menu's "אסטרטג פיימנט" is isOwnerView's).
-export const seesFinance = (v) => isManager(v);
+export const seesFinance = (v) => isOwnerView(v) || (known(v) && MANAGERS.includes(v.me)); // not MANAGERS_NO_MONEY
 // The list of sent quotes (quotes.html): the owners, and Irit, who builds the contracts
 // (she sees it without the amounts). public.quotes answers nobody else, except with the
 // quotes a person made, and the approvers with the contracts that wait for them.
@@ -61,7 +66,7 @@ export const canSeeDeals = (v) => isOwnerView(v) || (known(v) && DEAL_VIEWERS.in
 // exceptional one from his approvals card). The create-quote function answers the office only
 // (public.is_office(): these and Ilai); Ilai builds no contracts, so the screens leave him
 // out, and so the editors, Nirel, Eli and the field sales, whom the server refuses anyway.
-export const QUOTE_BUILDERS = ['irit', 'lior', 'ofir', 'amit'];   // and the owner; Amit since 22.11.2026
+export const QUOTE_BUILDERS = ['irit', 'lior', 'ofir', 'amit', 'nadia', 'anna'];   // and the owner; Amit since 22.11.2026
 export const canBuildQuote = (v) => isOwnerView(v) || (known(v) && QUOTE_BUILDERS.includes(v.me));
 // "שינויים להצעה הזו" and a price typed in "חוזה מותאם אישית": the managers, and Amit since
 // 22.11.2026 (she builds contracts as Irit). In the database: public.can_edit_quotes(), which create-quote asks.
@@ -93,7 +98,7 @@ export const sameName = (typed, name) => plain(name) !== '' && plain(typed) === 
 // alone holds the management screens, with "חזרה למשימות שלי" in the same spot
 // (app/shell.js draws it; profileMenu and profileOf in app/shell-rules.js decide).
 // A matter of screens only: what each of them reads and writes is the database's.
-export const PROFILED = ['ofir', 'lior', 'irit'];     // and the owner
+export const PROFILED = ['ofir', 'lior', 'irit', 'nadia', 'anna'];     // and the owner
 export const hasProfiles = (v) => isOwnerView(v) || (known(v) && PROFILED.includes(v.me));
 export const MODES = {
   mine: { key: 'mine', label: 'המשימות שלי', href: 'clients.html#mine' },

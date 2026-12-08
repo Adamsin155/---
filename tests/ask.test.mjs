@@ -357,9 +357,11 @@ test('the function: a how-to goes to app_guide, with the guide of whoever asked 
     assert.deepEqual((await res.json()).tools, ['app_guide']);
     return { guide: JSON.parse(r.sent[1].messages[2].content[0].content), first: r.sent[0].messages[0].content };
   };
-  // An editor: her own screens, no manager profile, her name in the context line.
+  // An editor: her own screens, her name in the context line. (Nadia is a manager since 8.12.2026: her
+  // own profile is still the editor's, and the managers' screens are behind "מבט מנהל".)
   const nadia = await guideOfReply('nadia', false, 'איפה אני רואה את הלקוחות שלי?');
-  assert.deepEqual(nadia.guide.manager, []);
+  assert.ok(nadia.guide.manager.some((s) => s.id === 'manager'));
+  assert.ok(!nadia.guide.manager.some((s) => ['quotes', 'payments', 'team'].includes(s.id)));
   assert.ok(nadia.guide.mine.some((s) => s.label === 'הלקוחות שלי בעריכה'));
   assert.match(nadia.first, /שואל: נדיה/);
   assert.match(nadia.first, /לא רואה כספים/);

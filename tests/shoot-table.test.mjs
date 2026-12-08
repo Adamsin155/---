@@ -197,8 +197,9 @@ test('sorting by a header: one list, empty values last either way; the search by
 // ── Who sees it ──────────────────────────────
 const v = (me, scope = 'office', error = null) => ({ me, scope, error });
 test('the screen: Lior, Ofir, Irit (4.11.2026) and the owner; nobody else, and nobody the app could not identify', () => {
-  const who = [v(null), v('lior'), v('ofir'), v('irit'), v('ilai'), v('nadia', 'own'), v('nirel', 'own'), v('eli', 'own'), v('stav', 'own')];
-  assert.deepEqual(who.map(canSeeShootTable), [true, true, true, true, false, false, false, false, false]);
+  // Nadia and Anna since 8.12.2026 (managers without money); Yariv, an editor only, not.
+  const who = [v(null), v('lior'), v('ofir'), v('irit'), v('ilai'), v('nadia'), v('anna'), v('yariv', 'own'), v('nirel', 'own'), v('eli', 'own'), v('stav', 'own')];
+  assert.deepEqual(who.map(canSeeShootTable), [true, true, true, true, false, true, true, false, false, false, false]);
   assert.equal(canSeeShootTable(v('lior', 'office', new Error('x'))), false);
   assert.equal(canSeeShootTable(null), false);
   // Whoever sees it also opens owner.html, where it lives.

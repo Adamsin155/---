@@ -69,9 +69,14 @@ test('no leaks: a screen or a how-to is in a guide only when the person has its 
   for (const ed of ['nirel', 'nadia', 'yariv', 'anna']) {
     const g = guideOf(v(ed));
     assert.deepEqual(ids(g.mine), ['mine', 'clients', 'editor', 'calendar', 'ask'], ed);
-    assert.equal(g.mine[1].label, 'הלקוחות שלי');
+    assert.equal(g.mine[1].label, ed === 'nadia' || ed === 'anna' ? 'לקוחות' : 'הלקוחות שלי'); // every client, as a manager, since 8.12.2026
     assert.ok(qs(g).includes('איך מדווחים שלוגו / טלפון / חומר לא התקבל?'), ed);
     const text = JSON.stringify(g);
+    // Nadia and Anna are managers since 8.12.2026 (their own profile is still the editors'): no money for them.
+    if (ed === 'nadia' || ed === 'anna') {
+      for (const word of ['הצעות שנשלחו', 'פיימנט', 'תשלומי לקוחות', 'צוות וכניסות']) assert.ok(!text.includes(word), `${ed}: ${word}`);
+      continue;
+    }
     for (const word of ['מבט מנהל', 'הצעות שנשלחו', 'לקוח חדש', 'עריכת פרטים', 'הכספת', 'פיימנט', 'צוות וכניסות', 'החלפת עורך', 'שליחת זימון']) assert.ok(!text.includes(word), `${ed}: ${word}`);
   }
   // Eli: his shoot days; Ilai: his Gantt and the Drive links; the field sales: their deals only.
@@ -95,7 +100,9 @@ test('no leaks: a screen or a how-to is in a guide only when the person has its 
   assert.equal(has(v('lior'), 'איפה רואים את ההצעות והעסקאות שנשלחו החודש?'), true, 'Lior has the sent quotes');
   assert.equal(has(v('lior'), 'איך מחליפים עורך ללקוח?'), true, '"בקרה ושיוך" is in his menu');
   for (const who of ['irit', 'lior', 'ofir']) assert.equal(has(v(who), 'איפה סיכום הערב (19:00)?'), true, who);
-  for (const who of ['ilai', 'nadia']) assert.equal(has(v(who), 'איפה סיכום הערב (19:00)?'), false, who);
+  for (const who of ['ilai', 'yariv']) assert.equal(has(v(who), 'איפה סיכום הערב (19:00)?'), false, who);
+  // Nadia and Anna (managers since 8.12.2026) open the screen; the 19:00 notification itself stays the owners'.
+  for (const who of ['nadia', 'anna']) assert.equal(has(v(who), 'איפה סיכום הערב (19:00)?'), true, who);
   assert.equal(has(OWNER, 'איפה סיכום הערב (19:00)?'), true);
   assert.equal(has(v('ofir'), 'איך מושכים קישורים מהדרייב לגאנט?'), true, 'Ofir changes the Gantt since 4.11.2026');
   for (const who of [OWNER, v('irit'), v('lior'), v('ofir')]) assert.equal(has(who, 'איך מוסיפים לקוח חדש?'), true, who.me || 'owner');
@@ -146,8 +153,10 @@ test('a topic puts what fits first; the whole guide still goes', () => {
 test('the chips: one or two how-tos for each role, of its own screens', () => {
   assert.deepEqual(examplesFor(OWNER).slice(-2), HOWTO_EXAMPLES.office);
   assert.ok(examplesFor(v('lior')).includes('איך מוסיפים לקוח חדש?'));
-  assert.ok(examplesFor(v('nadia')).includes('איפה אני רואה מה באיחור?'));
-  assert.ok(!examplesFor(v('nadia')).includes('איך מוסיפים לקוח חדש?'));
+  // Nadia is of the office since 8.12.2026 (a manager without money): the office's chips; Yariv the editors'.
+  assert.ok(examplesFor(v('yariv')).includes('איפה אני רואה מה באיחור?'));
+  assert.ok(!examplesFor(v('yariv')).includes('איך מוסיפים לקוח חדש?'));
+  assert.deepEqual(examplesFor(v('nadia')).slice(-2), HOWTO_EXAMPLES.office);
   assert.deepEqual(examplesFor(v('stav')), ['כמה עסקאות שלחתי החודש?', 'איך שולחים עסקה חדשה?']);
   assert.deepEqual(examplesFor({ me: null, scope: 'own', error: null }), []);
 });
@@ -164,9 +173,13 @@ test('the tool app_guide: the caller\'s guide, reads nothing, keeps nothing of o
   assert.deepEqual(lior, guideFor(v('lior'), 'לקוח חדש'), 'nothing taken out by the money net');
   const ofir = await run(v('ofir'), {});
   assert.ok(ids(ofir.manager).includes('quotes'));
-  const nadia = await run(v('nadia'), { topic: 'מבט מנהל' });
-  assert.deepEqual(nadia.manager, []);
-  assert.ok(!JSON.stringify(nadia).includes('owner.html'));
+  const yariv = await run(v('yariv'), { topic: 'מבט מנהל' });
+  assert.deepEqual(yariv.manager, []);
+  assert.ok(!JSON.stringify(yariv).includes('owner.html'));
+  // Nadia since 8.12.2026: "מבט מנהל" with the managers' screens, and nothing of the money.
+  const nadia = await run(v('nadia'), {});
+  assert.ok(ids(nadia.manager).includes('manager'));
+  for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.ok(!ids([...nadia.mine, ...nadia.manager]).includes(id), id);
   const stav = await run(v('stav'), {});
   assert.deepEqual(ids(stav.mine), ['deal', 'calendar', 'ask']);
   assert.equal(raw.reads.length, 0, 'the guide reads nothing');

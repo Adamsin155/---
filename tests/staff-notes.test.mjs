@@ -38,9 +38,9 @@ function run(w, from, to, log = new Set()) {
 }
 
 test('who writes: the owners, Irit, Lior and Ofir; nobody else', () => {
-  assert.deepEqual(WRITERS, ['owner', 'irit', 'lior', 'ofir']);
-  for (const k of ['owner', 'irit', 'lior', 'ofir']) assert.equal(canWriteNotes(VIEW[k]), true, k);
-  for (const k of ['ilai', 'nadia', 'stav', 'unknown', 'legacy']) assert.equal(canWriteNotes(VIEW[k]), false, k);
+  assert.deepEqual(WRITERS, ['owner', 'irit', 'lior', 'ofir', 'nadia', 'anna']); // Nadia and Anna: managers since 8.12.2026
+  for (const k of ['owner', 'irit', 'lior', 'ofir', 'nadia']) assert.equal(canWriteNotes(VIEW[k]), true, k); // Nadia: a manager since 8.12.2026
+  for (const k of ['ilai', 'stav', 'unknown', 'legacy']) assert.equal(canWriteNotes(VIEW[k]), false, k);
   assert.equal(canWriteNotes(null), false);
 });
 

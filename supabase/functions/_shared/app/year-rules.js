@@ -33,7 +33,7 @@ function openItems(env, person = null) {
   for (const c of active(env)) out.push(...openMonthItems(person, c, env.stateOf(c), env.checksOf(c), marksOf(env, c), env.now));
   return out;
 }
-const WHO = ['irit', 'lior', 'ofir', 'ilai'];
+const WHO = ['irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna'];
 
 export const YEAR_RULES = [
   // A new month of the cycle: one digest line to each owner with items in it.

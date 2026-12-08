@@ -120,7 +120,9 @@ test('taking in: each person sees only their own items, and the answers are kept
   assert.ok(!Object.values(by).flat().some((i) => i.key === 'p31.call'));
   for (const p of ['stav', 'amos', 'editor', null, 'nobody']) assert.deepEqual(intakeItems(p, c, checks, {}, NOW), [], String(p));
   // An editor who does not edit this client, and the photographer long after the shoot, are not asked.
-  assert.equal(canTake('anna', c, NOW), false);
+  // (Anna is a manager since 8.12.2026: she can go over every client, as the office; Yariv cannot.)
+  assert.equal(canTake('anna', c, NOW), true);
+  assert.equal(canTake('yariv', c, NOW), false);
   assert.equal(canTake('nadia', c, NOW), true);
   assert.equal(canTake('eli', c, NOW), false);
   assert.equal(canTake('eli', base({ shoot_at: '2026-10-25T06:00:00Z' }), NOW), true);

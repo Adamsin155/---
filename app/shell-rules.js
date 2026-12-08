@@ -19,8 +19,8 @@ import {
 const known = (v) => !!v && !v.error;
 const officeOf = (v) => known(v) && v.scope === 'office';
 // As canSendMessages (messages-logic.js), canSeeInsights (insights.js), canSeeAllClients (health.js).
-const sendsMessages = (v) => known(v) && ((!v.me && v.scope === 'office') || ['irit', 'lior', 'ofir'].includes(v.me));
-const seesInsights = (v) => known(v) && ((!v.me && v.scope === 'office') || ['lior', 'irit', 'ofir'].includes(v.me));
+const sendsMessages = (v) => known(v) && ((!v.me && v.scope === 'office') || ['irit', 'lior', 'ofir', 'nadia', 'anna'].includes(v.me));
+const seesInsights = (v) => known(v) && ((!v.me && v.scope === 'office') || ['lior', 'irit', 'ofir', 'nadia', 'anna'].includes(v.me));
 const seesAllClients = (v) => canSeeTable(v);
 // As canSeePayments (payments-logic.js): the owners and Ofir.
 const seesPayments = (v) => isOwnerView(v) || (known(v) && v.me === 'ofir');
@@ -32,14 +32,14 @@ const seesCalendar = (v) => known(v) && v.scope !== 'sales' && v.scope !== 'make
 // opens its client by itself, app/client-open.js, and the field sales have no clients list).
 // Hidden for Ilai, the editors and Eli. A screen only: the database decides who may write a
 // client (the office, "office adds clients").
-export const CLIENT_OPENERS = ['irit', 'lior', 'ofir'];
+export const CLIENT_OPENERS = ['irit', 'lior', 'ofir', 'nadia', 'anna'];
 export const opensClients = (v) => known(v) && v.scope === 'office' && (!v.me || CLIENT_OPENERS.includes(v.me));
 // "אפיון" / "עדכון אפיון" / "אפיון חדש" (the owner, 27.10.2026): the characterization form at
 // any time, with no clock (intake.html?id=…&only=char, and intake.html with no client to pick
 // one): the owners, Irit, Lior and Ofir. public.characterizations is the office's to write.
 // Shiel (9.11.2026) runs the meetings and is not the office: he writes the form too, on his own
 // screens (MEETING_PEOPLE), and so does Amit (15.11.2026). (Noam did too, from 1.11 until she left on 10.11.2026.)
-export const CHAR_WRITERS = ['irit', 'lior', 'ofir', 'amit', 'shiel']; // Shiel since 9.11.2026, Amit since 15.11.2026
+export const CHAR_WRITERS = ['irit', 'lior', 'ofir', 'amit', 'shiel', 'nadia', 'anna']; // Shiel since 9.11.2026, Amit since 15.11.2026
 // Outside the office, who runs the characterization meeting itself: the end of the meeting and
 // its form (process 4, intake.html#end and #form) on the clients whose work is theirs.
 export const MEETING_PEOPLE = ['amit', 'shiel']; // Amit (15.11.2026); Shiel (9.11.2026): characterizations only
@@ -53,7 +53,7 @@ export const writesChar = (v) => known(v) && (v.scope === 'office' || MEETING_PE
 export const seesGantt = (v) => known(v) && (v.scope === 'office' || v.me === 'ilai' || v.me === 'amit');
 // Who changes a Gantt: Ilai, Irit (22.10.2026), Ofir and Lior (4.11.2026) and the owner
 // (public.can_edit_gantt() decides).
-export const GANTT_EDITORS = ['ilai', 'irit', 'ofir', 'lior'];
+export const GANTT_EDITORS = ['ilai', 'irit', 'ofir', 'lior', 'nadia', 'anna'];
 export const editsGantt = (v) => known(v) && (GANTT_EDITORS.includes(v.me) || (!v.me && v.scope === 'office'));
 
 // The office screens, one order everywhere: Ofir's queue, the pass over the clients (Irit's
@@ -66,9 +66,9 @@ export function officeScreens(viewer) {
   const owner = ok && !me && viewer.scope === 'office';
   return [
     // Since 4.11.2026 all three for Irit, Ofir and Lior too (the managers have every screen of the owners').
-    ['qa', 'qa.html', 'בקרה ושיוך', me === 'ofir' || me === 'lior' || me === 'irit' || owner],
-    ['pass', 'pass.html', 'מעבר על הלקוחות', me === 'irit' || me === 'ofir' || me === 'lior' || owner, 'מעבר'],
-    ['decisions', 'decisions.html', 'החלטות', me === 'lior' || me === 'ofir' || me === 'irit' || owner],
+    ['qa', 'qa.html', 'בקרה ושיוך', me === 'ofir' || me === 'lior' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
+    ['pass', 'pass.html', 'מעבר על הלקוחות', me === 'irit' || me === 'ofir' || me === 'lior' || me === 'nadia' || me === 'anna' || owner, 'מעבר'],
+    ['decisions', 'decisions.html', 'החלטות', me === 'lior' || me === 'ofir' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
     ['insights', 'insights.html', 'תובנות', seesInsights(viewer)],
     ['year', 'year.html', 'שנת החבילה', ok && (viewer.scope === 'office' || me === 'ilai')],
   ].filter(([, , , show]) => show).map(([id, href, label, , short]) => (short ? { id, href, label, short } : { id, href, label }));
@@ -197,6 +197,10 @@ export const PERSONAL = {
   // "בקרה ושיוך" since 3.11.2026 (the owner).
   // "מעקב לקוחות" since 9.11.2026 (the owner: it is for her).
   irit: ['mine', 'clients', 'tracking', 'qa', 'pass', 'prep', 'calendar', 'quote', 'quotes'],
+  // Nadia and Anna (managers since 8.12.2026): their own editing stays their personal profile,
+  // as before; every manager screen is behind "מבט מנהל".
+  nadia: ['mine', 'clients', 'editor', 'calendar', 'ask'],
+  anna: ['mine', 'clients', 'editor', 'calendar', 'ask'],
 };
 const IN_BOTH = ['clients'];
 // Screens a person may open that are not in their menu (the page review of Ofir, Lior and
@@ -307,6 +311,8 @@ const DAILY = {
   irit: ['mine', 'manager', 'clients', 'tracking', 'quote', 'quotes'], // "מעקב לקוחות" (9.11.2026)
   lior: ['mine', 'manager', 'clients', 'decisions', 'messages'],
   ofir: ['mine', 'manager', 'clients', 'qa'],
+  nadia: ['mine', 'manager', 'clients', 'editor', 'calendar'], // managers since 8.12.2026: their editing first
+  anna: ['mine', 'manager', 'clients', 'editor', 'calendar'],
 };
 export const GROUP_FROM = 9;
 export function groupsOf(items, viewer) {

@@ -56,9 +56,9 @@ const ours = (list) => list.filter((r) => OURS.has(r.rule));
 const nags = (list) => list.filter((r) => r.rule === NAG);
 
 test('who gives a task (the owner and Irit, one list) and to whom (everyone on the team, and the owner)', () => {
-  assert.deepEqual(GIVERS, ['owner', 'irit', 'lior', 'ofir']);
-  for (const k of ['owner', 'irit', 'lior', 'ofir']) assert.equal(canGive(VIEW[k]), true, k);
-  for (const k of ['nadia', 'stav', 'unknown', 'legacy']) assert.equal(canGive(VIEW[k]), false, k);
+  assert.deepEqual(GIVERS, ['owner', 'irit', 'lior', 'ofir', 'nadia', 'anna']); // Nadia and Anna: managers since 8.12.2026
+  for (const k of ['owner', 'irit', 'lior', 'ofir', 'nadia']) assert.equal(canGive(VIEW[k]), true, k); // Nadia: a manager since 8.12.2026
+  for (const k of ['stav', 'unknown', 'legacy']) assert.equal(canGive(VIEW[k]), false, k);
   assert.equal(canGive(null), false);
   assert.equal(personOfViewer(VIEW.owner), 'owner');
   assert.equal(personOfViewer(VIEW.legacy), null);

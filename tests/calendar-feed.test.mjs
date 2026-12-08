@@ -233,9 +233,12 @@ test('feed: open tasks with a due day, all day; recurring office work; nothing o
 test('feed: who sees which client follows the database\'s rule', () => {
   assert.equal(visibleTo('irit', B, [], NOW), true);
   assert.equal(visibleTo('nadia', A, [], NOW), true);
-  assert.equal(visibleTo('nadia', B, [], NOW), false);
-  assert.equal(visibleTo('nadia', B, [{ client_id: B.id, owner: 'nadia', done_at: '2026-10-01T10:00:00+03:00' }], NOW), true);
-  assert.equal(visibleTo('nadia', B, [{ client_id: B.id, owner: 'nadia', done_at: '2026-09-01T10:00:00+03:00' }], NOW), false);
+  // Nadia sees every client since 8.12.2026 (a manager, of the office); an editor only (Yariv) does not.
+  assert.equal(visibleTo('nadia', B, [], NOW), true);
+  // (The rule of a recent task, with Nirel: B is not hers.)
+  assert.equal(visibleTo('nirel', B, [], NOW), false);
+  assert.equal(visibleTo('nirel', B, [{ client_id: B.id, owner: 'nirel', done_at: '2026-10-01T10:00:00+03:00' }], NOW), true);
+  assert.equal(visibleTo('nirel', B, [{ client_id: B.id, owner: 'nirel', done_at: '2026-09-01T10:00:00+03:00' }], NOW), false);
   assert.equal(visibleTo('nirel', { ...B, shoot_type: 'natali' }, [], NOW), true);
   assert.equal(visibleTo('eli', B, [], NOW), true); // shot 6 days ago
   assert.equal(visibleTo('eli', { ...B, shoot_at: '2026-10-12T10:00:00+03:00' }, [], NOW), false); // 8 days ago

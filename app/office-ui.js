@@ -83,7 +83,7 @@ export function startControl(t, me, onStarted) {
 // ── Fixes returned by Ofir ──────────────────
 // Who may mark them: the one who fixes (the editor, Ilai), or the office on their
 // behalf (decision 23: the owner, Irit, Lior and Ofir, recorded as theirs).
-const ON_BEHALF = new Set(['irit', 'lior', 'ofir']);
+const ON_BEHALF = new Set(['irit', 'lior', 'ofir', 'nadia', 'anna']);
 // `fixer` may be a list (the two editors of a shoot).
 export const mayFix = (fixer, me, viewer) => (!!me && [fixer].flat().includes(me)) || ON_BEHALF.has(me) || (!me && viewer?.scope === 'office' && !viewer?.error);
 

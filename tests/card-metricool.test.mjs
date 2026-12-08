@@ -17,7 +17,8 @@ test('only Ofir (v11), Ilai, the owner, and Irit and Lior (the managers, 4.11.20
   assert.equal(connectsMetricool({ me: 'ofir', scope: 'office' }), true);
   assert.equal(connectsMetricool({ me: null, scope: 'office' }), true);
   for (const me of ['irit', 'lior']) assert.equal(connectsMetricool({ me, scope: 'office' }), true, me);
-  for (const me of ['nadia', 'eli']) assert.equal(connectsMetricool({ me, scope: 'own' }), false, me);
+  for (const me of ['yariv', 'eli']) assert.equal(connectsMetricool({ me, scope: 'own' }), false, me);
+  assert.equal(connectsMetricool({ me: 'nadia', scope: 'office' }), true); // Nadia and Anna: managers since 8.12.2026
   assert.equal(connectsMetricool({ me: null, scope: 'own' }), false); // a person the protocol does not know
 });
 

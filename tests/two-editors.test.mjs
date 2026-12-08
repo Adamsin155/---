@@ -60,7 +60,8 @@ test('the editor\'s page: the job is on the page of each; another editor has non
   assert.ok(!assignedTo(c, 'anna'));
   assert.ok(canTake('yariv', c));
   assert.ok(visibleTo('yariv', c));
-  assert.ok(!visibleTo('anna', c));
+  // Anna sees every client since 8.12.2026 (a manager, SCOPE 'office'); she is still not its editor (above).
+  assert.ok(visibleTo('anna', c));
 });
 
 test('the load: the job counts for each editor, with whom', () => {
@@ -121,7 +122,8 @@ test('the fixes Ofir returned: either editor may mark them', () => {
   const fixers = QA_KINDS.videos.fixers(client());
   assert.deepEqual(fixers, ['nadia', 'yariv']);
   assert.ok(mayFix(fixers, 'yariv', null));
-  assert.ok(!mayFix(fixers, 'anna', null));
+  assert.ok(mayFix(fixers, 'anna', null), 'a manager since 8.12.2026: marks on behalf, as Irit, Lior and Ofir');
+  assert.ok(!mayFix(fixers, 'nirel', null));
   assert.ok(mayFix('nadia', 'nadia', null), 'one fixer, as before');
   assert.ok(!mayFix(fixers, null, null));
 });

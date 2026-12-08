@@ -12,7 +12,7 @@ const OWNER = 'owner';
 
 // ── Who ───────────────────────────────────
 // Who writes and deletes the notes. The same list is in public.can_write_staff_notes().
-export const WRITERS = [OWNER, 'irit', 'lior', 'ofir'];
+export const WRITERS = [OWNER, 'irit', 'lior', 'ofir', 'nadia', 'anna'];
 // The viewer as a person key ('owner' for the owners), or null when unknown.
 export const personOfViewer = (viewer) => {
   if (!viewer || viewer.error) return null;

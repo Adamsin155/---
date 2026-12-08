@@ -33,7 +33,8 @@ test('who fixes: Irit and the owners all; Ilai the graphics only; Lior and Ofir 
   assert.equal(onlyFirstTab(V('ilai')), true);
   assert.equal(onlyFirstTab(V('lior')), false);
   assert.equal(canOpenTracking(V('lior')), true);
-  assert.equal(canOpenTracking(V('nadia', 'own')), false);
+  assert.equal(canOpenTracking(V('yariv', 'own')), false);
+  assert.equal(canOpenTracking(V('nadia')), true, 'a manager since 8.12.2026');
   assert.equal(byKey(OWNER), 'owner');
   assert.equal(byKey(V('irit')), 'irit');
 });

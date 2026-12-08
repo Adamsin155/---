@@ -26,7 +26,9 @@ import { GATE_RPCS, GATE_FALLBACK_RPC } from '../supabase/functions/mcp/handler.
 const v = (me) => ({ me, scope: me ? scopeOf(me) : 'office', error: null });
 const OWNER = v(null);
 const THREE = ['irit', 'ofir', 'lior'];
-const REST = ['ilai', 'shiel', 'nadia', 'nirel', 'eli', 'stav'];
+// Nadia and Anna (the owner, 8.12.2026; docs/ops.md, section 160): managers in everything except money.
+const TWO = ['nadia', 'anna'];
+const REST = ['ilai', 'shiel', 'yariv', 'nirel', 'eli', 'stav'];
 const MIGRATION = readFileSync(new URL('../supabase/migrations/20261128100000_managers_all.sql', import.meta.url), 'utf8');
 // The newest migration that defines a function wins (Noam left on 10.11.2026: 20261210110000_remove_noam.sql).
 const MIGRATIONS = new URL('../supabase/migrations/', import.meta.url);
@@ -34,7 +36,8 @@ const NEWEST_FIRST = readdirSync(MIGRATIONS).filter((f) => /^\d{14}_.+\.sql$/.te
   .map((f) => readFileSync(new URL(f, MIGRATIONS), 'utf8'));
 // The persons a function names, as written in its "s.person in (...)".
 const personsOf = (fn) => {
-  const re = new RegExp(`function public\\.${fn}\\(\\)[\\s\\S]*?\\$\\$;`, 'i');
+  // Its end: `$$;`, or `$function$` and `;` as the database prints a function (20261230100000_managers_no_money.sql).
+  const re = new RegExp(`function public\\.${fn}\\(\\)[\\s\\S]*?\\$(?:function)?\\$\\s*;`, 'i');
   const body = NEWEST_FIRST.map((sql) => re.exec(sql)?.[0]).find(Boolean) || '';
   return [...(/s\.person in \(([^)]*)\)/.exec(body)?.[1] || '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
 };
@@ -42,7 +45,8 @@ const personsOf = (fn) => {
 test('the managers are Irit, Ofir and Lior; the database\'s sees_income() and is_manager() name the same three', () => {
   assert.deepEqual([...MANAGERS].sort(), [...THREE].sort());
   assert.deepEqual(personsOf('sees_income'), [...THREE].sort());
-  assert.deepEqual(personsOf('is_manager'), [...THREE].sort());
+  // is_manager() names Nadia and Anna too since 8.12.2026; sees_income() and can_approve_quotes() do not (no money).
+  assert.deepEqual(personsOf('is_manager'), [...THREE, ...TWO].sort());
   assert.deepEqual(personsOf('can_approve_quotes'), [...THREE].sort());
 });
 
@@ -59,6 +63,26 @@ test('everything the owners have, every work screen and the money: the owners an
       assert.equal(fn(who), false, `${who.me}: ${rule}`);
     }
   }
+});
+
+test('Nadia and Anna (8.12.2026): managers in everything except money', () => {
+  for (const who of TWO.map(v)) {
+    assert.equal(who.scope, 'office', who.me);
+    for (const [rule, fn] of Object.entries({ isManager, canArchive, canSeeTable, canSeeShootTable, canSeeOfficeQueues, canSeeQa, hasProfiles, canSendMessages, canSeeInsights, seesWholeTeam, canSeeOwnerScreen, canSeeWorkHistory, canUnassign, editsGantt })) {
+      assert.equal(fn(who), true, `${who.me}: ${rule}`);
+    }
+    // No money: no income, no amounts or list of sent quotes, no deals' money, no client payments, no payments app.
+    for (const [rule, fn] of Object.entries({ seesFinance, seesQuoteMoney, canSeeQuoteList, canSeeDeals, canPurge, canManageTeam, canAdminTeam })) {
+      assert.equal(fn(who), false, `${who.me}: ${rule}`);
+    }
+    const menu = menuOf(who).map((it) => it.id);
+    for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.equal(menu.includes(id), false, `${who.me}: ${id}`);
+    // Their own editing stays their personal profile.
+    assert.deepEqual(profileMenu(who, 'mine').map((it) => it.id), ['mine', 'clients', 'editor', 'calendar', 'ask'], who.me);
+    assert.equal(managerHome(who), 'owner.html#now', who.me);
+  }
+  for (const fn of ['sees_income', 'can_approve_quotes']) for (const p of TWO) assert.equal(personsOf(fn).includes(p), false, `${fn}: ${p}`);
+  assert.deepEqual(personsOf('is_office').filter((p) => TWO.includes(p)).sort(), [...TWO].sort());
 });
 
 test('the menus: the three have the owners\' list but the payments app; the owners keep it', () => {
@@ -111,9 +135,9 @@ test('the work that was the owners\' or a colleague\'s: the app\'s lists match t
   assert.deepEqual(CONNECTORS.filter((p) => p !== 'owner').sort(), personsOf('can_connect_metricool'));
   // Connecting is not Irit's or Lior's task: the card stays out of their "המשימות שלי".
   for (const me of ['irit', 'lior']) assert.deepEqual([showsCard(v(me), true), showsCard(v(me), false)], [false, true], me);
-  assert.deepEqual(personsOf('can_manage_status_links'), [...THREE].sort());
-  assert.deepEqual(personsOf('can_manage_scripts'), [...THREE].sort());
-  assert.deepEqual([...ON_BEHALF].sort(), ['irit', 'lior', 'ofir', 'owner']);
+  assert.deepEqual(personsOf('can_manage_status_links'), [...THREE, ...TWO].sort());
+  assert.deepEqual(personsOf('can_manage_scripts'), [...THREE, ...TWO].sort());
+  assert.deepEqual([...ON_BEHALF].sort(), ['anna', 'irit', 'lior', 'nadia', 'ofir', 'owner']);
   assert.match(MIGRATION, /reminder_person\(\) in \('owner', 'irit', 'lior', 'ofir'\)/);
 });
 

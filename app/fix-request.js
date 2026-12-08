@@ -25,7 +25,7 @@ export const NOTE_MAX = 4000;
 
 // Who may write a client's request down: whoever follows the client's approvals (the
 // database decides the same: the owner, Irit, Lior, Ofir).
-export const mayRecordFix = (viewer) => !!viewer && !viewer.error && viewer.scope === 'office' && (viewer.me === null || ['irit', 'lior', 'ofir'].includes(viewer.me));
+export const mayRecordFix = (viewer) => !!viewer && !viewer.error && viewer.scope === 'office' && (viewer.me === null || ['irit', 'lior', 'ofir', 'nadia', 'anna'].includes(viewer.me));
 
 // Whether the item waits for the client's answer now, as the database reads it
 // (private.status_items: 'waiting'): it was sent, it is not approved, and no fix is under

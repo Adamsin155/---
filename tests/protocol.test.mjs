@@ -459,7 +459,8 @@ test('role views: coming shoot days, "my clients", items of a taken shared proce
   const { SCOPE, scopeOf } = await import('../app/protocol.js');
   assert.equal(scopeOf(null), 'office'); // the owner
   for (const p of ['irit', 'lior', 'ofir']) assert.equal(scopeOf(p), 'office', p);
-  for (const p of ['ilai', 'nirel', 'nadia', 'yariv', 'anna', 'eli']) assert.equal(scopeOf(p), 'own', p);
+  for (const p of ['ilai', 'nirel', 'yariv', 'eli']) assert.equal(scopeOf(p), 'own', p);
+  for (const p of ['nadia', 'anna']) assert.equal(scopeOf(p), 'office', p); // Nadia and Anna: managers since 8.12.2026
   assert.equal(scopeOf('someone-new'), 'own'); // unknown people see only their own work
   assert.ok(Object.keys(SCOPE).every((k) => PEOPLE[k]));
 

@@ -19,7 +19,7 @@ const mk = (id, fields = {}) => ({
 const ids = (list) => list.map((c) => c.id);
 
 test('who has the card: Ofir (v11), Ilai, the owner, Irit and Lior (4.11.2026), Amit (15.11.2026, as Noam), nobody else', () => {
-  assert.deepEqual(CONNECTORS, ['owner', 'ofir', 'ilai', 'amit', 'irit', 'lior']);
+  assert.deepEqual(CONNECTORS, ['owner', 'ofir', 'ilai', 'amit', 'irit', 'lior', 'nadia', 'anna']); // Nadia and Anna: managers since 8.12.2026
   assert.equal(canConnect({ me: 'amit', scope: 'own', error: null }), true, 'Amit sets the pages up of her clients');
   assert.equal(canConnect({ me: 'noam', scope: 'own', error: null }), false, 'Noam left on 10.11.2026');
   const viewer = (me, scope = 'office') => ({ me, scope, error: null });
@@ -27,7 +27,8 @@ test('who has the card: Ofir (v11), Ilai, the owner, Irit and Lior (4.11.2026), 
   assert.equal(canConnect(viewer('ofir')), true);
   assert.equal(canConnect(viewer(null)), true, 'the owner: an office login with no person');
   for (const me of ['irit', 'lior']) assert.equal(canConnect(viewer(me)), true, me);
-  for (const me of ['nadia', 'nirel', 'eli', 'stav', 'amos']) assert.equal(canConnect(viewer(me, 'own')), false, me);
+  for (const me of ['yariv', 'nirel', 'eli', 'stav', 'amos']) assert.equal(canConnect(viewer(me, 'own')), false, me);
+  for (const me of ['nadia', 'anna']) assert.equal(canConnect(viewer(me)), true, me); // managers since 8.12.2026
   assert.equal(canConnect(viewer(null, 'own')), false, 'a login with no role');
   assert.equal(canConnect({ me: 'ilai', scope: 'office', error: 'x' }), false, 'an unknown viewer');
   assert.equal(canConnect(null), false);
@@ -44,7 +45,9 @@ test('where the card is shown: always for Ofir and Ilai; for the owners, Irit an
   assert.equal(showsCard(viewer(null)), true);
   // Irit and Lior connect since 4.11.2026, as the owners: not their own task, so not in "המשימות שלי".
   for (const me of ['irit', 'lior']) { assert.equal(showsCard(viewer(me), true), false, me); assert.equal(showsCard(viewer(me), false), true, me); }
-  for (const me of ['nadia', 'nirel', 'eli', 'stav', 'amos']) assert.equal(showsCard(viewer(me, 'own'), false), false, me);
+  for (const me of ['yariv', 'nirel', 'eli', 'stav', 'amos']) assert.equal(showsCard(viewer(me, 'own'), false), false, me);
+  // Nadia and Anna (managers since 8.12.2026) connect, but it is not their task: not in their personal list.
+  for (const me of ['nadia', 'anna']) assert.deepEqual([showsCard(viewer(me, 'office'), true), showsCard(viewer(me, 'office'), false)], [false, true], me);
   assert.equal(showsCard(null, false), false);
 });
 

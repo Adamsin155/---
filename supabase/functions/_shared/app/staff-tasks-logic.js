@@ -19,7 +19,7 @@ const MIN = 6e4;
 // ── Who ───────────────────────────────────
 // Who gives these tasks: the owner, Irit, and since 21.10.2026 Lior and Ofir (the owner).
 // The same list is in public.can_give_staff_tasks() (20261031090000_nudnik_givers.sql).
-export const GIVERS = [OWNER, 'irit', 'lior', 'ofir'];
+export const GIVERS = [OWNER, 'irit', 'lior', 'ofir', 'nadia', 'anna'];
 // The viewer as a person key ('owner' for the owner's row), or null when unknown.
 export const personOfViewer = (viewer) => {
   if (!viewer || viewer.error) return null;
