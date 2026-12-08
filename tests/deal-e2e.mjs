@@ -12,6 +12,7 @@ import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { withClientColumns } from './fake-clients.mjs';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -218,6 +219,7 @@ const irit = await newPage();
 const dealId = () => deals.find((d) => d.business_name === 'פיצה רון').id;
 await step('Irit: "להכין חוזה ל־פיצה רון" in המשימות שלי, with the 10-minute office clock, the details and "אני לוקח"', async () => {
   await signIn(irit, 'clients.html#mine', 'irit@astrateg.test');
+  await mineTab(irit, 'mdeals');
   await irit.waitForSelector('#deals-card:not([hidden]) .deal-task');
   const card = irit.locator(`.deal-task[data-deal="${dealId()}"]`);
   const t = await card.innerText();
@@ -267,12 +269,14 @@ await step('the builder opens prefilled from the deal; the quote created is link
 
 await step('"החוזה נשלח" on the other deal: it leaves the list', async () => {
   await irit.reload();
+  await mineTab(irit, 'mdeals');
   await irit.waitForSelector('#deals-card:not([hidden]) .deal-task');
   assert.equal(await irit.locator('.deal-task').count(), 1, 'the linked one is not waiting any more');
   // Nobody took this one yet: she takes it, and is back on her list with the work buttons.
   await irit.locator('.deal-task button', { hasText: 'אני לוקח' }).click();
   await irit.waitForURL(/index\.html\?deal=/);
   await irit.goto(`${BASE}clients.html#mine`);
+  await mineTab(irit, 'mdeals');
   await irit.waitForSelector('#deals-card:not([hidden]) .deal-task');
   await irit.locator('.deal-task button', { hasText: 'החוזה נשלח' }).click();
   await irit.waitForSelector('#deals-card', { state: 'hidden' });

@@ -22,6 +22,7 @@ import { mkdirSync } from 'node:fs';
 import { withClientColumns } from './fake-clients.mjs';
 import { validateSelection, normalizeSelection, exceptionOf, buildQuoteModel, emptySelection } from '../app/pricing.js';
 import { packageDeliverables } from '../app/protocol-logic.js';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -494,6 +495,7 @@ try {
 
   await step('Irit: "חוזים מותאמים לשליחה": the one that waited is ready to send, its link works and the client signs', async () => {
     await fresh(irit, 'clients.html#mine');
+    await mineTab(irit, 'mdeals');
     const card = irit.locator('#approvals-card');
     await card.locator('.apv-item').first().waitFor();
     assert.equal(await card.locator('h2').innerText(), 'חוזים מותאמים לשליחה (2)');
@@ -526,6 +528,7 @@ try {
     assert.ok(await anon.locator('#signbox').isHidden());
     await anon.context().close();
     await fresh(irit, 'clients.html#mine');
+    await mineTab(irit, 'mdeals');
     const item = irit.locator('#approvals-card .apv-item', { hasText: 'מסגריית משה' });
     await item.waitFor();
     assert.equal(await item.locator('.apv-state').innerText(), 'לא אושר');

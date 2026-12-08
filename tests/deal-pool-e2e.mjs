@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { withClientColumns } from './fake-clients.mjs';
 import { validateSelection, normalizeSelection, buildQuoteModel } from '../app/pricing.js';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -207,6 +208,8 @@ async function signIn(page, who, path, ready) {
   // The sign-in card's goodbye (the door) is over before anything is looked at.
   await page.waitForFunction(() => !document.querySelector('#lg-email')?.offsetParent, null, { timeout: 15000 });
   await page.waitForTimeout(400);
+  // "המשימות שלי": the deals are in their own tab (8.12.2026); it is opened when it is there.
+  if (path === MINE && await page.locator('#tabbtn-mdeals').waitFor({ timeout: 5000 }).then(() => true, () => false)) await mineTab(page, 'mdeals');
 }
 const MINE = 'clients.html#mine';
 const MINE_READY = '#view-mine:not([hidden])';
@@ -536,6 +539,7 @@ async function pool(engine) {
 
   await step(`${L}: back on his list, Ofir holds it: the work buttons and the hand-over to Irit (4.11.2026), not "אני לוקח"`, async () => {
     await ofir.goto(`${BASE}${MINE}`);
+    await mineTab(ofir, 'mdeals');
     await cardOf(ofir, d.id).waitFor();
     assert.deepEqual(await actionsOf(cardOf(ofir, d.id)), ['להכנת החוזה', 'החוזה נשלח', 'בוטל', 'להעביר לעירית']);
     assert.equal(await cardOf(ofir, d.id).locator('a.btn').getAttribute('href'), `index.html?deal=${d.id}`);

@@ -24,6 +24,7 @@ import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import { withClientColumns } from './fake-clients.mjs';
 import { validateSelection, normalizeSelection, exceptionOf, buildQuoteModel } from '../app/pricing.js';
 import { validateFreeResult, validateAiResult } from '../app/contract-ai-logic.js';
+import { mineTab } from './mine-tabs-helper.mjs'; // the cards of "המשימות שלי" are in tabs (8.12.2026)
 
 const BASE = process.env.BASE_URL || 'http://localhost:8418/';
 const OUT = process.argv[2] || null;
@@ -499,6 +500,7 @@ if (!exitCode) {
     await step('Irit (iPhone 13): "להכין הצעת מחיר ל־שטיחי רות" with the clock and his words; the builder opens with the AI box filled, the switch on', async () => {
       const irit = await newPage(safari, { ...devices['iPhone 13'] });
       await signIn(irit, 'irit', 'clients.html#mine', null);
+      await mineTab(irit, 'mdeals');
       await irit.locator('#deals-card:not([hidden]) .deal-task').first().waitFor();
       const d = deals.find((x) => x.business_name === 'שטיחי רות');
       const card = irit.locator(`.deal-task[data-deal="${d.id}"]`);
