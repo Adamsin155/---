@@ -25,7 +25,7 @@ import {
 import { isOwnerView } from './team-rules.js';
 // Who changes a Gantt besides the owners: GANTT_EDITORS in app/shell-rules.js (a copy here, so the
 // client's public view loads no menu module; tests/managers-all.test.mjs holds them equal).
-export const GANTT_EDITORS = ['ilai', 'irit', 'ofir', 'lior'];
+export const GANTT_EDITORS = ['ilai', 'irit', 'ofir', 'lior', 'nadia', 'anna'];
 import { clientLabel, clientState } from './protocol-logic.js';
 import { scheduleFacts, ganttReadyKeys, AUTO_NOTE } from './gantt-auto.js';
 import { termOf } from './year-logic.js';

@@ -22,7 +22,7 @@ export const KINDS = [
   { key: 'shoot', label: 'יום צילום' },
   { key: 'other', label: 'פגישה אחרת' },
 ];
-const OFFICE = ['irit', 'lior', 'ofir'];
+const OFFICE = ['irit', 'lior', 'ofir', 'nadia', 'anna'];
 // Who has the button: the owners and the office's three.
 export const addsMeetings = (v) => !!v && !v.error && v.scope === 'office' && (!v.me || OFFICE.includes(v.me));
 

@@ -20,7 +20,7 @@ const OWNER = 'owner';
 // Ilai keeps the right (the Gantt is his) but it is no longer his task. It is the step of
 // whoever sets the client's pages up (6: Ofir; Noam too from 1.11 until she left on 10.11.2026).
 // Amit since 15.11.2026: she sets the pages up of the clients she characterizes (6), as Noam did.
-export const CONNECTORS = [OWNER, 'ofir', 'ilai', 'amit', 'irit', 'lior']; // Irit and Lior since 4.11.2026 (public.can_connect_metricool)
+export const CONNECTORS = [OWNER, 'ofir', 'ilai', 'amit', 'irit', 'lior', 'nadia', 'anna']; // Irit and Lior since 4.11.2026 (public.can_connect_metricool)
 const personOfViewer = (viewer) => {
   if (!viewer || viewer.error) return null;
   if (viewer.me) return viewer.me;
@@ -32,7 +32,8 @@ export const canConnect = (viewer) => CONNECTORS.includes(personOfViewer(viewer)
 // own task: not in their personal "המשימות שלי" (#mine), only in the manager profile's
 // "עבודת הצוות" (#team), where it was.
 // Irit and Lior (4.11.2026) connect too, as the owners do, and it is not their task either.
-const NOT_THEIR_TASK = [OWNER, 'irit', 'lior'];
+// Nadia and Anna (managers since 8.12.2026) connect too; it is not their task either.
+const NOT_THEIR_TASK = [OWNER, 'irit', 'lior', 'nadia', 'anna'];
 export const showsCard = (viewer, personal = false) => canConnect(viewer) && !(personal && NOT_THEIR_TASK.includes(personOfViewer(viewer)));
 
 // The first rows shown; the rest wait behind "הצג עוד".

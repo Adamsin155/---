@@ -45,7 +45,7 @@ export function withIntake(checks = {}, marks = {}) {
 // of Natali, Niro or "הצל"), the photographer only around a shoot day. The owners have no items.
 export function canTake(person, client, now = new Date()) {
   if (!person || !PEOPLE[person] || PEOPLE[person].sales || person === 'editor') return false;
-  if (['irit', 'lior', 'ofir', 'ilai'].includes(person)) return true;
+  if (['irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna'].includes(person)) return true;
   if (isEditorOf(client, person) || roundsOf(client).some((r) => isEditorOf(r, person))) return true;
   if (person === 'nirel') return isStarDay(client.shoot_type);
   if (person === 'eli') {
@@ -198,7 +198,7 @@ export function stationPlan(client, checks = {}, stationKey) {
 // cleared until the activation, and the activation makes it imported history ('ייבוא'):
 // no ring, no clock, no folder task. The write: public.landing_set_editor
 // (supabase/migrations/20261026100000_landing_editor.sql).
-export const EDITOR_SETTERS = ['irit', 'lior', 'ofir'];
+export const EDITOR_SETTERS = ['irit', 'lior', 'ofir', 'nadia', 'anna'];
 // The same people who fix a station here, and the owners (a staff row with no person).
 export function canSetEditor(viewer) {
   if (!viewer || viewer.error || viewer.scope !== 'office') return false;
