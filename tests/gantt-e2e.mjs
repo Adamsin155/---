@@ -16,7 +16,7 @@
 // Run: npx http-server -p 8080 -s . &  then  node tests/gantt-e2e.mjs [outDir]
 import { chromium, webkit } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
-import { tabOf } from './tabs-helper-c.mjs';
+import { tabOf } from './tabs-helper-c.mjs'; // the client card's tabs (8.12.2026)
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { dateIL } from '../app/tz.js';
@@ -50,9 +50,9 @@ const userOf = (headers) => {
   return [...users.values()].find((u) => jwtFor(u) === token) || null;
 };
 const personOf = (u) => staff.find((x) => x.email === u?.email)?.person;
-const isOffice = (u) => { const p = personOf(u); return p === null || ['irit', 'lior', 'ofir', 'ilai'].includes(p); };
+const isOffice = (u) => { const p = personOf(u); return p === null || ['irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna'].includes(p); }; // Nadia, Anna since 8.12.2026 (20261230100000)
 // public.can_edit_gantt() (20261007100000): Ilai and the owner, and Irit since 22.10.2026 (20261102100000_gantt_irit.sql).
-const canEditGantt = (u) => { const p = personOf(u); return p === null || ['ilai', 'irit'].includes(p); };
+const canEditGantt = (u) => { const p = personOf(u); return p === null || ['ilai', 'irit', 'nadia', 'anna'].includes(p); }; // Nadia, Anna since 8.12.2026
 // public.gantt_set_brand: the Gantt's editors but Irit (the brand's guard, 20261102100000).
 const canSetBrand = (u) => { const p = personOf(u); return p === null || p === 'ilai'; };
 // public.can_connect_metricool() (protocol v11, 20261031110000): Ofir connects too.
@@ -386,9 +386,7 @@ async function toGrid(page) {
   if (!(await page.isVisible('#gm-grid'))) await page.click('#view-grid');
   await page.waitForSelector('#gt-cal:not([hidden]) .gt-grid');
 }
-// Since 8.12.2026 the year at a glance is the tab "השנה", and "עוד" is a menu at the top.
 async function openFold(page, id) {
-  if (id === 'gt-glance' && await page.locator('#gv-year').isVisible()) await page.click('#gv-year');
   await page.waitForSelector(`#${id}:not([hidden])`);
   if (!(await page.evaluate((x) => document.getElementById(x).open, id))) await page.click(`#${id} > summary`);
 }
@@ -470,7 +468,6 @@ await step('Ilai: no Gantt yet; the template\'s preview; he creates it, and it o
   assert.equal(await ilai.locator('#gg-table thead th').count(), 13);
   assert.equal((await ilai.locator('#gg-table thead th.is-now').innerText()).trim(),'8\nאוק׳'); // month 8 starts 15.10
   assert.match(await ilai.innerText('#gg-table tbody'), /סרטונים[^]*גרפיקות/);
-  await ilai.click('#gv-month'); // back to the month (the year is a tab since 8.12.2026)
   // Stats: the posts of the year, none up or scheduled yet; everything whose time has
   // passed is "חסר" (the alert colour, since there are some). The old "עברו ולא סומנו" is gone.
   assert.match(await ilai.innerText('.st-posts'), /פרסומים בשנה\s*\d+/);
@@ -737,36 +734,21 @@ await step('the client opens the link without signing in: dates, what is schedul
   await pctx.close();
 });
 
-// ── Nadia, Anna ───────────────────────────
-await step('the client\'s editor reads the Gantt and nothing more; an editor without the client has no access', async () => {
-  const nctx = await newContext();
-  const nadia = await newPage(nctx);
-  await signIn(nadia, `gantt.html?id=${A.id}`, 'nadia@astrateg.test');
-  await nadia.waitForSelector('#gm-list:not([hidden]) .gt-aday');
-  await toGrid(nadia);
-  assert.equal(await nadia.locator('#btn-regen, #btn-add').count(), 0);
-  assert.equal(await nadia.isVisible('#gt-share'), false);
-  assert.equal(await nadia.locator('.gt-chip[draggable="true"]').count(), 0);
-  await nadia.click(`#gm-grid .gt-chip[data-key="${posted.key}"]`);
-  await nadia.waitForSelector('#entry-dlg[open]');
-  await nadia.click('#ed-close');
-  await nadia.click(`td[data-day="${posted.day}"] .gt-daynum`);
-  await nadia.waitForSelector('#gm-day:not([hidden])');
-  assert.doesNotMatch(await nadia.innerText('#app'), /\bnull\b|undefined/);
-  await nadia.click(`#gm-grid .gt-chip[data-key="${posted.key}"]`);
-  await nadia.waitForSelector('#entry-dlg[open]');
-  assert.equal(await nadia.locator('#entry-dlg input').count(), 0);
-  assert.match(await nadia.innerText('#entry-dlg'), /עלה עם שיר טרנדי/); // the team sees the internal note
-  await nctx.close();
-  const actx = await newContext();
-  const anna = await newPage(actx);
-  // Signed in on her home, then the Gantt by its address (a sign-in ON a page that is not hers
-  // takes her home instead of showing the refusal: docs/ops.md, section 54).
-  await signIn(anna, 'clients.html', 'anna@astrateg.test');
-  await anna.waitForSelector('#view-mine:not([hidden])');
-  await anna.goto(`${BASE}gantt.html?id=${A.id}`);
-  await anna.waitForSelector('#no-access:not([hidden])');
-  await actx.close();
+// ── Nadia, Anna: managers since 8.12.2026 (everything but money), so they edit the Gantt ──
+await step('Nadia and Anna edit the Gantt as the office managers do (8.12.2026)', async () => {
+  for (const who of ['nadia', 'anna']) {
+    const ctx = await newContext();
+    const page = await newPage(ctx);
+    // Signed in on her home, then the Gantt by its address (a sign-in on another page takes her home).
+    await signIn(page, 'clients.html', `${who}@astrateg.test`);
+    await page.goto(`${BASE}gantt.html?id=${A.id}`);
+    await page.waitForSelector('#gm-list:not([hidden]) .gt-aday');
+    await toGrid(page);
+    assert.equal(await page.isVisible('#gt-readonly'), false, who);
+    assert.ok(await page.locator('.gt-state-btn, .gt-chip[draggable="true"]').count() > 0, who);
+    assert.doesNotMatch(await page.innerText('#app'), /null|undefined/);
+    await ctx.close();
+  }
 });
 
 // ── Irit edits (22.10.2026); Lior, Ofir: view only, and the client's link ──
@@ -924,7 +906,6 @@ await step('"גאנט תוכן" in the menu opens the index: the week across cli
   assert.match(page.url(), new RegExp(`gantt\\.html\\?id=${A.id}&m=2026-11&d=${target.day}$`));
   assert.equal(await page.getAttribute('#side-gantt', 'aria-current'), 'true'); // a page under the index
   // And back.
-  await openFold(page, 'gt-more'); // "כל הגאנטים" is in "עוד" since 8.12.2026
   await page.click('#to-index');
   await page.waitForSelector('#gx:not([hidden]) #gx-list .gx-client');
   // Starting the Gantt of a client that has none, from the index.
@@ -949,12 +930,12 @@ await step('the index for the owner, Irit, Lior and Ofir ("יצירת הגאנט
     }
     await ctx.close();
   }
+  // Nadia: a manager since 8.12.2026, the index is hers too (her menu holds the Gantt).
   const nctx = await newContext();
   const nadia = await newPage(nctx);
-  await signIn(nadia, 'gantt.html', 'nadia@astrateg.test');
-  await nadia.waitForFunction(() => /לא נבחר לקוח/.test(document.getElementById('state').textContent));
-  assert.equal(await nadia.isVisible('#gx'), false);
-  assert.equal(await nadia.locator('#side-gantt').count(), 0);
+  await signIn(nadia, 'clients.html', 'nadia@astrateg.test');
+  await nadia.goto(`${BASE}gantt.html`);
+  await nadia.waitForSelector('#gx:not([hidden]) #gx-list .gx-client');
   await nctx.close();
   // Ilai's phone: the Gantt is in the bar, with his three other screens (no builder since 8.10.2026, so no "עוד"); the index fits 375px with 44px targets.
   const pctx = await newContext({ width: 375, height: 780 });
@@ -979,13 +960,10 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   const direct = [];
   page.on('request', (r) => { if (/metricool\.com/.test(r.url())) direct.push(r.url()); });
   await signIn(page, `gantt.html?id=${A.id}`, 'ilai@astrateg.test');
-  await page.waitForSelector('#gt-mc:not([hidden])', { state: 'attached' });
-  await openFold(page, 'gt-more'); // the Metricool line is in "עוד" since 8.12.2026
   await page.waitForSelector('#gt-mc:not([hidden])');
   // Not connected: one short line and its one action for Ilai (the owner, 20.10.2026).
   assert.match(await page.innerText('#gt-mc'), /^לא מחובר ל־Metricool\.\s*חיבור למותג$/);
   assert.equal(metricool.calls.length, 0, 'opening a Gantt calls nothing');
-  await openFold(page, 'gt-more');
   await page.click('#btn-brand');
   await page.waitForSelector('#brand-dlg[open] #bd-list .gt-brand');
   assert.deepEqual(metricool.calls, [{ action: 'brands', by: 'ilai@astrateg.test' }]);
@@ -1003,9 +981,7 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   // The same brand cannot be given to another client.
   await page.goto(`${BASE}gantt.html?id=${C.id}`);
   await page.waitForSelector('#btn-create');
-  await openFold(page, 'gt-more');
   assert.equal(await page.isVisible('#gt-mc'), true);
-  await openFold(page, 'gt-more');
   await page.click('#btn-brand');
   await page.waitForSelector('#brand-dlg[open] #bd-list .gt-brand');
   assert.equal(await page.locator('#bd-list .gt-brand.is-taken input').isDisabled(), true);
@@ -1016,12 +992,9 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   // says so, and Ilai takes the mark back from here (the card is gone when its list is empty).
   C.metricool_none = true;
   await page.reload();
-  await page.waitForSelector('#btn-brand-back', { state: 'attached' });
-  await openFold(page, 'gt-more');
   await page.waitForSelector('#btn-brand-back');
   // Not connected all the same (26.10.2026): the line says so first.
   assert.match(await page.innerText('#gt-mc'), /לא מחובר ל־Metricool: סומן ״לא רלוונטי״\. הסימון ידני\.\s*ביטול הסימון\s*חיבור למותג/);
-  await openFold(page, 'gt-more');
   await page.click('#btn-brand-back');
   await toastHas(page, 'הלקוח חזר לרשימת הלקוחות לחיבור ל־Metricool.');
   assert.equal(C.metricool_none, false);
@@ -1029,7 +1002,6 @@ await step('Metricool, while the switch is off: a line says so; Ilai connects th
   assert.equal(await page.locator('#btn-brand-back').count(), 0);
   // When Metricool does not answer, the dialog says so in Hebrew.
   metricool.down = true;
-  await openFold(page, 'gt-more');
   await page.click('#btn-brand');
   await page.waitForSelector('#bd-err');
   assert.match(await page.innerText('#bd-err'), /לא הצלחנו לקבל את רשימת המותגים\. Metricool ביקש להאט/);
@@ -1069,8 +1041,6 @@ await step('with the switch on, a sync marks the Gantt: scheduled with a clock, 
   const ctx = await newContext({ width: 1440, height: 900 });
   const page = await newPage(ctx);
   await signIn(page, `gantt.html?id=${A.id}`, 'ilai@astrateg.test');
-  await page.waitForSelector('#gt-mc.is-ok', { state: 'attached' });
-  await openFold(page, 'gt-more'); // the Metricool line is in "עוד" since 8.12.2026
   await page.waitForSelector('#gt-mc.is-ok');
   assert.match(await page.innerText('#gt-mc'), /סונכרן מ־Metricool לפני 4 דקות/);
   // The failure is the strip at the top: the post, its day and Metricool's words, and the way to Metricool.
