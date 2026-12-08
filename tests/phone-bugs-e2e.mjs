@@ -18,6 +18,7 @@
 //  9. The upload blocks are in the look of the kit.
 // Run: npx http-server -p 8080 -s -c-1 . &  then  node tests/phone-bugs-e2e.mjs
 import { chromium } from 'playwright';
+import { tabOf } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, lateWorld, makeFlowFake, cid } from './late-world.mjs';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -535,6 +536,7 @@ await step('the other rows of fields in the app are on one line too: the new cli
     await page.goto(`${BASE}client.html?id=${cid(4)}`);
     await shown(page);
     await settle(page);
+    await tabOf(page.locator('.task-form'));
     aligned(await rowsOf(page, '.task-form'), `task form ${viewport.width}`);
     await page.evaluate(() => document.getElementById('dlg-edit')?.showModal());
     aligned(await rowsOf(page, '#dlg-edit .form-grid'), `client details ${viewport.width}`);

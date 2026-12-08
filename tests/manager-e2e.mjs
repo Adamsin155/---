@@ -15,6 +15,7 @@
 //    list, restore, and the permanent deletion with the business name typed again.
 //  - 360px phones: no sideways page scroll, 44px targets.
 // Run: npx http-server -p 8080 -s . &  then  node tests/manager-e2e.mjs [outDir]
+import { showTabOf, openMore, clickTab } from './tabs-helper-a.mjs';
 import { openCardFolds } from './open-folds.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -344,7 +345,7 @@ await step('the CSV: what the table shows, in Hebrew, with the prices for the ow
 
 await step('the contract summary in the client card: "בוצעו X מתוך Y שבחוזה", with uploaded files counted', async () => {
   await owner.goto(`${BASE}client.html?id=${A.id}`);
-  await owner.waitForSelector('#contract-summary');
+  await showTabOf(owner, '#contract-summary'); await owner.waitForSelector('#contract-summary');
   assert.equal(await text(owner, '#cs-h'), 'סיכום החוזה');
   assert.equal(await text(owner, '#cs-videos .cs-t'), 'בוצעו 20 סרטונים מתוך 42 שבחוזה');
   assert.equal(await text(owner, '#cs-graphics .cs-t'), 'בוצעו 46 גרפיקות מתוך 46 שבחוזה');
@@ -355,13 +356,13 @@ await step('the contract summary in the client card: "בוצעו X מתוך Y ש
   await shot(owner, 'manager-03-card-summary');
   // Galia: 12 graphics uploaded (the protocol shows the first 9 approved); Simeon joining is in the agreement.
   await owner.goto(`${BASE}client.html?id=${B.id}`);
-  await owner.waitForSelector('#contract-summary');
+  await showTabOf(owner, '#contract-summary'); await owner.waitForSelector('#contract-summary');
   assert.equal(await text(owner, '#cs-graphics .cs-t'), 'בוצעו 12 גרפיקות מתוך 35 שבחוזה');
   assert.match(await text(owner, '#contract-summary'), /כלול גם: סמיון מצטרף ליום הצילום עם נטלי/);
   // Without the files table the card works, and says nothing about files.
   filesTable = false;
   await owner.reload();
-  await owner.waitForSelector('#contract-summary');
+  await showTabOf(owner, '#contract-summary'); await owner.waitForSelector('#contract-summary');
   assert.doesNotMatch(await text(owner, '#contract-summary'), /הקבצים/);
   assert.equal(await text(owner, '#cs-graphics .cs-t'), 'בוצעו 9 גרפיקות מתוך 35 שבחוזה');
   filesTable = true;
@@ -383,7 +384,7 @@ await step('Lior: the table without any price, the summary in the card, no switc
   const [download] = await Promise.all([lior.waitForEvent('download'), lior.click('#mt-csv')]);
   assert.doesNotMatch(readFileSync(await download.path(), 'utf8'), /₪|חודשי|סה״כ/);
   await lior.goto(`${BASE}client.html?id=${A.id}`);
-  await lior.waitForSelector('#contract-summary');
+  await showTabOf(lior, '#contract-summary'); await lior.waitForSelector('#contract-summary');
   assert.equal(await lior.locator('#btn-archive').count(), 0);
   await lctx.close();
 });
@@ -407,7 +408,7 @@ await step('Irit: the button, screen 1, the table without prices, no archive; he
   assert.ok(!(await heads(irit)).some((x) => /חודשי|סה״כ|מחיר/.test(x)), (await heads(irit)).join());
   assert.doesNotMatch(await text(irit, '#mt'), /₪/);
   await irit.goto(`${BASE}client.html?id=${A.id}`);
-  await irit.waitForSelector('#contract-summary');
+  await showTabOf(irit, '#contract-summary'); await irit.waitForSelector('#contract-summary');
   assert.equal(await irit.locator('#btn-archive').count(), 0);
   await ictx.close();
   // An editor: no switch.
@@ -496,7 +497,7 @@ await step('360px phones: the switch, the table scrolls sideways inside itself o
   assert.ok(sizes.length >= 9 && sizes.every((x) => x >= 44), JSON.stringify(sizes));
   await shot(phone, 'manager-06-phone-table');
   await phone.goto(`${BASE}client.html?id=${A.id}`);
-  await phone.waitForSelector('#contract-summary');
+  await showTabOf(phone, '#contract-summary'); await phone.waitForSelector('#contract-summary');
   assert.ok(await noHScroll(phone), 'the card scrolls sideways at 360px');
   await shot(phone, 'manager-07-phone-card');
   await phone.goto(`${BASE}owner.html#archive`);

@@ -11,6 +11,7 @@ import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp } from './csp-watch.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8441/';
 const SHOTS = process.env.SHOTS === '1' && !!process.env.SHOTS_OUT;
@@ -86,6 +87,7 @@ async function step(name, fn) {
 await step('1  iPhone (WebKit): the folders as buttons; a tap links it and the question is gone', async () => {
   const wk = await webkit.launch();
   const { page, ctx } = await signedIn(wk, devices['iPhone 13']);
+  await openTab(page, 'files'); // 8.12.2026: the Drive folder is in the card's "קבצים ודרייב" tab
   const box = page.locator('#drive-pick');
   await box.waitFor();
   assert.deepEqual(await box.locator('button').allInnerTexts(), ['נורית אירועים', 'נוריה - צילומים ישנים מאוד של אירועים בצפון', 'אף אחת']);
@@ -108,11 +110,13 @@ await step('2  Chromium 1366: "אף אחת" sends no folder; "חובר אוטו�
   byId(ASK).links = {};
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   let { page, ctx } = await signedIn(browser, { viewport: { width: 1366, height: 900 } });
+  await openTab(page, 'files');
   await page.locator('#drive-pick button', { hasText: 'אף אחת' }).click();
   await page.waitForSelector('#drive-pick', { state: 'detached' });
   assert.deepEqual(picks.at(-1), { p_client: ASK, p_folder: null });
   await ctx.close();
   ({ page, ctx } = await signedIn(browser, { viewport: { width: 1366, height: 900 } }, { id: AUTO }));
+  await openTab(page, 'files');
   const tag = page.locator('#drive-auto-tag');
   await tag.waitFor();
   assert.equal((await tag.innerText()).trim(), 'חובר אוטומטית');

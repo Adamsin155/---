@@ -16,6 +16,7 @@
 // Run: npx http-server -p 8080 -s . &  then  node tests/gantt-e2e.mjs [outDir]
 import { chromium, webkit } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { tabOf } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { dateIL } from '../app/tz.js';
@@ -1118,6 +1119,7 @@ await step('the client card links to the Gantt, and so do processes 9, 28 and 29
   const octx = await newContext();
   const irit = await newPage(octx);
   await signIn(irit, `client.html?id=${A.id}`, 'irit@astrateg.test');
+  await tabOf(irit.locator('#cc-gantt'));
   await irit.waitForSelector('#cc-gantt');
   assert.equal(await irit.getAttribute('#cc-gantt', 'href'), `gantt.html?id=${A.id}`);
   assert.equal(await irit.getAttribute('#p29 a.gantt-go', 'href'), `gantt.html?id=${A.id}`);

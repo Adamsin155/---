@@ -18,6 +18,7 @@
 //   - Irit revokes the gallery link and the client gets a friendly message.
 // Run: npx http-server -p 8095 -s -c-1 . &  then  BASE_URL=http://localhost:8095/ node tests/files-e2e.mjs [outDir]
 import { openCardFolds } from './open-folds.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -379,13 +380,15 @@ let galleryToken = null;
 
 await step('the card has "תיק לקוח": two parts, counts per kind, nothing uploaded yet', async () => {
   await signIn(irit, `client.html?id=${D.id}`, 'irit@astrateg.test');
+  await openTab(irit, 'files'); // 8.12.2026: the card's files are in their own tab
   await irit.waitForSelector('#files-block [data-kind-btn="logo"]');
   assert.equal(await text(irit, '#files-block h2'), 'תיק לקוח');
   assert.deepEqual(await irit.locator('#files-block .fl-group > h3').allInnerTexts(), ['חומרים מהלקוח', 'תוצרים']);
   // Nothing yet: said once for the block, and the row says it closed; no "0" per kind (the owner, 20.10.2026).
   assert.equal(await irit.locator('#fl-materials .fl-counts').isHidden(), true);
   assert.equal(await text(irit, '#files-block .fl-none'), 'אין קבצים.');
-  assert.equal(await text(irit, '#fold-files .cf-n'), 'אין קבצים');
+  // The row's own title is hidden inside its tab (the tab is its title): its count is still kept right.
+  assert.equal((await irit.locator('#fold-files .cf-n').first().textContent()).trim(), 'אין קבצים');
   // Irit uploads every kind.
   for (const k of Object.keys(KINDS)) assert.ok(await irit.locator(`#files-block [data-kind-btn="${k}"]`).isVisible(), k);
 });
@@ -494,6 +497,7 @@ await step('deleting a photo (soft): gone from the card and the counts', async (
 });
 
 await step('the client\'s gallery link: Irit creates it and copies a ready WhatsApp message', async () => {
+  await openTab(irit, 'content'); // 8.12.2026: the gallery is in the card's "תוכן וגאנט" tab
   await irit.click('#fl-gal-create');
   await toastHas(irit, 'נוצר קישור לגלריה');
   await irit.waitForSelector('#fl-gal-copy-msg');
@@ -538,6 +542,7 @@ await step('the client opens the gallery on a 360px phone: the deliverables, not
 
 await step('the status page shows the graphics next to the approval of the first 9', async () => {
   // Irit makes the status link in the card (stage 4); the client opens it.
+  await openTab(irit, 'status');
   await irit.click('#st-create');
   await irit.waitForSelector('#st-copy-msg');
   const l = db.client_status_links.at(-1);
@@ -557,6 +562,7 @@ await step('Nadia (the editor): sees the files, uploads only videos, deletes not
   const ctx = await newContext(PHONE);
   const n = await newPage(ctx);
   await signIn(n, `client.html?id=${D.id}`, 'nadia@astrateg.test');
+  await openTab(n, 'files');
   await n.waitForSelector('#files-block .fl-item');
   const visible = [];
   for (const k of Object.keys(KINDS)) if (await n.locator(`#files-block [data-kind-btn="${k}"]`).isVisible()) visible.push(k);
@@ -596,6 +602,7 @@ await step('Ofir uploads a photo from the characterization form on the phone: in
 
 // ── Revoked ───────────────────────────────
 await step('Irit revokes the gallery link: the client gets a friendly message', async () => {
+  await openTab(irit, 'content');
   await irit.click('#fl-gal-revoke');
   await toastHas(irit, 'קישור הגלריה בוטל');
   await irit.waitForSelector('#fl-gal-create');

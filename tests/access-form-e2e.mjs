@@ -21,6 +21,7 @@
 //     not touch what it did not fill;
 //   - two days later, with a link still waiting: the nudge is in Irit's queue.
 // Run: npx http-server -p 8107 -s -c-1 . &  then  BASE_URL=http://localhost:8107/ node tests/access-form-e2e.mjs [outDir]
+import { showTabOf } from './tabs-helper-a.mjs';
 import { openCardFolds } from './open-folds.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -389,7 +390,7 @@ let link = null;
 
 await step('the card: the vault block shows the form\'s link to Irit, who has no vault flag: not created yet', async () => {
   await signIn(irit, `client.html?id=${D.id}`, 'irit@astrateg.test');
-  await irit.waitForSelector('#access-link');
+  await showTabOf(irit, '#access-link'); await irit.waitForSelector('#access-link');
   assert.ok(await irit.locator('#access').isVisible());
   assert.equal(await text(irit, '#al-h'), 'קישור ללקוח למילוי פרטי הכניסה');
   assert.match(await text(irit, '#al-state'), /^לא נוצר · עוד לא נוצר קישור\.$/);
@@ -756,7 +757,7 @@ await step('over http:// the page refuses to work: "פתחו את הקישור �
 // ── Back in the office ────────────────────
 await step('Irit\'s card: "מולא", the platforms and the choices; never a login, and (no vault flag) not the client\'s notes', async () => {
   await irit.goto(`${BASE}client.html?id=${D.id}`);
-  await irit.waitForSelector('#access-link #al-summary');
+  await showTabOf(irit, '#access-link #al-summary'); await irit.waitForSelector('#access-link #al-summary');
   assert.equal(await text(irit, '#al-state'), 'מולא · מולא ב־11.10.2026 בשעה 10:00.');
   assert.equal(await text(irit, '#al-summary'), 'Instagram, Pinterest: התקבלו פרטי כניסה · Facebook: אין כיום, צריך לפתוח · TikTok: צריך לחדש סיסמה');
   // Security audit, 6.10.2026 (ops.md 36): the free-text note is for whoever has the vault.
@@ -808,7 +809,7 @@ await step('Ofir has the client\'s form in his work; Ilai (no vault flag) has no
   assert.ok(await noHScroll(page));
   await shot(page, '11-ilai-mine-360');
   await page.goto(`${BASE}client.html?id=${D.id}`);
-  await page.waitForSelector('#access-link #al-summary');
+  await showTabOf(page, '#access-link #al-summary'); await page.waitForSelector('#access-link #al-summary');
   assert.match(await text(page, '#al-state'), /^מולא · /);
   assert.equal(await page.locator('#al-create').count(), 0, 'Ilai does not make links');
   assert.ok(await page.locator('#access-novault').isVisible());
@@ -823,7 +824,7 @@ await step('Lior (vault) sees "התקבל מהלקוח, עוד לא נבדק", w
   const ctx = await newContext();
   const page = await newPage(ctx);
   await signIn(page, `client.html?id=${D.id}`, 'lior@astrateg.test');
-  await page.waitForSelector('#access-list .access-row');
+  await showTabOf(page, '#access-list .access-row'); await page.waitForSelector('#access-list .access-row');
   // Lior has the vault: the client's note shows to him.
   await page.waitForSelector('#al-note');
   assert.equal(await text(page, '#al-note'), 'הערת הלקוח (11.10.2026): קוד האימות מגיע לטלפון של דנה');
@@ -941,8 +942,8 @@ await step('the card after it: both logins of TikTok, which is the client\'s and
   const ctx = await newContext();
   const page = await newPage(ctx);
   await signIn(page, `client.html?id=${F.id}`, 'lior@astrateg.test');
-  await page.waitForSelector('#access-list .access-row');
-  await page.waitForSelector('#al-summary');
+  await showTabOf(page, '#access-list .access-row'); await page.waitForSelector('#access-list .access-row');
+  await showTabOf(page, '#al-summary'); await page.waitForSelector('#al-summary');
   assert.match(await text(page, '#al-summary'), /TikTok \(בשורה נפרדת, הקיים נשמר\): התקבלו פרטי כניסה/);
   assert.match(await text(page, '#access-link .al-what'), /גישה שכבר שמרתם בכספת לא מוחלפת/);
   const rows = (await page.locator('#access-list .access-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
@@ -1079,7 +1080,7 @@ await step('the staff\'s vault dialog: "שויך (דרך מנהל העסקים)"
   const ctx = await newContext({ width: 390, height: 844 });
   const page = await newPage(ctx);
   await signIn(page, `client.html?id=${E.id}`, 'lior@astrateg.test');
-  await page.waitForSelector('#access-list .access-row');
+  await showTabOf(page, '#access-list .access-row'); await page.waitForSelector('#access-list .access-row');
   const rows = (await page.locator('#access-list .access-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
   assert.match(rows.find((r) => r.startsWith('Instagram')), /שויך \(דרך מנהל העסקים\)/);
   assert.doesNotMatch(rows.find((r) => r.startsWith('Instagram')), /אין שם משתמש|אין סיסמה/);

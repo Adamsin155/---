@@ -15,6 +15,7 @@ import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 import { importKeys } from '../app/client-open.js';
 import { monthlyRoundPlan } from '../app/monthly-rounds.js';
 
@@ -124,6 +125,7 @@ async function editorPage(engine, { width = 360, device = null, name, handOff = 
 async function clientCard(engine, { width, name }) {
   const db = office();
   const { page, ctx } = await signedIn(db, { path: `client.html?id=${encodeURIComponent(M)}`, person: 'owner', width, engine });
+  await openTab(page, 'protocol'); // 8.12.2026: the processes are in the card's "פרוטוקול" tab
   const phase = page.locator('details.phase.is-round');
   assert.equal(await phase.count(), 1);
   assert.equal(await text(phase.locator('h2')), 'עריכה חודשית · אוקטובר 2026');

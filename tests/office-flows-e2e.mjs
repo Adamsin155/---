@@ -29,6 +29,7 @@
 // Run: npx http-server -p 8080 -s . &  then  node tests/office-flows-e2e.mjs [outDir]
 import { chromium, webkit, devices } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { cardTab, tabOf, moreFacts, printedText } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 
 import { randomUUID } from 'node:crypto';
@@ -1173,11 +1174,13 @@ await step('the office sees each editor\'s number: Ofir\'s load list and the cli
   if (OUT) await page.locator('#load-list').screenshot({ path: `${OUT}/office-13-ofir-load-counts-390.png` });
   // The client card's head: both editors, each against their share.
   await page.goto(`${BASE}client.html?id=${T.id}`);
+  await moreFacts(page);
   await page.waitForSelector('#cc-edited');
   assert.equal((await page.innerText('#cc-edited')).replace(/\s+/g, ' ').trim(), 'נערכו יריב 0/15 · נדיה 3/10');
   await page.waitForFunction(() => !document.querySelector('#lg-submit')?.checkVisibility?.());
-  if (OUT) await page.locator('.cc-facts').screenshot({ path: `${OUT}/office-14-card-counts-390.png` });
+  if (OUT) await page.locator('.cc-facts:has(#cc-edited)').screenshot({ path: `${OUT}/office-14-card-counts-390.png` });
   await page.goto(`${BASE}client.html?id=${V.id}`);
+  await moreFacts(page);
   await page.waitForSelector('#cc-edited');
   assert.equal((await page.innerText('#cc-edited dd')).trim(), '18/25');
   assert.ok(await noHScroll(page));
@@ -1252,7 +1255,7 @@ await step('a monthly client: Irit sets "סרטונים בחודש" and October\
   await irit.locator('#deliv-month').waitFor({ state: 'attached' });
   assert.equal((await irit.locator('#deliv-month').textContent()).replace(/\s+/g, ' ').trim(), 'לקוח חודשי8 סרטונים בכל חודש · אוקטובר 2026: 12שינוי');
   await irit.setViewportSize({ width: 390, height: 844 });
-  await irit.locator('#fold-contract > summary').click();
+  await cardTab(irit, 'contract');
   await irit.locator('#deliv-month').scrollIntoViewIfNeeded();
   assert.ok(await noHScroll(irit));
   if (OUT) await irit.locator('section.deliv').screenshot({ path: `${OUT}/office-16-monthly-package-390.png` });
@@ -1297,6 +1300,7 @@ await step('a monthly client: Irit sets "סרטונים בחודש" and October\
   const nadiaLoad = of2.locator('#load-list .of-editor').filter({ has: of2.locator('summary', { hasText: 'נדיה' }) });
   assert.match(await nadiaLoad.innerText(), /מספרת רון[^\n]*נערכו 5\/12 החודש/);
   await of2.goto(`${BASE}client.html?id=${V.id}`);
+  await moreFacts(of2);
   await of2.waitForSelector('#cc-edited');
   assert.equal((await of2.innerText('#cc-edited dd')).trim(), '5/12 החודש');
   await octx2.close();
@@ -1390,7 +1394,8 @@ async function detailsFlow(page, who, shots) {
   // reload, so there the card drawn again from the saved row is read).
   if (!shots.tap) await page.reload();
   await page.waitForSelector('#btn-edit');
-  const facts = (await page.locator('.cc-facts').innerText()).replace(/\s+/g, ' ');
+  await moreFacts(page);
+  const facts = (await page.locator('.cc-facts').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
   assert.match(facts, /אימייל ruth@shtihim\.co\.il/);
   assert.match(facts, /ח\.פ \/ ת\.ז 514729938/);
   assert.match(facts, /שם לחשבונית רות שטיחים בע״מ/);
@@ -1426,7 +1431,7 @@ await step('"יום צילום חודשי", "אימייל" and "ח.פ / ת.ז": 
   const octx2 = await newContext(THU, { width: 1280, height: 900 });
   const owner = await newPage(octx2);
   await detailsFlow(owner, 'owner', OUT ? { switch: `${OUT}/office-18-shoot-monthly-1280.png` } : {});
-  await owner.locator('#fold-contract > summary').click();
+  await cardTab(owner, 'contract');
   await owner.locator('#deliv-shoot-monthly').scrollIntoViewIfNeeded();
   assert.equal((await owner.locator('#deliv-shoot-monthly').textContent()).replace(/\s+/g, ' ').trim(), 'יום צילום חודשיבסוף כל חודש עירית מקבלת תזכורת לקבוע את יום הצילום של החודש הבא.שינוי');
   if (OUT) await owner.locator('section.deliv').screenshot({ path: `${OUT}/office-18-shoot-monthly-package-1280.png` });
@@ -1462,6 +1467,7 @@ await step('the old system\'s signed documents: the owner imports through the pa
   const owner = await newPage(wctx);
   await signIn(owner, `client.html?id=${V.id}`, 'owner');
   await owner.waitForSelector('#cc-head h1');
+  await cardTab(owner, 'contract');
   await owner.waitForSelector('#fold-contract');
   assert.equal(await owner.locator('#fold-legacy').count(), 0, 'no block while there are none');
   // A fake signature, drawn in the page as the old system's pad did.
@@ -1507,14 +1513,17 @@ await step('the old system\'s signed documents: the owner imports through the pa
 
   // The card: one closed row with the count; opened, the newest signed first.
   await owner.reload();
+  await cardTab(owner, 'contract');
   await owner.waitForSelector('#fold-legacy');
-  assert.equal((await owner.locator('#fold-legacy > summary').innerText()).replace(/\s+/g, ' ').trim(), 'חוזים מהמערכת הישנה 4 מסמכים');
-  await owner.locator('#fold-legacy > summary').click();
+  // (On screen the tab is the row's title; its own title is printed: read as printed.)
+  assert.equal((await printedText(owner.locator('#fold-legacy > summary'))).replace(/\s+/g, ' ').trim(), 'חוזים מהמערכת הישנה 4 מסמכים');
+  // The row is the tab's: open, its own title hidden ("חוזה ומסמכים" is its title).
+  assert.equal(await owner.locator('#fold-legacy[open]').count(), 1);
   const rows = await owner.locator('#legacy-contracts .lc-row').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   assert.deepEqual(rows, ['סיום התקשרות AST-2025-090 נחתם 1.9.2025 רון לוי פתיחה', 'חוזה AST-2025-017 נחתם 2.3.2025 רון לוי ₪60,000 פתיחה',
     'חוזה AST-2025-130 הצעת מחיר ₪18,000 פתיחה', 'חוזה AST-2025-120 ממתין לחתימה (במערכת הישנה) ₪36,000 פתיחה']);
   assert.ok(await noHScroll(owner));
-  const tooSmall = await owner.locator('#legacy-contracts a, #fold-legacy > summary').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
+  const tooSmall = await owner.locator('#legacy-contracts a, #tabbtn-contract').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
   assert.equal(tooSmall, 0, '44px targets');
   await owner.locator('#fold-legacy').scrollIntoViewIfNeeded();
   if (OUT) await owner.locator('#fold-legacy').screenshot({ path: `${OUT}/office-18-legacy-card-390.png` });
@@ -1590,6 +1599,7 @@ await step('the old system\'s characterization: the owner imports through the pa
   const owner = await newPage(wctx);
   await signIn(owner, `client.html?id=${V.id}`, 'owner');
   await owner.waitForSelector('#cc-head h1');
+  await cardTab(owner, 'contract');
   await owner.waitForSelector('#fold-contract');
   assert.equal(await owner.isVisible('#fold-legacychar'), false, 'no row while there is none');
   const old = {
@@ -1620,10 +1630,11 @@ await step('the old system\'s characterization: the owner imports through the pa
 
   // The card: one closed row right under the characterization's block, with the day it was filled.
   await owner.reload();
+  await cardTab(owner, 'contract');
   await owner.waitForSelector('#fold-legacychar:not([hidden])');
-  assert.equal((await owner.locator('#fold-legacychar > summary').innerText()).replace(/\s+/g, ' ').trim(), 'אפיון מהמערכת הישנה מולא ב־1.3.2025 · בריף · תסריטים');
+  assert.equal((await printedText(owner.locator('#fold-legacychar > summary'))).replace(/\s+/g, ' ').trim(), 'אפיון מהמערכת הישנה מולא ב־1.3.2025 · בריף · תסריטים');
   assert.ok(await owner.evaluate(() => document.getElementById('ik-slot').nextElementSibling?.id === 'fold-legacychar'), 'right under the characterization');
-  await owner.locator('#fold-legacychar > summary').click();
+  assert.equal(await owner.locator('#fold-legacychar[open]').count(), 1, 'open in its tab');
   await owner.waitForSelector('#legacy-char-filled');
   assert.equal(await owner.innerText('#legacy-char-filled .lch-stamp'), 'מולא ב־1.3.2025');
   assert.deepEqual(await owner.locator('#legacy-char-filled .lch-h').allInnerTexts(), ['רקע על העסק', 'קהל יעד', 'מה הלקוח מספר על עצמו', 'מטרות']);
@@ -1635,7 +1646,7 @@ await step('the old system\'s characterization: the owner imports through the pa
     ['בריף מהמערכת הישנה עודכן ב־5.3.2025', 'תסריטים מהמערכת הישנה נכתבו ב־7.3.2025', 'סיכום', 'תשובות גולמיות (3)']);
   assert.equal(await owner.locator('#legacy-char .lch-fold[open]').count(), 0);
   assert.ok(await noHScroll(owner));
-  const tooSmall = await owner.locator('#fold-legacychar > summary, #legacy-char .lch-fold > summary').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
+  const tooSmall = await owner.locator('#tabbtn-contract, #legacy-char .lch-fold > summary').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
   assert.equal(tooSmall, 0, '44px targets');
   // On a phone the key sits over its value.
   const [dtBottom, ddTop] = await owner.locator('#legacy-char-filled dl').first().evaluate((dl) => [dl.querySelector('dt').getBoundingClientRect().bottom, dl.querySelector('dd').getBoundingClientRect().top]);
@@ -1677,6 +1688,7 @@ await step('the old system\'s characterization: the owner imports through the pa
   // A client with none: no row.
   await owner.goto(`${BASE}client.html?id=${G.id}`);
   await owner.waitForSelector('#cc-head h1');
+  await cardTab(owner, 'contract');
   await owner.waitForSelector('#fold-contract');
   assert.equal(await owner.isVisible('#fold-legacychar'), false);
   await wctx.close();
@@ -1685,8 +1697,8 @@ await step('the old system\'s characterization: the owner imports through the pa
   const ectx = await newContext(THU, { width: 390, height: 844 });
   const nadia = await newPage(ectx);
   await signIn(nadia, `client.html?id=${V.id}`, 'nadia');
+  await tabOf(nadia.locator('#fold-legacychar:not([hidden])'));
   await nadia.waitForSelector('#fold-legacychar:not([hidden])');
-  await nadia.locator('#fold-legacychar > summary').click();
   assert.match(await nadia.innerText('#legacy-char-filled'), /שם העסק[^]*מספרת רון/);
   assert.ok(await noHScroll(nadia));
   await nadia.goto(`${BASE}editor.html`);

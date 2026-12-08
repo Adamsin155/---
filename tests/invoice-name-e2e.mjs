@@ -6,6 +6,7 @@
 import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
+import { openMore } from './tabs-helper-b.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8481/';
 const SHOTS = process.env.SHOTS === '1' && !!process.env.SHOTS_OUT;
@@ -45,9 +46,11 @@ async function run(name, engine, opts) {
     await page.click('#ed-submit');
     await page.waitForSelector('#dlg-edit', { state: 'hidden' });
     assert.equal(db.clients.find((c) => c.id === ID).invoice_name, 'מאפיית הדגמה בע״מ');
-    const facts = (await page.locator('.cc-facts').innerText()).replace(/\s+/g, ' ');
+    // 8.12.2026: the invoice name is among the facts folded under "עוד פרטים…".
+    await openMore(page);
+    const facts = (await page.locator('#cc-more .cc-facts').innerText()).replace(/\s+/g, ' ');
     assert.match(facts, /שם לחשבונית מאפיית הדגמה בע״מ/);
-    if (SHOTS) await page.locator('.cc-facts').screenshot({ path: `${OUT}invoice-card-${name}.png` });
+    if (SHOTS) await page.locator('#cc-more .cc-facts').screenshot({ path: `${OUT}invoice-card-${name}.png` });
     console.log(`ok - ${name}`);
   } finally { await browser.close(); }
 }

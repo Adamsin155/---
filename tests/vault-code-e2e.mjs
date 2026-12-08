@@ -14,6 +14,7 @@
 //   - the owner sees who typed a wrong code and who was locked; changing the code ends
 //     everyone's unlocks; Irit (who manages the team, not the owner) has no such card.
 // Run: npx http-server -p 8107 -s -c-1 . &  then  BASE_URL=http://localhost:8107/ node tests/vault-code-e2e.mjs [outDir]
+import { showTabOf, openMore, clickTab } from './tabs-helper-a.mjs';
 import { openCardFolds } from './open-folds.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -249,7 +250,7 @@ const owner = await newPage(ownerCtx);
 
 await step('before any code exists the vault works exactly as before: Ilai sees a password with no dialog', async () => {
   await signIn(ilai, `client.html?id=${D.id}`, 'ilai@astrateg.test');
-  await ilai.waitForSelector('#access-list .access-row');
+  await showTabOf(ilai, '#access-list .access-row'); await ilai.waitForSelector('#access-list .access-row');
   await revealBtn(ilai).click();
   await ilai.waitForFunction((s) => document.querySelector('#access-list .secret')?.textContent.includes(s), SECRET);
   assert.equal(await ilai.locator('#dlg-vault-code').count(), 0);
@@ -268,7 +269,7 @@ await step('a copied password leaves the clipboard 30 seconds later; leaving the
   await ctx.route('https://czncjzziqrqtezpwxxpz.supabase.co/**', withClientColumns(fakeSupabase, CLIENT_SHAPE));
   const p = await newPage(ctx);
   await signIn(p, `client.html?id=${D.id}`, 'ilai@astrateg.test');
-  await p.waitForSelector('#access-list .access-row');
+  await showTabOf(p, '#access-list .access-row'); await p.waitForSelector('#access-list .access-row');
   const clip = () => p.evaluate(() => navigator.clipboard.readText());
   const shown = () => p.evaluate(() => document.querySelector('#access-list .secret')?.textContent || '');
   const copy = async () => {
@@ -337,7 +338,7 @@ await step('a weak code and a mistyped one are refused in Hebrew; then the code 
 
 await step('Ilai on a 360px phone: "הצגת סיסמה" now asks for the code, in a small dialog with a masked numeric field', async () => {
   await ilai.reload();
-  await ilai.waitForSelector('#access-list .access-row');
+  await showTabOf(ilai, '#access-list .access-row'); await ilai.waitForSelector('#access-list .access-row');
   // Statuses and the list are there without any code.
   assert.match((await ilai.locator('#access-list .access-row').first().innerText()).replace(/\s+/g, ' '), /^Instagram dana_cafe תקינה/);
   await revealBtn(ilai).click();
@@ -416,7 +417,7 @@ await step('ten minutes after the code, it is asked again (the database decides,
   }, db.client_access[0].id);
   assert.match(refused, /vault locked/);
   await ilai.reload();
-  await ilai.waitForSelector('#access-list .access-row');
+  await showTabOf(ilai, '#access-list .access-row'); await ilai.waitForSelector('#access-list .access-row');
   assert.ok(await ilai.locator('#vault-open').isHidden());
   await revealBtn(ilai).click();
   await ilai.waitForSelector('#dlg-vault-code[open]');
@@ -428,7 +429,7 @@ await step('Nirel has the vault flag and not the code: five wrong codes lock her
   const ctx = await newContext(PHONE);
   const page = await newPage(ctx);
   await signIn(page, `client.html?id=${D.id}`, 'nirel@astrateg.test');
-  await page.waitForSelector('#access-list .access-row');
+  await showTabOf(page, '#access-list .access-row'); await page.waitForSelector('#access-list .access-row');
   await revealBtn(page).click();
   await page.waitForSelector('#dlg-vault-code[open]');
   for (let left = 4; left >= 1; left -= 1) {
@@ -488,7 +489,7 @@ await step('changing the code ends everyone\'s unlocks: the old code no longer o
   const ctx = await newContext();
   const lior = await newPage(ctx);
   await signIn(lior, `client.html?id=${D.id}`, 'lior@astrateg.test');
-  await lior.waitForSelector('#access-list .access-row');
+  await showTabOf(lior, '#access-list .access-row'); await lior.waitForSelector('#access-list .access-row');
   await revealBtn(lior).click();
   await lior.waitForSelector('#dlg-vault-code[open]');
   await lior.fill('#vg-code', CODE);
@@ -503,7 +504,7 @@ await step('changing the code ends everyone\'s unlocks: the old code no longer o
   assert.equal(vault.unlocks.size, 0);
   assert.equal(db.vault_code_log.at(-1).event, 'changed');
   await lior.reload();
-  await lior.waitForSelector('#access-list .access-row');
+  await showTabOf(lior, '#access-list .access-row'); await lior.waitForSelector('#access-list .access-row');
   assert.ok(await lior.locator('#vault-open').isHidden());
   await revealBtn(lior).click();
   await lior.waitForSelector('#dlg-vault-code[open]');

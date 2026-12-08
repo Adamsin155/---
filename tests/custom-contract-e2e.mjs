@@ -12,6 +12,7 @@
 //   - phones (375px): nothing scrolls sideways, targets of 44px.
 // Run: npx http-server -p 8111 -s -c-1 . &  then
 //      BASE_URL=http://localhost:8111/ node tests/custom-contract-e2e.mjs [outDir]
+import { showTabOf } from './tabs-helper-a.mjs';
 import { openCardFolds } from './open-folds.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -453,6 +454,7 @@ try {
     const c = tables.clients.find((x) => x.quote_id === custom.id);
     assert.deepEqual(c.deliverables, { videos: 30, graphics: 35, shoot_days: 1, collabs: 0, stories: 0, ch14: 0, monthly: 0, extra: [{ label: 'אתר תדמית', qty: 1 }] });
     await irit.goto(`${BASE}client.html?id=${c.id}`);
+    await showTabOf(irit, '#contract-summary');
     await irit.locator('#contract-summary').waitFor();
     assert.equal(await text(irit, '#cs-videos .cs-t'), 'עוד לא בוצעו סרטונים · 30 בחוזה');
     assert.equal(await text(irit, '#cs-graphics .cs-t'), 'עוד לא בוצעו גרפיקות · 35 בחוזה');

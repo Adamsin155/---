@@ -1,6 +1,7 @@
 // Protocol v13 in the browser (docs/ops.md, section 119): Irit's lines of 3 and 11 with no checkbox, "1 מתוך 2",
 // the next day of a package, the shoot dialog without approvals, the card; screenshots at 1366 and 390.
 // Run: npx http-server -p 8080 . &  then  node tests/protocol-e2e.mjs [outDir]
+import { showTabOf } from './tabs-helper-a.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -238,6 +239,7 @@ assert.doesNotMatch(await page.locator('#mine-list').innerText(), /לקבוע ל
 for (const w of [1366, 390]) {
   await page.setViewportSize({ width: w, height: 900 });
   await page.goto(`${BASE}client.html?id=${noShoot.id}`);
+  await showTabOf(page, '#phases'); // the protocol is its own tab (app/page-tabs.js, 8.12.2026)
   await page.waitForSelector('#phases .proc, .phase');
   await page.waitForTimeout(400);
   assert.ok(await noHScroll(page), `card: no sideways scroll at ${w}`);

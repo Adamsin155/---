@@ -16,6 +16,7 @@
 import { openCardFolds } from './open-folds.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { tabOf, tabIfThere } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { importKeys } from '../app/client-open.js';
@@ -333,6 +334,7 @@ let token = null;
 
 await step('the card: no link yet; the client agreed to WhatsApp updates when signing', async () => {
   await signIn(irit, `client.html?id=${D.id}`, 'irit@astrateg.test');
+  await tabOf(irit.locator('#status-block')); // the card's tab "דף המצב ללקוח" (kept for the tab's reloads)
   await irit.waitForSelector('#status-block');
   assert.match(await text(irit, '#status-block'), /עוד לא נוצר קישור ללקוח/);
   assert.match(await text(irit, '#st-consent'), /^עדכוני WhatsApp: הלקוח הסכים בחתימה \(יום ג׳ 1\.9\)\.$/);
@@ -563,9 +565,11 @@ await step('Ofir and an editor do not get the status page block', async () => {
   const ctx = await newContext(PHONE);
   const o = await newPage(ctx);
   await signIn(o, `client.html?id=${D.id}`, 'ofir@astrateg.test');
+  await tabOf(o.locator('#phases .phase'));
   await o.waitForSelector('#phases .phase');
   await o.waitForTimeout(300);
   assert.equal(await o.locator('#status-block').count(), 0);
+  await tabIfThere(o.locator('#fold-status'));
   assert.equal(await o.isHidden('#fold-status'), true);
   assert.ok(await noHScroll(o));
   await ctx.close();

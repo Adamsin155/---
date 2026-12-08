@@ -11,6 +11,7 @@
 // Screenshots (SHOTS=1) go to SHOTS_OUT, never into the repository.
 // Run: node <a static server> . 8441 &  then  BASE_URL=http://localhost:8441/ node tests/editor-auto-e2e.mjs
 import { chromium, webkit, devices } from 'playwright';
+import { tabOf } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -79,6 +80,7 @@ const toastSays = (page, re) => page.waitForFunction((s) => new RegExp(s).test(d
 async function show24(page) {
   const proc = page.locator('#p24');
   await proc.waitFor({ state: 'attached' });
+  await tabOf(proc);
   const phase = proc.locator('xpath=ancestor::details[contains(@class,"phase")][1]');
   if (await phase.count() && !(await phase.evaluate((d) => d.open))) await phase.locator('summary').first().click();
   await proc.scrollIntoViewIfNeeded();

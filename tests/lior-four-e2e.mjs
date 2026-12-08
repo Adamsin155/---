@@ -15,6 +15,7 @@ import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 import { importKeys } from '../app/client-open.js';
 import { SCRIPTS_AUTO_NOTE, PRESHOOT_NOTE } from '../app/lior-four.js';
 
@@ -122,6 +123,7 @@ async function campaignTick(engine) {
 async function cardA(engine, { width = 360, device = null, name, solo = false }) {
   const db = office();
   const { page, ctx } = await signedIn(db, { path: `client.html?id=${encodeURIComponent(A)}`, width, device, engine });
+  await openTab(page, 'protocol'); // 8.12.2026: the processes are in the card's "פרוטוקול" tab
   const S = `lf-s-${A}`;
   const url = page.locator(`#${S}-url`);
   await url.scrollIntoViewIfNeeded();

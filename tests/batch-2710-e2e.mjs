@@ -14,6 +14,7 @@
 //   - "הצעות שנשלחו" by month (9.11.2026, docs/ops.md section 117), on a clock of 9.11.2026: the
 //     imported old contracts left out, a new contract read by itself, "חוזים שצריך לבדוק", no 0 ₪ row.
 // Run: npx http-server -p 5515 -s -c-1 . &  then  BASE_URL=http://localhost:5515/ node tests/batch-2710-e2e.mjs [outDir]
+import { showTabOf, openMore, clickTab } from './tabs-helper-a.mjs';
 import { openCardFolds } from './open-folds.mjs';
 import { chromium, webkit, devices } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
@@ -644,7 +645,7 @@ await step('Lior opens a client from an agreement signed in the system: the file
   assert.equal(yossi.created_by_email, 'lior@astrateg.test');
   assert.deepEqual(db.protocol_checks.filter((x) => x.client_id === yossi.id).map((x) => x.item_key).sort(), ['p01.prepared', 'p01.sent', 'p01.signed']);
   assert.equal(contractRows(yossi.id).length, 0);
-  await p.waitForSelector('#cd-quote');
+  await showTabOf(p, '#cd-quote'); await p.waitForSelector('#cd-quote');
   assert.match(await p.innerText('#cd-quote'), /הסכם שנחתם במערכת[^]*AST-2026-050[^]*נחתם 12\.10\.2026/);
   await p.locator('#fold-contract').scrollIntoViewIfNeeded();
   if (OUT) await p.locator('#fold-contract').screenshot({ path: `${OUT}/b05-card-contract-quote-390.png` });
@@ -656,7 +657,7 @@ await step('Irit adds a contract\'s picture from the card; it is in the client\'
   const ctx = await newContext(PHONE390);
   const p = await newPage(ctx);
   await signIn(p, `client.html?id=${D.id}`, 'irit@astrateg.test');
-  await p.waitForSelector('#contract-docs');
+  await showTabOf(p, '#contract-docs'); await p.waitForSelector('#contract-docs');
   await p.waitForSelector('#cd-none');
   assert.equal(await p.innerText('#cd-none'), 'לא צורף חוזה חתום ללקוח.');
   await p.setInputFiles('#cd-file', { name: 'scan.jpg', mimeType: 'image/jpeg', buffer: png(3000) });
@@ -669,7 +670,7 @@ await step('Irit adds a contract\'s picture from the card; it is in the client\'
   await p.waitForSelector('#dlg-cread', { state: 'hidden' });
   assert.equal(db.manual_contracts.filter((m) => m.client_id === D.id).length, 1);
   await p.waitForSelector('#contract-docs .cd-row');
-  await p.waitForSelector('#contract-docs .cd-fix');
+  await showTabOf(p, '#contract-docs .cd-fix'); await p.waitForSelector('#contract-docs .cd-fix');
   assert.equal(contractRows(D.id).length, 1);
   assert.equal(contractRows(D.id)[0].uploaded_by, 'irit@astrateg.test');
   // And from the card too, what of process 1 was open is marked (5.11.2026).
@@ -909,7 +910,7 @@ await step('"הצעות שנשלחו" by month: the imported old contracts left 
 await step('WebKit (iPhone 13): the review of a read contract takes typing and deleting key by key', async () => {
   const wk = await webkit.launch();
   const { ctx, p } = await iphone(wk, 'irit@astrateg.test', `client.html?id=${D.id}`);
-  await p.waitForSelector('#contract-docs .cd-fix');
+  await showTabOf(p, '#contract-docs .cd-fix'); await p.waitForSelector('#contract-docs .cd-fix');
   await p.click('#contract-docs .cd-fix');
   await p.waitForSelector('#dlg-cread[open]');
   await p.waitForFunction(() => document.getElementById('cr-monthly')?.value === '3900');

@@ -10,6 +10,7 @@
 // Screenshots (SHOTS=1) go to SHOTS_OUT, never into the repository.
 // Run: node <a static server> . 8442 &  then  BASE_URL=http://localhost:8442/ node tests/content-months-e2e.mjs
 import { chromium, webkit, devices } from 'playwright';
+import { cardTab } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp } from './csp-watch.mjs';
@@ -81,6 +82,7 @@ await step('1  iPhone (WebKit): the card shows last, this and next month; this m
   const wk = await webkit.launch();
   const { page, ctx } = await signedIn(wk, devices['iPhone 13']);
   const box = page.locator('#content-months');
+  await cardTab(page, 'content');
   await box.waitFor();
   assert.deepEqual((await box.locator('.cm-row').allInnerTexts()).map((t) => t.trim()), [
     'ספטמבר: עלו 6 מתוך 6',

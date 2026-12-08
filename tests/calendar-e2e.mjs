@@ -23,6 +23,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { NOW, SUPA, emailOf, buildWorld, makeFake } from './roles-world.mjs';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { openMore } from './tabs-helper-b.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const SHOTS = process.argv[2] || null;
@@ -277,8 +278,11 @@ try {
 
   await step('the client card has "שליחת זימון" beside "הוספה ליומן", for the office only', async () => {
     const { page, ctx } = await signedIn('irit', { path: `client.html?id=${cid(6)}` });
-    await page.waitForSelector('details.cal');
+    await page.waitForSelector('details.cal', { state: 'attached' });
     await settle(page);
+    // 8.12.2026: the characterization meeting is among the facts under "עוד פרטים…".
+    await openMore(page);
+    await page.waitForSelector('details.cal');
     const meet = page.locator('details.cal').first();
     await meet.locator('summary').click();
     const link = meet.locator('a[data-guests]');
@@ -290,6 +294,7 @@ try {
     if (SHOTS) { await meet.scrollIntoViewIfNeeded(); await page.waitForTimeout(600); await page.screenshot({ path: join(SHOTS, 'irit-390-card-invite.png') }); }
     await ctx.close();
     const nadia = await signedIn('nadia', { path: `client.html?id=${cid(12)}` });
+    // Her card has no "עוד פרטים…" (only the facts of the work), the meeting stays in view.
     await nadia.page.waitForSelector('details.cal');
     assert.equal(await nadia.page.locator('details.cal a[data-guests]').count(), 0);
     await nadia.ctx.close();

@@ -96,8 +96,11 @@ export function mountTabs({ bar, panels, root = document, tabs, storeKey, first 
       for (const sel of t.parts) {
         // A part moved before carries its selector: a block drawn again (a new node where the page
         // draws it) replaces the copy already in the panel, which no longer matches the selector.
+        // A block the page no longer draws (nothing matches) is taken out of the panel too; a block that
+        // is always the same node (#tasks, a fold in the page) still matches where it was moved.
         const moved = [...p.querySelectorAll(':scope > [data-part]')].filter((n) => n.dataset.part === sel);
-        const fresh = [...root.querySelectorAll(sel)].find((n) => !p.contains(n)) || moved[0];
+        const all = [...root.querySelectorAll(sel)];
+        const fresh = all.find((n) => !p.contains(n)) || all[0] || null;
         for (const n of moved) if (n !== fresh) n.remove();
         if (!fresh) continue;
         fresh.dataset.part = sel;
@@ -126,6 +129,15 @@ export function mountTabs({ bar, panels, root = document, tabs, storeKey, first 
     }
     return false;
   }
+
+  // A block that shows itself later (it was hidden at the drawing and its data came after: the
+  // vault's form link, the old system's contracts) puts its tab in the row then, without a new drawing.
+  let soon = 0;
+  new MutationObserver((list) => {
+    if (!list.some((m) => !m.target.classList?.contains('ptab-panel') && !bar.contains(m.target))) return;
+    cancelAnimationFrame(soon);
+    soon = requestAnimationFrame(() => arrange());
+  }).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
   window.addEventListener('hashchange', () => {
     const k = fromHash();

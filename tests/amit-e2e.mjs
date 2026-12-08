@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { withClientColumns } from './fake-clients.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -200,9 +201,10 @@ for (const [tag, iphone, viewport] of [['iphone', true, null], ['1366', false, {
   await step(`Amit (${tag}): her client's card has "גישות לרשתות" and the link to the logins form, which she may make`, async () => {
     const n = await newPage(viewport || undefined, { iphone });
     await signIn(n, `client.html?id=${AMITS.id}`, 'amit@astrateg.test');
-    await n.waitForSelector('#fold-access:not([hidden])', { timeout: 15000 });
+    await n.waitForSelector('#fold-access:not([hidden])', { state: 'attached', timeout: 15000 });
     await settled(n);
-    await n.locator('#fold-access > summary').click();
+    await openTab(n, 'access');
+    await n.waitForSelector('#fold-access:not([hidden])', { timeout: 15000 });
     await n.waitForFunction(() => document.getElementById('fold-access').open);
     await n.waitForSelector('#access-link', { timeout: 15000 });
     assert.match(await n.locator('#access-link').innerText(), /קישור ללקוח למילוי פרטי הכניסה/);

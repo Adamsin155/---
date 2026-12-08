@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { clockDigits } from '../app/clocks.js';
 import { withClientColumns } from './fake-clients.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 // These steps turn the one signed-in account into another person of the team while its
 // tab stays open. In the office a role changes with a new sign-in; here the tab forgets
 // what it kept for the role before (the session's store and the frame; docs/ops.md,
@@ -338,8 +339,8 @@ assert.deepEqual(await page.evaluate(() => window.__notes), []);
 assert.equal(await page.locator('#now-live').innerText(), '');
 // The answer mark is in the client's history, in words.
 await page.goto(`${BASE}client.html?id=${gallia.id}`);
-// (The history is a closed row: opened as a person taps it; the owner, 20.10.2026.)
-await page.click('#fold-history > summary');
+// (The history is in its own tab of the card: opened as a person taps it; 8.12.2026.)
+await openTab(page, 'history');
 await page.waitForSelector('#hist-list li');
 assert.match(await page.locator('#hist-list').innerText(), /סימן\/ה שהלקוח ענה \(תהליך 7\)/);
 

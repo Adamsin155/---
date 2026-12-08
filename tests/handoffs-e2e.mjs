@@ -8,6 +8,7 @@
 // open the team page); the page clock is Tuesday 20.10.2026 11:00 in Jerusalem
 // (the card is also opened on a phone set to New York time).
 // Run: npx http-server -p 8080 -s . &  then  node tests/handoffs-e2e.mjs [outDir]
+import { showTabOf, openMore, clickTab } from './tabs-helper-a.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -334,7 +335,7 @@ await step('on a phone the prompt sits above the undo message, whose text wraps'
 const card = await newPage({ timezoneId: 'America/New_York', viewport: { width: 360, height: 780 } });
 await step('in the card: the prompt and the "העברות" line, on Israel time on any device', async () => {
   await signIn(card, `client.html?id=${cafe.id}`, IRIT.email);
-  await card.waitForSelector('#i-p05-access');
+  await showTabOf(card, '#i-p05-access'); await card.waitForSelector('#i-p05-access');
   assert.equal(await card.locator('#p05 .handoff-line').count(), 0, 'no line before the handoff');
   await card.click('label[for="i-p05-access"]');
   await card.waitForSelector('#handoff:not([hidden]) a.handoff-wa');
@@ -390,12 +391,12 @@ await step('unchecking the item takes the prompt away', async () => {
 await step('work handed over before, and closed clients: nothing to send', async () => {
   // The access was checked already: no line, no button.
   await card.goto(`${BASE}client.html?id=${old.id}`);
-  await card.waitForSelector('#i-p05-access:checked');
+  await showTabOf(card, '#i-p05-access:checked'); await card.waitForSelector('#i-p05-access:checked');
   assert.equal(await card.locator('#p05 .handoff-line').count(), 0);
   assert.equal(await card.locator('.handoff-send').count(), 0);
   // A cancelled client.
   await card.goto(`${BASE}client.html?id=${gone.id}`);
-  await card.waitForSelector('#i-p05-access');
+  await showTabOf(card, '#i-p05-access'); await card.waitForSelector('#i-p05-access');
   assert.equal(await card.locator('.handoff-line').count(), 0);
 });
 
@@ -403,7 +404,7 @@ await step('work handed over before, and closed clients: nothing to send', async
 await step('Irit approves in the card: the prompt skips her, and links the team page for Lior\'s number', async () => {
   const irit = await newPage();
   await signIn(irit, `client.html?id=${pizza.id}#p25`, IRIT.email);
-  await irit.waitForSelector('#i-p25-approved:not(:disabled)');
+  await showTabOf(irit, '#i-p25-approved:not(:disabled)'); await irit.waitForSelector('#i-p25-approved:not(:disabled)');
   await irit.click('label[for="i-p25-approved"]');
   await irit.waitForSelector('#handoff:not([hidden]) a.handoff-wa');
   const rows = irit.locator('#handoff .handoff-row');

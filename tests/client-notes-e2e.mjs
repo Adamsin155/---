@@ -9,6 +9,7 @@ import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp } from './csp-watch.mjs';
+import { openMore } from './tabs-helper-b.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8441/';
 const SHOTS = process.env.SHOTS === '1' && !!process.env.SHOTS_OUT;
@@ -38,6 +39,8 @@ async function signedIn(engine, opts) {
   await page.click('#lg-submit');
   await page.waitForSelector('#cc-head h1');
   await settle(page);
+  // 8.12.2026: the notes are among the facts folded under "עוד פרטים…".
+  await openMore(page);
   return { page, ctx };
 }
 const notesFact = (page) => page.locator('.cc-facts .fact', { has: page.locator('dt', { hasText: 'הערות' }) });

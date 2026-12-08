@@ -13,6 +13,7 @@
 //   3  Yariv on editor.html (WebKit iPhone and Chromium 1366): the dialog's refusal.
 // Screenshots (SHOTS=1) go to SHOTS_OUT, never into the repository.
 // Run: node <a static server> . 8481 &  then  BASE_URL=http://localhost:8481/ node tests/track-sync-e2e.mjs
+import { showTabOf } from './tabs-helper-a.mjs';
 import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
@@ -108,6 +109,7 @@ const toastSays = (page, re) => page.waitForFunction((s) => new RegExp(s).test(d
 async function show24(page) {
   const proc = page.locator('#p24');
   await proc.waitFor({ state: 'attached' });
+  await showTabOf(page, '#p24'); // the protocol is its own tab (app/page-tabs.js, 8.12.2026)
   const phase = proc.locator('xpath=ancestor::details[contains(@class,"phase")][1]');
   if (await phase.count() && !(await phase.evaluate((d) => d.open))) await phase.locator('summary').first().click();
   await proc.scrollIntoViewIfNeeded();
@@ -158,7 +160,10 @@ for (const [name, engine, size] of ENGINES) {
     await page.selectOption('#ct-person', '');
     assert.equal((await stats()).length, 2);
     for (const [id, want, more] of [[N, '31/48', null], [AVI, '20/42', /נדיה 8\/11 · יריב 4\/10 · סבב 2: 3\/21/]]) {
-      const card = await signedIn(engine, 'irit', db, { ...size, path: `client.html?id=${id}`, wait: '#cc-edited' });
+      const card = await signedIn(engine, 'irit', db, { ...size, path: `client.html?id=${id}`, wait: '#cc-head h1' });
+      // The edited count is folded in "עוד פרטים…" (#cc-more) since 8.12.2026: opened as a person taps it.
+      await showTabOf(card.page, '#cc-edited');
+      await card.page.waitForSelector('#cc-edited');
       const page = card.page;
       assert.equal(await text(page.locator('#cc-edited-n')), want);
       if (more) {

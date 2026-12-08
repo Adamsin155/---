@@ -8,6 +8,7 @@ import { STATIONS } from '../app/protocol.js';
 import { clientState } from '../app/protocol-logic.js';
 import { importKeys } from '../app/client-open.js';
 import { withClientColumns } from './fake-clients.mjs';
+import { openTab } from './tabs-helper-b.mjs';
 // These steps turn the one signed-in account into another person of the team while its
 // tab stays open. In the office a role changes with a new sign-in; here the tab forgets
 // what it kept for the role before (the session's store and the frame; docs/ops.md,
@@ -258,6 +259,7 @@ assert.equal(created.package_name, 'Social all in one · נטלי דדון');
 assert.deepEqual(created.deliverables, { videos: 36, graphics: 40, shoot_days: 1, collabs: 0, stories: 1, ch14: 0, monthly: 0 });
 
 // Irit's card opens on her own processes and items; the whole protocol is one explicit click away.
+await openTab(page, 'protocol'); // 8.12.2026: the processes are in the card's "פרוטוקול" tab
 await page.waitForSelector('#p11'); // (v13: 2 left the protocol)
 assert.match(await page.locator('#viewbar').innerText(), /רק התהליכים והפריטים שלך/);
 assert.equal(await page.locator('#p11').count(), 1); // hers
@@ -397,7 +399,8 @@ await page.click('#p29 .claim .btn');
 await page.waitForFunction(() => /עירית לקח/.test(document.querySelector('#p29 .claim')?.textContent || ''));
 assert.equal(db.protocol_checks.find((c) => c.client_id === created.id && c.item_key === 'p29.claim').note, 'irit');
 
-// Tasks: the form waits behind "משימה חדשה" (the owner, 20.10.2026).
+// Tasks: the form waits behind "משימה חדשה" (the owner, 20.10.2026), in its own tab since 8.12.2026.
+await openTab(page, 'tasks');
 await page.click('#task-new');
 await page.fill('#task-title', 'להזמין מאפרת לנטלי');
 await page.selectOption('#task-owner', 'lior');
@@ -446,8 +449,8 @@ assert.deepEqual([esc.owner, esc.source, esc.urgent], ['lior', 'escalation', tru
 assert.match(esc.title, /הלקוח לא מאשר את הסקריפט/);
 
 // Access vault: a working login needs a user name; the password is stored apart and shown on request only.
-// (A closed row until opened: the owner, 20.10.2026.)
-await page.click('#fold-access > summary');
+// (In its own tab of the card since 8.12.2026: opened as a person taps it.)
+await openTab(page, 'access');
 await page.click('#access-add');
 await page.waitForSelector('#dlg-access[open]');
 await page.selectOption('#acc-network', 'instagram');
@@ -480,6 +483,7 @@ assert.deepEqual([accTask.owner, accTask.urgent], ['lior', true]);
 assert.match(accTask.title, /פייסבוק|Facebook/i);
 
 // Mark a whole process: process 3 has four items, all Irit's: one "בוצע", the four folded under it (3.11.2026).
+await openTab(page, 'protocol');
 await page.evaluate(() => { document.querySelector('#p03')?.closest('details').setAttribute('open', ''); });
 await page.waitForSelector('#p03-bulk');
 assert.equal(await page.locator('#p03-bulk').innerText(), 'בוצע');
@@ -534,6 +538,7 @@ await page.fill('#ed-deliv-shoot_days', '1');
 assert.ok((await page.locator('#ed-editor option').allTextContents()).some((t) => /ניראל/.test(t)));
 await page.selectOption('#ed-editor', 'nirel');
 await page.click('#ed-submit');
+await openTab(page, 'files'); // 8.12.2026: the links row is in the card's "קבצים ודרייב" tab
 await page.waitForSelector('.cc-links a.link-chip');
 assert.equal(db.clients.find((c) => c.id === created.id).links.drive, 'https://drive.google.com/drive/folders/abc');
 assert.equal(db.clients.find((c) => c.id === created.id).editor, 'nirel');
@@ -571,7 +576,7 @@ await page.waitForSelector('#dlg-edit', { state: 'hidden' });
   const row = db.clients.find((c) => c.id === created.id);
   assert.deepEqual([row.shoot_type, row.deliverables.shoot_crew, row.deliverables.videos], [null, 'eliel', 25]);
 }
-assert.match(await page.locator('.cc-facts').innerText(), /בלי משפיענים · ליאור \+ אליאל/);
+assert.match(await page.locator('.cc-facts').first().innerText(), /בלי משפיענים · ליאור \+ אליאל/); // the head's facts (8.12.2026: the rest is under "עוד פרטים…")
 // No influencers to approve or check in the contract; Eli's steps are not there (Eliel films).
 assert.equal(await page.locator('#p17b, #p18b, #p19b').count(), 0);
 assert.equal(await page.locator('#i-p11-ok-influencers, #i-p11-influencers').count(), 0);
@@ -591,7 +596,7 @@ await page.waitForSelector('#dlg-edit', { state: 'hidden' });
 assert.equal(await page.locator('#p17b').count(), 1);
 
 // Package quantities: + saves after a short pause (in the closed row "החוזה והחבילה": the owner, 20.10.2026).
-await page.click('#fold-contract > summary');
+await openTab(page, 'contract'); // in its own tab of the card since 8.12.2026
 assert.match(await page.locator('#deliv-videos-v').innerText(), /נמסרו 0 מתוך 25/);
 await page.click('#deliv-videos-plus');
 await page.click('#deliv-videos-plus');
@@ -602,7 +607,8 @@ assert.equal(db.clients.find((c) => c.id === created.id).deliverables.done.video
 
 // Calendar: Google link with the team arriving an hour before the influencers.
 // (The office's "שליחת זימון" sits beside each Google link since 15.10.2026: tests/calendar-e2e.mjs.)
-const gcal = await page.locator('.cc-facts details.cal a:not([data-guests])').nth(1).getAttribute('href');
+// (The shoot day's menu: since 8.12.2026 the characterization meeting's is under "עוד פרטים…", after it.)
+const gcal = await page.locator('.cc-facts .fact:has(> dt:text-is("יום צילום")) details.cal a:not([data-guests])').first().getAttribute('href');
 assert.match(gcal, /dates=20261011T060000Z%2F20261011T100000Z/); // Natali: 09:00–13:00 Israel time
 
 // Extra shoot round beyond the package asks for a purchased day.
@@ -719,6 +725,7 @@ assert.equal(await page.locator('#p22 button:has-text("עצירת העריכה")
 // A task given to her shows (only hers), without the form to open tasks.
 db.client_tasks.push({ id: randomUUID(), client_id: seeded.id, title: 'לקצר את סרטון 4', owner: 'nadia', due_on: null, done_at: null, done_by_email: null, created_by_email: 'ofir@astrateg.test', created_at: hoursAgo(1), source: null, brief: null, urgent: false });
 await page.reload();
+await openTab(page, 'tasks'); // in its own tab of the card since 8.12.2026
 await page.waitForSelector('#tasks:not([hidden]) .tlist .item');
 assert.equal(await page.isHidden('#task-form'), true);
 assert.deepEqual(await page.locator('#task-list .ilabel').allInnerTexts(), ['לקצר את סרטון 4']);
@@ -917,6 +924,7 @@ assert.ok(gelatoChecks.every((c) => c.note === 'ייבוא'));
 const mob = await ctx.newPage();
 await mob.setViewportSize({ width: 360, height: 780 });
 await mob.goto(`${BASE}client.html?id=${seeded.id}`);
+await openTab(mob, 'protocol'); // 8.12.2026: the processes are in the card's "פרוטוקול" tab
 // "הצגת כל הפרוטוקול" is a choice of the tab since 9.10.2026 (docs/ops.md, section 54): a new tab starts folded.
 await mob.waitForSelector('#view-toggle');
 if (!(await mob.locator('#p06').count())) await mob.click('#view-toggle');

@@ -8,6 +8,7 @@ import { chromium, webkit, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import { NOW, SUPA, emailOf, flowWorld, makeFlowFake, cid } from './flow-world.mjs';
 import { watchCsp } from './csp-watch.mjs';
+import { showTabOf } from './tabs-helper-a.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8462/';
 const SHOTS = process.env.SHOTS === '1' && !!process.env.SHOTS_OUT;
@@ -37,7 +38,8 @@ async function signedIn(engine, opts) {
   await page.click('#lg-submit');
   await page.waitForSelector('#cc-head h1');
   await settle(page);
-  await page.locator('#fold-contract > summary').click();
+  // The contract is its own tab now (app/page-tabs.js, 8.12.2026): the tab opens it, not the row's title.
+  await showTabOf(page, '#fold-contract');
   return { page, ctx };
 }
 let passed = 0;

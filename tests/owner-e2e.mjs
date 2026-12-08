@@ -14,6 +14,7 @@
 //    screen 2 from the page head.
 //  - Everything green: "הכול לפי התוכנית". A 360px phone: no sideways scrolling, 44px targets.
 // Run: npx http-server -p 8080 -s . &  then  node tests/owner-e2e.mjs [outDir]
+import { showTabOf, openMore, clickTab } from './tabs-helper-a.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -412,7 +413,7 @@ await step('the board: this week, and 30 days', async () => {
 
 await step('the client card: three lines (the colour and why, now, next) and the timeline', async () => {
   await owner.goto(`${BASE}client.html?id=${A.id}`);
-  await owner.waitForSelector('.hhead');
+  await showTabOf(owner, '.hhead'); await owner.waitForSelector('.hhead');
   const head = owner.locator('.hhead');
   assert.equal(await head.evaluate((el) => el.classList.contains('h-red')), true);
   const lines = await head.locator('.hline').allInnerTexts();
@@ -444,6 +445,7 @@ await step('the client card: three lines (the colour and why, now, next) and the
   await listPage.close();
   assert.match(lines[2], /^הבא: אישור התסריטים · ליאור · [^]* · מחכים מהלקוח: אישור התסריטים$/);
   // The timeline: what was done (who and when), what is open, what is planned.
+  await showTabOf(owner, '#timeline'); // the timeline is in the protocol's tab (app/page-tabs.js, 8.12.2026)
   const tl = owner.locator('#timeline');
   assert.match(await tl.locator('.tl-h').first().innerText(), /בוצע\s*\d+/);
   assert.match(await tl.locator('.tl-done').innerText(), /12 · כתיבת התסריטים לשבוע הצילום|12 · כתיבת התסריטים/);
@@ -465,7 +467,7 @@ await step('the client card: three lines (the colour and why, now, next) and the
   await owner.waitForFunction(() => document.getElementById('p13')?.closest('details')?.open);
   // Imported history is marked as such; the owner sees it on the imported client.
   await owner.goto(`${BASE}client.html?id=${E.id}`);
-  await owner.waitForSelector('#timeline');
+  await showTabOf(owner, '#timeline'); await owner.waitForSelector('#timeline');
   assert.match(await owner.locator('#timeline .tl-done').innerText(), /ייבוא/);
   assert.equal(await owner.locator('.hhead').evaluate((el) => el.classList.contains('h-green')), true);
   assert.match(await owner.locator('.hhead .hline').first().innerText(), /ירוק\s*הכול לפי התוכנית/);
@@ -474,7 +476,7 @@ await step('the client card: three lines (the colour and why, now, next) and the
 
 await step('after landing, the owner\'s "לקוחות" links open the clients list (not screen 1 again)', async () => {
   await owner.goto(`${BASE}client.html?id=${B.id}`);
-  await owner.waitForSelector('.hhead');
+  await showTabOf(owner, '.hhead'); await owner.waitForSelector('.hhead');
   await owner.click('#side-clients');
   await owner.waitForSelector('#view-mine:not([hidden]), #view-clients:not([hidden])');
   await owner.waitForTimeout(300);
@@ -675,7 +677,7 @@ await step('a 360px phone: no sideways scrolling, 44px targets, on both screens'
   assert.ok(rowH.length > 8 && rowH.every((x) => x >= 44), JSON.stringify(rowH));
   await shot(phone, 'owner-07-phone-screen2');
   await phone.goto(`${BASE}client.html?id=${B.id}`);
-  await phone.waitForSelector('.hhead');
+  await showTabOf(phone, '.hhead'); await phone.waitForSelector('.hhead');
   assert.ok(await noHScroll(phone), 'the card scrolls sideways at 360px');
   await shot(phone, 'owner-08-phone-card');
   // The whole team's table, as the owner sees it on a phone.

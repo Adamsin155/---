@@ -11,6 +11,7 @@
 //     does the day-before check (15) and takes a client's request (her section 17)
 //     through to "לעדכן את הלקוח".
 // Run: npx http-server -p 8123 -s . &  then  BASE_URL=http://localhost:8123/ node tests/intake-e2e.mjs [outDir]
+import { showTabOf } from './tabs-helper-a.mjs';
 import { chromium, webkit } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -721,6 +722,7 @@ await step('Irit\'s card for a client: the request and the shoot-day screens are
   // Process 14 (still running) links to the daily follow-up. Since protocol v8 it is a daily follow-up
   // and never late, so its phase is no longer opened by a lateness of its own: open the phase.
   await irit.waitForSelector('#p14', { state: 'attached' });
+  await showTabOf(irit, '#p14'); // the protocol is its own tab (app/page-tabs.js, 8.12.2026)
   if (!await irit.locator('#p14 a.ik-go').isVisible()) await irit.locator('details.phase:has(#p14) > summary').click();
   await irit.waitForSelector('#p14 a.ik-go');
   assert.equal(await irit.locator('#p14 a.ik-go').innerText(), 'מעקב לפני צילום'); // no blockers since 5.11.2026

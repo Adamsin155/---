@@ -8,6 +8,7 @@
 // the scene helpers are those of tests/production-e2e.mjs; the rings are computed from the
 // fake database with the reminder rules themselves (app/reminder-engine.js).
 // Run: npx http-server -p 8394 -s -c-1 . &  then  BASE_URL=http://localhost:8394/ node tests/editor-report-to-e2e.mjs [outDir]
+import { showTabOf } from './tabs-helper-a.mjs';
 import { chromium, webkit, devices } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -580,7 +581,8 @@ for (const [w, h] of [[390, 844], [1280, 900]]) {
     await page.waitForFunction(() => !document.querySelector('#dlg-edit[open]'));
     await page.waitForTimeout(300);
     assert.deepEqual(db.clients.find((c) => c.id === S.id).deliverables.shoot_plan, { 2: 'natali' });
-    if (!(await page.locator('#fold-contract').evaluate((d) => d.open))) await page.click('#fold-contract > summary');
+    // The contract is its own tab now (app/page-tabs.js, 8.12.2026): the tab opens it.
+    await showTabOf(page, '#fold-contract');
     const days = await page.locator('.shoot-day').allInnerTexts();
     assert.equal(days.length, 2);
     assert.match(days[0], /יום 1 · דניס, מישל וסמיון/);

@@ -71,13 +71,13 @@ async function run(name, engine, opts) {
     await page.fill('#lg-pass', 'correct-horse');
     await page.click('#lg-submit');
     await page.waitForSelector('#btn-edit');
-    // The contract's row is closed: opened as a person taps it.
+    // The contract is in its tab ("חוזה ומסמכים", 8.12.2026): opened as a person taps it.
     // The card is drawn again once its documents are read: tap after that.
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(500);
-    const fold = page.locator('details.cc-fold:has(#cd-side-add) > summary');
-    await fold.scrollIntoViewIfNeeded();
-    await (opts.device ? fold.tap() : fold.click());
+    const tabBtn = page.locator('#tabbtn-contract');
+    await tabBtn.scrollIntoViewIfNeeded();
+    await (opts.device ? tabBtn.tap() : tabBtn.click());
     const add = page.locator('#cd-side-add');
     await add.waitFor();
     await add.scrollIntoViewIfNeeded();

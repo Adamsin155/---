@@ -9,6 +9,7 @@
 // tests/sql/rls.test.mjs.) The page clock is Tuesday 20.10.2026 10:00 in Jerusalem.
 // Run: npx http-server -p 8080 -s . &  then  node tests/rls-e2e.mjs [outDir]
 import { openCardFolds } from './open-folds.mjs';
+import { tabOf, tabIfThere, moreFacts } from './tabs-helper-c.mjs';
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
@@ -290,8 +291,11 @@ await step('on a phone the notice fits the screen and its link is a full-size ta
 
 await step('her own client opens as before: a check is saved in her name, and pausing the edit tells Lior and Ofir', async () => {
   await nadia.goto(`${BASE}client.html?id=${ron.id}`);
+  await tabOf(nadia.locator('#i-p22-received'));
   await nadia.waitForSelector('#i-p22-received');
+  await tabIfThere(nadia.locator('#access'));
   assert.equal(await nadia.isHidden('#access'), true); // no vault flag
+  await tabOf(nadia.locator('#i-p22-received'));
   // The office's columns never reach her (20260930210000_hardening.sql): not the client's phone, not the notes.
   const card = await text(nadia, '#cc-head');
   assert.doesNotMatch(card, /050-7654321|הערה של המשרד/);
@@ -350,8 +354,10 @@ await step('Nirel opens a Natali client she does not edit, without its logins; h
   await signIn(nirel, `client.html?id=${natOther.id}`, 'nirel');
   await nirel.waitForSelector('#cc-head h1, #cc-head .cc-name, #phases');
   assert.match(await text(nirel, '#cc-head'), /בוטיק נטלי/);
+  await tabIfThere(nirel.locator('#access'));
   assert.equal(await nirel.isHidden('#access'), true);
   await nirel.goto(`${BASE}client.html?id=${natEdit.id}`);
+  await tabOf(nirel.locator('#access .access-row'));
   await nirel.waitForSelector('#access:not([hidden]) .access-row');
   assert.equal(await nirel.locator('#access .access-row').count(), 1);
   await nirel.click('#access .access-row button:has-text("הצגת סיסמה")');
@@ -365,10 +371,12 @@ await step('Nirel opens a Natali client she does not edit, without its logins; h
   db.client_tasks.push(task('nirel'));
   await nirel.goto(`${BASE}client.html?id=${natOther.id}`);
   await nirel.waitForFunction(() => /גרפיקה לסטורי \(nirel\)/.test(document.querySelector('#tasks:not([hidden])')?.textContent || ''));
+  await tabIfThere(nirel.locator('#access'));
   assert.equal(await nirel.isHidden('#access'), true);
   // A brief Ofir opened for her there: now the client is assigned to her, and its logins show.
   db.client_tasks.push(task('ofir'));
   await nirel.reload();
+  await tabOf(nirel.locator('#access .access-row'));
   await nirel.waitForSelector('#access:not([hidden]) .access-row');
   db.client_tasks = db.client_tasks.filter((t) => t.client_id !== natOther.id);
   await nirel.context().close();
@@ -395,9 +403,11 @@ await step('the office sees every client and its vault; a wrong link says "הל�
   await irit.waitForSelector('.crow');
   assert.equal(await irit.locator('.crow').count(), db.clients.filter((c) => c.status === 'active').length);
   await irit.goto(`${BASE}client.html?id=${ron.id}`);
+  await moreFacts(irit);
   await irit.waitForSelector('.cc-notes');
   assert.match(await text(irit, '#cc-head'), /050-7654321[^]*הערה של המשרד: לקוח רגיש למחיר/);
   await irit.goto(`${BASE}client.html?id=${pizza.id}`);
+  await tabOf(irit.locator('#access .access-row'));
   await irit.waitForSelector('#access:not([hidden]) .access-row');
   await irit.goto(`${BASE}client.html?id=${randomUUID()}`);
   await irit.waitForSelector('.state.no-access');

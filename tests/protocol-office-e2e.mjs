@@ -5,6 +5,7 @@
 // Run: npx http-server -p 8080 . &  then  node tests/protocol-office-e2e.mjs [outDir]
 import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
+import { tabOf, tabIfThere } from './tabs-helper-c.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { applicableProcesses } from '../app/protocol-logic.js';
@@ -852,8 +853,11 @@ await page.waitForSelector('#p09');
 // 27 too: Ilai's "קיבלתי" on the final versions closes the editing (protocol v5). Not 6: Ofir's since 28.10.2026.
 assert.deepEqual(await page.locator('.proc').evaluateAll((els) => els.map((e) => e.id)), ['p07', 'p07b', 'p09', 'p23', 'p23b', 'p27', 'p28', 'p29', 'p29b', 'r2-p27', 'r2-p28', 'r2-p29', 'r2-p29b']); // 29ב: his final check (protocol v10)
 for (const sel of ['#btn-edit', '#view-toggle', '.deliv', '.status-note', '.round-add', '.round-head button', '#task-form:not([hidden])']) assert.equal(await page.locator(sel).count(), 0, sel);
+await tabIfThere(page.locator('#access'));
 assert.equal(await page.isHidden('#access'), true); // the vault is not his in this fake
+await tabIfThere(page.locator('#history'));
 assert.equal(await page.isHidden('#history'), true);
+await tabOf(page.locator('#p09'));
 // Nothing of process 6 is his, not even a line of it (the check and the pages are Ofir's since 28.10.2026).
 assert.equal(await page.locator('#p06, #i-p06-verified, #i-p06-name').count(), 0);
 // (His items of 9 may be one "בוצע" since 3.11.2026: the row is in the fold under it.)
@@ -908,6 +912,7 @@ assert.ok(await page.locator('.viewbar .chip').count() >= 10, 'highlight anyone'
 // Irit (office): her card opens on hers; a link to someone else's process shows the whole protocol.
 db.staff[0].person = 'irit'; await newRole(page);
 await page.goto(`${BASE}client.html?id=${fresh.id}`);
+await tabOf(page.locator('#view-toggle'));
 await page.waitForSelector('#view-toggle');
 assert.equal(await page.innerText('#view-toggle'), 'הצגת כל הפרוטוקול');
 assert.equal(await page.locator('#p06').count(), 0); // Ofir's (Ilai's until 28.10.2026)
