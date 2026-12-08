@@ -196,6 +196,8 @@ for (const size of SIZES) {
         ? await browser.newContext({ ...size.device, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' })
         : await browser.newContext({ locale: 'he-IL', timezoneId: 'Asia/Jerusalem', viewport: { width: size.width, height: size.phone ? 844 : 900 }, isMobile: size.phone, hasTouch: size.phone });
       await ctx.clock.install({ time: NOW });
+      // UI=compact | classic: that design on this device whoever signs in (app/ui-preview.js).
+      if (process.env.UI) await ctx.addInitScript((v) => { try { localStorage.setItem('astrateg.ui.force', v); } catch { /* none */ } }, process.env.UI);
       await ctx.route(`${SUPA}/**`, async (r) => (await extra(r)) ?? fake.route(r));
       await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));
       const page = await ctx.newPage();
