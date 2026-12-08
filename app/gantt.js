@@ -383,7 +383,7 @@ async function renderSide() {
     const q = $('gt-side-q').value.trim().toLowerCase();
     const shown = list.filter((c) => !q || name(c).toLowerCase().includes(q) || c.id === client.id);
     $('gt-side-list').replaceChildren(...shown.map((c) => h('li', {},
-      h('a', { class: 'gt-side-c', href: href(c), 'aria-current': c.id === client.id ? 'page' : null }, name(c)))));
+      h('a', { class: 'gt-side-c', href: href(c), title: name(c), 'aria-current': c.id === client.id ? 'page' : null }, name(c)))));
   };
   $('gt-side-q').oninput = draw;
   draw();

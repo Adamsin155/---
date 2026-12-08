@@ -149,8 +149,8 @@
 .cp-new { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .cp-views { padding: 4px; gap: 2px; background: var(--ds-ground); }
 .cp-view { min-width: 64px; min-height: 40px; padding: 6px 16px; font-size: 14px; }
-.cp-arrow { inline-size: 40px; block-size: 40px; background: var(--ds-ground); }
-.cp-today { min-height: 40px; }
+.cp-arrow { inline-size: 44px; block-size: 44px; background: var(--ds-ground); }
+.cp-today { min-height: 44px; }
 .cp-title { font-size: 18px; }
 .cp-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .cp-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ds-ink-2); }
