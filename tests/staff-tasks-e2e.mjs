@@ -225,7 +225,10 @@ try {
 
   await step('Irit: "משימות לעובדים" right under the "now" bar, with "שליחת נודניק" and nothing open yet', async () => {
     await irit.locator(`${CARD}:not([hidden])`).waitFor();
-    assert.deepEqual(await irit.evaluate(() => [...document.querySelectorAll('#view-mine > *')].slice(0, 4).map((e) => e.id)), ['now-bar', 'staff-tasks-card', 'staff-notes-card', 'deals-card']);
+    // "המשימות שלי" in tabs (app/page-tabs.js, 8.12.2026): the work tab starts with the "now" bar and this card;
+    // the notes to the staff and Stav's deals are each in a tab of their own beside it.
+    assert.deepEqual(await irit.evaluate(() => [...document.querySelectorAll('#tab-mwork > *')].slice(0, 2).map((e) => e.id)), ['now-bar', 'staff-tasks-card']);
+    assert.deepEqual(await irit.evaluate(() => ['staff-notes-card', 'deals-card'].map((id) => document.getElementById(id).closest('.ptab-panel')?.id)), ['tab-mnotes', 'tab-mdeals']);
     assert.equal(await text(irit, `${CARD} h2`), 'משימות לעובדים');
     assert.equal(await text(irit, '#st-new'), 'שליחת נודניק');
     assert.match(await text(irit, CARD), /אין נודניקים פתוחים ששלחת\./);

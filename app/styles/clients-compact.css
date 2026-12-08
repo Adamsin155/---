@@ -42,6 +42,7 @@
 #mine-panels > .ptab-panel > [hidden] { display: none; }
 /* "באיחור" is the same panel with the late list alone: no counts, no tabs, only the work tab's list. */
 #view-mine.is-late > :is(#mine-count, #mine-tabs) { display: none !important; }
+#view-mine.is-late > #mine-panels { display: block !important; }
 #view-mine.is-late #mine-panels > .ptab-panel { display: none !important; }
 #view-mine.is-late #mine-panels > #tab-mwork { display: grid !important; }
 #view-mine.is-late #tab-mwork > :not(#mine-list) { display: none !important; }
@@ -175,3 +176,9 @@
 #tab-mwork > .now-bar .now-body > .now-client { flex: 1 1 100%; min-height: 0; }
 #tab-mwork > .now-bar .now-body > :not(.now-client) { flex: 0 1 auto; min-width: 0; margin-top: 0; }
 #tab-mwork > .now-bar .now-body > .now-acts, #tab-mwork > .now-bar .now-body > .now-nophone { flex-basis: 100%; }
+
+/* The page's own tabs on a narrow phone: "באיחור" keeps its number inside (it spilled at 320–360px). */
+@media (max-width: 760px) {
+  .pr-app > .tabs:not(.tabs-scroll) > .tab-late { flex: none; padding-inline: 8px; }
+}
+#mine-list .wc.pc > .wlist .wrow > .wlabel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-overflow: ellipsis; }
