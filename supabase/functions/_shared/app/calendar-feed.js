@@ -11,7 +11,8 @@
 //   - shoot days (the main one and every round's): Lior, Eli, Irit, and the owner's
 //     overview. Eli only in his window: 7 days back to 30 ahead, in Israel days;
 //   - characterization meetings: whoever characterizes (Ofir by default), and the owner;
-//   - the Zoom that approves the scripts (13, `p13.zoomat`): Lior;
+//   - the Zoom that approves the scripts (13, `p13.zoomat`): Lior, and Omer (9.12.2026);
+//   - Omer (9.12.2026, the clients' desk): every client's characterization meeting and Zoom (ZOOM_PEOPLE);
 //   - the due time of each open process that has an open item of theirs (the
 //     editors' editing and closing, Ofir's quality control, Ilai's graphics…),
 //     except the meeting and the shoot day themselves; a process waiting on the
@@ -54,7 +55,10 @@ export const SHOOT_PEOPLE = new Set(['lior', 'eli', 'irit', OWNER]);
 export const ADDRESS_ON_SHOOT = new Set(['eli', 'lior', 'irit']);
 export const ADDRESS_ON_MEETING = new Set(['ofir', 'lior', 'amit']); // Amit since 17.11.2026 (she runs meetings too)
 // Amit too since 17.11.2026: she shares the characterization of every client with Ofir (CHAR_PAIR).
-const OFFICE = new Set([OWNER, 'irit', 'lior', 'ofir', 'ilai', 'amit', 'nadia', 'anna']);
+const OFFICE = new Set([OWNER, 'irit', 'lior', 'ofir', 'ilai', 'amit', 'nadia', 'anna', 'omer']);
+// Who sees every client's meetings with the client (the characterization and the scripts' Zoom): Omer
+// (the owner, 9.12.2026: "the Zoom meetings with clients"; app/manager-rules.js CLIENT_DESK).
+export const ZOOM_PEOPLE = new Set(['omer']);
 export const PAST_DAYS = 30;
 export const AHEAD_DAYS = 180;
 export const ELI_BACK = 7;
@@ -129,7 +133,7 @@ export function feedEvents({ person, clients = [], checks = {}, tasks = [], now 
     const characterizer = characterizerOf(c);
     // Ofir and Amit share the characterization (17.11.2026): each sees the other's meetings too.
     const pair = CHAR_PAIR.includes(person) && CHAR_PAIR.includes(characterizer);
-    if (inRange(charAt) && (isOwner || person === characterizer || pair)) {
+    if (inRange(charAt) && (isOwner || person === characterizer || pair || ZOOM_PEOPLE.has(person))) {
       out.push({
         uid: `char-${c.id}@astrateg`, kind: 'char', client: c.id, title: `פגישת אפיון · ${c.name}`, start: charAt, minutes: 120,
         location: ADDRESS_ON_MEETING.has(person) ? c.address || '' : '',
@@ -172,7 +176,7 @@ export function feedEvents({ person, clients = [], checks = {}, tasks = [], now 
       // status page: p13.zoom 'na', docs/ops.md section 17).
       const zoom = cs[`${x.pre}p13.zoomat`];
       const zoomAt = zoom?.state === 'done' && cs[`${x.pre}p13.zoom`]?.state !== 'na' ? parseDate(zoom.note) : null;
-      if (person === 'lior' && inRange(zoomAt)) {
+      if ((person === 'lior' || ZOOM_PEOPLE.has(person)) && inRange(zoomAt)) {
         out.push({
           uid: `zoom-${c.id}-${x.n}@astrateg`, kind: 'zoom', client: c.id, title: `זום לאישור התסריטים${round} · ${c.name}`, start: zoomAt, minutes: 60,
           description: `כרטיס הלקוח: ${cardUrl(site, c.id, `#${x.pid}p13`)}`, changedAt: zoom.at,

@@ -18,7 +18,8 @@ const baseOf = (procId) => String(procId).replace(/^r\d+-/, '');
 // The scripts page (scripts.html): Lior's and the owner's (`me` null is the owner;
 // undefined: not known, so not offered). Others reach it by a grant, from the card.
 // (A person the protocol does not know also has `me` null, but not the office's scope.)
-export const writesScripts = (me, scope = 'office') => (me === null && scope === 'office') || me === 'lior';
+// Omer since 9.12.2026 (the owner: all the scripts; public.can_manage_scripts()).
+export const writesScripts = (me, scope = 'office') => (me === null && scope === 'office') || me === 'lior' || me === 'omer';
 export const scriptsHref = (clientId, round = 1) => `scripts.html?id=${enc(clientId)}${round > 1 ? `&round=${round}` : ''}`;
 
 // The characterization, read-only (intake.html shows it so to whoever makes graphics

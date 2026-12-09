@@ -90,7 +90,7 @@ let readMode = false;        // the read-only view (no tabs, nothing to save)
 
 const clean = (v) => String(v ?? '').trim();
 // The scripts page (scripts.html) is Lior's and the owner's (others by a grant there).
-const writesScripts = () => me === null || me === 'lior';
+const writesScripts = () => me === null || me === 'lior' || me === 'omer'; // Omer since 9.12.2026
 const scriptsHref = () => `scripts.html?id=${encodeURIComponent(id)}${round > 1 ? `&round=${round}` : ''}`;
 const fromScripts = params.get('from') === 'scripts';
 const pre = () => (round > 1 ? `r${round}.` : '');

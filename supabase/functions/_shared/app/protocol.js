@@ -260,6 +260,11 @@ export const PEOPLE = {
   // (the contact, the business, ח.פ, phone, email, the monthly and the whole contract's amount with
   // VAT). Not part of the client protocol (no items, no clients, no tasks): `bookkeeper`, as `makeup`.
   gal: { key: 'gal', name: 'גל', role: 'מנהלת חשבונות', bookkeeper: true },
+  // Omer (the owner, 9.12.2026; docs/ops.md, section 161): the clients and their cards, the contracts with
+  // their prices (the builder, the sent quotes, editing an unsigned one), the characterizations, the
+  // scripts and the Zoom meetings with clients. No item of the protocol is his (no reminders, SILENT_PEOPLE),
+  // no vault, no income, no payments, no manager or team screen (CLIENT_DESK in app/manager-rules.js).
+  omer: { key: 'omer', name: 'עומר', role: 'לקוחות, חוזים, אפיונים ותסריטים' },
   // Until Ofir assigns an editor, editing items belong to "the assigned editor".
   editor: { key: 'editor', name: 'העורך המשויך', role: 'עד ששויך עורך' },
 };
@@ -297,7 +302,8 @@ export const answersFor = (owners = []) => (CHAR_PAIR.includes(owners[0]) ? owne
 // no line in the owners' 19:00 table, and nobody is reminded instead when his own work is late
 // (app/reminder-engine.js, app/day-summary.js). Nor is anyone offered to give them a task.
 // Gal, the bookkeeper (16.11.2026): nothing to be told of; her screen is a list to look at.
-export const SILENT_PEOPLE = ['shiel', 'gal'];
+// Omer (9.12.2026): no protocol reminders or nags (the owner).
+export const SILENT_PEOPLE = ['shiel', 'gal', 'omer'];
 export const isSilent = (person) => SILENT_PEOPLE.includes(person);
 
 // What each person sees when they sign in. 'office': their own work first, plus
@@ -306,7 +312,7 @@ export const isSilent = (person) => SILENT_PEOPLE.includes(person);
 // deals (no client is theirs). 'makeup': only makeup.html, Natali's shoot days (Tal, 15.11.2026).
 // 'bookkeeper': only bookkeeper.html, the active clients for invoices (Gal, 16.11.2026).
 // The owner (no person) sees the office.
-export const SCOPE = { irit: 'office', lior: 'office', ofir: 'office', ilai: 'own', nirel: 'own', nadia: 'office', yariv: 'own', anna: 'office', eli: 'own', amit: 'own', shiel: 'own', stav: 'sales', amos: 'sales', tal: 'makeup', gal: 'bookkeeper' };
+export const SCOPE = { irit: 'office', lior: 'office', ofir: 'office', ilai: 'own', nirel: 'own', nadia: 'office', yariv: 'own', anna: 'office', eli: 'own', amit: 'own', shiel: 'own', stav: 'sales', amos: 'sales', tal: 'makeup', gal: 'bookkeeper', omer: 'office' };
 export const scopeOf = (person) => (person ? SCOPE[person] || 'own' : 'office');
 export const isSales = (person) => !!PEOPLE[person]?.sales;
 // The field sales who see which days are taken by shoot days on "יומן" (Lior's request,

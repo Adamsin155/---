@@ -46,7 +46,7 @@ import { mountCalendar } from './calendar-card.js';
 import { ilaiSection, coveredByCard } from './ilai-card.js';
 import { accessPanel, watchAccess, isAccessCard } from './access-check-ui.js';
 import { landingNow, officeLinks } from './office-ui.js';
-import { hasProfiles, modeOf } from './manager-rules.js';
+import { hasProfiles, modeOf, isClientDesk } from './manager-rules.js';
 import { profileOf, managerTabs, opensClients, writesChar, listsAllClients } from './shell-rules.js';
 // The signed contract's file in "לקוח חדש" (27.10.2026); the upload itself (app/files-ui.js) loads only when one is chosen.
 import { CONTRACT_KIND, CONTRACT_LABEL, MANUAL_CONTRACT_NOTE, contractFileProblem } from './contract-file.js';
@@ -132,6 +132,10 @@ const viewOfHash = () => { const v = location.hash.slice(1); return v === 'team'
 const hashOfView = (v) => (v === 'mine' && managing ? 'team' : v);
 // A tab of the manager profile is not offered in the personal one.
 const managerTab = (t) => personal && managerTabs({ me, scope, error: viewerError }).includes(t);
+// Omer, the clients' desk (9.12.2026; app/manager-rules.js CLIENT_DESK): the clients list only. No
+// "המשימות שלי" (no item of the protocol is his), no team list, daily review or performance.
+const desk = () => isClientDesk({ me, scope, error: viewerError });
+const homeView = () => (desk() ? 'clients' : 'mine');
 let clientFilter = 'active';
 // "בלי גישות" (the owner, 21.10.2026): the clients with no login in the vault at all. The set of clients
 // that have one, read once for the office (statuses only, never a secret); null until read or when not readable.
@@ -413,11 +417,13 @@ function renderMe() {
 function applyScope() {
   const own = scope === 'own';
   document.documentElement.dataset.scope = scope;
-  $('tab-control').hidden = own || managerTab('control');
+  $('tab-control').hidden = own || managerTab('control') || desk();
   // Everyone sees their own row of screen 4 (decision 22); 'own' roles only that.
-  $('tab-performance').hidden = (own && !me) || managerTab('performance');
+  $('tab-performance').hidden = (own && !me) || managerTab('performance') || desk();
+  $('tab-mine').hidden = desk();
+  if (desk()) $('tab-late').hidden = true;
   $('tab-performance').textContent = own ? 'הנתונים שלי' : 'ביצועים';
-  $('btn-new').hidden = !opensClients({ me, scope, error: viewerError }); // the owners, Irit, Lior and Ofir (27.10.2026)
+  $('btn-new').hidden = desk() || !opensClients({ me, scope, error: viewerError }); // the owners, Irit, Lior and Ofir (27.10.2026)
   $('cta-char').hidden = !writesChar({ me, scope, error: viewerError }); // "אפיון חדש": the same four (27.10.2026)
   $('tab-clients').textContent = own && !listsAllClients(me) ? 'הלקוחות שלי' : 'לקוחות';
   $('tab-mine').textContent = managing || (!me && !personal) ? 'עבודת הצוות' : 'המשימות שלי';
@@ -478,7 +484,7 @@ function setView(v, focus = false) {
   // decides whether that tab is there to open. (While a built view stands, it is up to date.)
   if (!fresh.size) syncLateTab();
   keepMine(view);
-  view = tabsShown().includes(v) ? v : 'mine';
+  view = tabsShown().includes(v) ? v : homeView();
   if (view === 'late') lateStays = true;
   // The pressed tab and its panel first: the tap is answered before anything is built.
   for (const t of TABS) {
@@ -1730,7 +1736,7 @@ new MutationObserver(() => dressCards()).observe($('app'), { childList: true, su
 // reminders and the owners' table), and each counted line that sits in "באיחור" (a line
 // is one thing to do, so it counts once, whatever its own number).
 const flowOfMe = (now = new Date()) => (me && !viewerError ? once('flow', () => joinDecisions(flowLines({ viewer: { me, scope, error: viewerError }, clients, checks, stateOf, tasks, reviews, extra: flowExtra, now }))) : []);
-const hasLateTab = () => !!me && !viewerError && !managing;
+const hasLateTab = () => !!me && !viewerError && !managing && !desk();
 function lateOfMe(flow = flowOfMe()) {
   const lines = flow.filter((f) => f.bucket === 'overdue');
   const items = lateState().items(me);
@@ -3718,7 +3724,7 @@ mountSession(async (staff) => {
   // The top bar folds away on phones: the page head keeps a way in to the messages.
   $('nav-messages').hidden = $('cta-messages').hidden = !canSendMessages(viewer) || viewer.me === 'irit'; // off for Irit since 9.11.2026
   // Before the shoot day and client requests (prep.html): the office's.
-  $('nav-prep').hidden = $('cta-prep').hidden = scope !== 'office' || !!viewerError;
+  $('nav-prep').hidden = $('cta-prep').hidden = scope !== 'office' || !!viewerError || desk();
   // Always land on the signed-in person's own list; the owner lands on the whole team.
   minePerson = scope === 'own' ? me : me || '';
   syncProfile();
@@ -3749,7 +3755,7 @@ mountSession(async (staff) => {
   // "לקוחות שלא מחוברים ל־Metricool" moved to the Gantt index (gantt.html; the owner,
   // 20.10.2026): Ilai's own list keeps one line of Metricool problems (app/mine-metricool.js).
   const fromHash = viewOfHash();
-  view = tabsShown().includes(fromHash) ? fromHash : 'mine';
+  view = tabsShown().includes(fromHash) ? fromHash : homeView();
   await load();
   // "באיחור" (#late) is known only once the rows are here: asked for now, and it falls back to the list when nothing is late.
   setView(fromHash === 'late' ? 'late' : view);

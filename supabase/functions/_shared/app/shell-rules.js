@@ -14,7 +14,7 @@ import { PEOPLE, isSales, isMakeup, isBookkeeper, seesShootDaysOnly } from './pr
 import { isOwnerView, canManageTeam } from './team-rules.js';
 import { canAsk } from './ask-logic.js';
 import {
-  isManager, hasProfiles, canSeeTable, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL,
+  isManager, hasProfiles, canSeeTable, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL, isClientDesk,
 } from './manager-rules.js';
 
 const known = (v) => !!v && !v.error;
@@ -40,7 +40,7 @@ export const opensClients = (v) => known(v) && v.scope === 'office' && (!v.me ||
 // one): the owners, Irit, Lior and Ofir. public.characterizations is the office's to write.
 // Shiel (9.11.2026) runs the meetings and is not the office: he writes the form too, on his own
 // screens (MEETING_PEOPLE), and so does Amit (15.11.2026). (Noam did too, from 1.11 until she left on 10.11.2026.)
-export const CHAR_WRITERS = ['irit', 'lior', 'ofir', 'amit', 'shiel', 'nadia', 'anna']; // Shiel since 9.11.2026, Amit since 15.11.2026
+export const CHAR_WRITERS = ['irit', 'lior', 'ofir', 'amit', 'shiel', 'nadia', 'anna', 'omer']; // Omer since 9.12.2026 // Shiel since 9.11.2026, Amit since 15.11.2026
 // Outside the office, who runs the characterization meeting itself: the end of the meeting and
 // its form (process 4, intake.html#end and #form) on the clients whose work is theirs.
 export const MEETING_PEOPLE = ['amit', 'shiel']; // Amit (15.11.2026); Shiel (9.11.2026): characterizations only
@@ -78,6 +78,16 @@ export function officeScreens(viewer) {
 export const QUOTE_LABEL = 'הצעה חדשה והכנת חוזה';
 export const MAKEUP_ITEM = { id: 'makeup', href: 'makeup.html', label: 'הימים שלי עם נטלי' };
 export const BOOKKEEPER_ITEM = { id: 'bookkeeper', href: 'bookkeeper.html', label: 'לקוחות לחשבוניות' };
+// Omer's menu (the owner, 9.12.2026): the clients, the builder, the sent quotes and the calendar (his
+// clients' Zoom meetings). No "המשימות שלי": no item of the protocol is his. The scripts and the
+// characterization open from each client's card (they are a client's, no list of their own).
+export const DESK_HOME = 'clients.html#clients';
+export const DESK_MENU = [
+  { id: 'clients', href: DESK_HOME, label: 'לקוחות' },
+  { id: 'quote', href: 'index.html', label: QUOTE_LABEL, short: 'הצעה וחוזה' },
+  { id: 'quotes', href: 'quotes.html', label: 'הצעות שנשלחו' },
+  { id: 'calendar', href: 'calendar.html', label: 'יומן' },
+];
 const ASK_ITEM = { id: 'ask', href: 'ask.html', label: 'שאלו את המערכת', short: 'שאלו' };
 // Every screen this person may open, in the menu's order. The owners, Irit, Ofir and
 // Lior see this list in two parts, one profile at a time: profileMenu below.
@@ -93,6 +103,8 @@ export function menuOf(viewer) {
   if (known(viewer) && isMakeup(me)) return [MAKEUP_ITEM];
   // The bookkeeper (16.11.2026; docs/ops.md, section 137): her one screen, and nothing else.
   if (known(viewer) && isBookkeeper(me)) return [BOOKKEEPER_ITEM];
+  // Omer, the clients' desk (9.12.2026; docs/ops.md, section 161): his own short menu, and nothing else.
+  if (isClientDesk(viewer)) return [...DESK_MENU];
   const list = [{ id: 'mine', href: MODES.mine.href, label: MODES.mine.label }];
   if (!known(viewer)) return list; // not identified: nothing is assumed
   const office = officeOf(viewer);
@@ -159,6 +171,7 @@ export const homeLink = (viewer) => (known(viewer) && isSales(viewer.me)
   ? { href: 'deal.html', label: 'מעבר לעסקה חדשה' }
   : known(viewer) && isMakeup(viewer.me) ? { href: 'makeup.html', label: 'מעבר לימים שלי עם נטלי' }
   : known(viewer) && isBookkeeper(viewer.me) ? { href: 'bookkeeper.html', label: 'מעבר ללקוחות לחשבוניות' }
+  : isClientDesk(viewer) ? { href: DESK_HOME, label: 'מעבר ללקוחות' }
     : { href: MODES.mine.href, label: 'מעבר להמשימות שלי' });
 
 // The person's home: the one answer to "where does this person start" (the owner's rule,
@@ -370,7 +383,7 @@ export function inMenu(items, pathname, hash = '') {
 // the initials are the first two letters of the name.
 export const AVATAR_FILL = {
   irit: '#FAD4DF', lior: '#D6E6FB', ofir: '#E3DBFC', ilai: '#D5F0E1', nadia: '#FDE9C4', yariv: '#D9F0F4',
-  anna: '#F4DCF6', eli: '#E6E9C9', stav: '#FFE0CC', nirel: '#DDE3FA', amos: '#E9DCCB', noam: '#D4EEF0', amit: '#D3EBDF', shiel: '#F3E3D3', editor: '#E4E8F3',
+  anna: '#F4DCF6', eli: '#E6E9C9', stav: '#FFE0CC', nirel: '#DDE3FA', amos: '#E9DCCB', noam: '#D4EEF0', amit: '#D3EBDF', shiel: '#F3E3D3', omer: '#DCE9F7', editor: '#E4E8F3',
 };
 export const avatarFill = (person) => AVATAR_FILL[person] || '#E4E8F3';
 export const initialsOf = (name) => [...String(name || '').trim()].filter((c) => /\S/.test(c)).slice(0, 2).join('');
