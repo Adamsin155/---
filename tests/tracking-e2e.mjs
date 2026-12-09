@@ -121,9 +121,14 @@ async function numbers(page) {
   assert.equal(ids.length, 5, 'five clients in work; the ended one is not here');
   assert.ok(!ids.includes(ENDED));
   assert.equal(await text(page.locator('#ct-count')), '5 לקוחות');
-  // The order: by the client's name (Hebrew first, then Latin, as the clients list).
+  // The order: the clients still in work by the client's name (Hebrew first, then Latin, as the
+  // clients list); then, under "סיימו · לקוח אחד", the finished one (the owner, 9.12.2026).
   const labels = await page.locator('#ct-body tr[data-id] td:first-child a').allInnerTexts();
-  assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'he')));
+  const open = labels.slice(0, -1);
+  assert.deepEqual(open, [...open].sort((a, b) => a.localeCompare(b, 'he')));
+  assert.equal(ids.at(-1), DANA, 'קפה דנה finished everything: at the foot');
+  assert.equal(await text(page.locator('#ct-body tr.ct-sep')), 'סיימו · לקוח אחד');
+  assert.equal(await page.locator('#ct-body tr.ct-sep + tr').getAttribute('data-id'), DANA);
   // קפה דנה: all done, three ✓.
   assert.equal(await page.locator(`#ct-${DANA} .ct-ok`).count(), 3);
   assert.match(await text(cell(page, DANA, 2)), /36 \/ 36/);

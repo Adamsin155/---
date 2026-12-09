@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   inWork, editorText, videosOf, graphicsOf, shootDaysOf, complete, ratioText, shootDates, trackingRows, searchTracking, clientsWord, dayMonth,
-  sharedVideos, driveCountOf, dealDayOf,
+  sharedVideos, driveCountOf, dealDayOf, isFinished, splitFinished, finishedTitle,
 } from '../app/tracking-logic.js';
 import { withFix } from '../app/tracking-fix-logic.js';
 
@@ -243,4 +243,50 @@ test('the totals: videos of the clients that had a shoot day, graphics of all; f
   // The filter's choices: everyone, the editors by name, Ilai.
   assert.deepEqual(personChoices(clients).map((c) => c.key), ['', 'anna', 'yariv', 'nadia', 'ilai']);
   assert.equal(personChoices(clients).at(-1).label, 'עילאי (גרפיקה)');
+});
+
+test('finished clients go to the foot (the owner, 9.12.2026): every count with a number reached', () => {
+  const row = (id, label, videos, graphics, shoots) => ({ id, label, videos, graphics, shoots });
+  const all = row('a', 'א', { done: 36, of: 36 }, { done: 36, of: 36 }, { done: 1, of: 1 });
+  assert.equal(isFinished(all), true);
+  // Videos and graphics done, one shoot day of two: stays on top "until everything is finished".
+  assert.equal(isFinished(row('b', 'ב', { done: 36, of: 36 }, { done: 36, of: 36 }, { done: 1, of: 2 })), false);
+  assert.equal(isFinished(row('c', 'ג', { done: 35, of: 36 }, { done: 36, of: 36 }, { done: 1, of: 1 })), false);
+  assert.equal(isFinished(row('d', 'ד', { done: 36, of: 36 }, { done: 8, of: 36 }, { done: 1, of: 1 })), false);
+  // More than the package counts as done.
+  assert.equal(isFinished(row('e', 'ה', { done: 40, of: 36 }, { done: 36, of: 36 }, { done: 2, of: 1 })), true);
+  // A count with no number in the package ("—" or a bare "1") holds nothing up...
+  assert.equal(isFinished(row('f', 'ו', { done: 0, of: null }, { done: 20, of: 20 }, { done: 1, of: null })), true);
+  // ...but a client with no number at all is never finished.
+  assert.equal(isFinished(row('g', 'ז', { done: 3, of: null }, { done: 0, of: null }, { done: 1, of: null })), false);
+  assert.equal(isFinished({}), false);
+  // A monthly client: this month's videos.
+  assert.equal(isFinished(row('h', 'ח', { done: 8, of: 8, month: true }, { done: 20, of: 20 }, { done: 1, of: 1 })), true);
+  // A number fixed by hand stands as it is shown.
+  assert.equal(isFinished(row('i', 'ט', { done: 36, of: 36, fix: { by: 'irit' } }, { done: 36, of: 36 }, { done: 1, of: 1 })), true);
+
+  // The split keeps the order by name inside each part.
+  const rows = [
+    row('1', 'אבי', { done: 1, of: 5 }, { done: 5, of: 5 }, { done: 1, of: 1 }),
+    row('2', 'בני', { done: 5, of: 5 }, { done: 5, of: 5 }, { done: 1, of: 1 }),
+    row('3', 'גיל', { done: 5, of: 5 }, { done: 5, of: 5 }, { done: 1, of: 2 }),
+    row('4', 'דנה', { done: 5, of: 5 }, { done: 5, of: 5 }, { done: 2, of: 2 }),
+  ];
+  const { open, done: fin } = splitFinished(rows);
+  assert.deepEqual(open.map((r) => r.id), ['1', '3']);
+  assert.deepEqual(fin.map((r) => r.id), ['2', '4']);
+  assert.deepEqual(splitFinished([]), { open: [], done: [] });
+  assert.deepEqual(splitFinished(null), { open: [], done: [] });
+  assert.equal(finishedTitle(2), 'סיימו · 2 לקוחות');
+  assert.equal(finishedTitle(1), 'סיימו · לקוח אחד');
+
+  // From the real counting: the done client after the open one, though its name comes first.
+  const c1 = base({ id: 'c1' });
+  const c2 = base({ id: 'c2', business: 'זהבה', deliverables: { videos: 36, graphics: 36, shoot_days: 2 } });
+  const checks = { c1: { ...done('p23b.posted') }, c2: { ...done('p23b.posted') } };
+  const drive = [{ client_id: 'c1', day: '2026-09-20', folder: 'ערוכים', kind: 'video', files: 36 }, { client_id: 'c2', day: '2026-09-20', folder: 'ערוכים', kind: 'video', files: 36 }];
+  const tr = trackingRows([c1, c2], { checks, drive }, NOW);
+  const s = splitFinished(tr);
+  assert.deepEqual(s.open.map((r) => r.id), ['c2'], 'זהבה: 1 / 2 shoot days');
+  assert.deepEqual(s.done.map((r) => r.id), ['c1']);
 });

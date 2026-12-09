@@ -14,7 +14,7 @@ import { loadWorkClients, loadEditorProgress, loadEditorMonths, loadDriveCounts 
 import { loadPostedGraphics } from './gantt-data.js';
 import { monthKey, isMonthly } from './edit-count.js';
 import { $, fill, h, errorText, mountSession, directory, viewerOf } from './protocol-ui.js';
-import { trackingRows, searchTracking, complete, ratioText, shootDates, clientsWord, personChoices, rowsForPerson, trackingTotals, totalText } from './tracking-logic.js';
+import { trackingRows, searchTracking, complete, ratioText, shootDates, clientsWord, personChoices, rowsForPerson, trackingTotals, totalText, splitFinished, finishedTitle } from './tracking-logic.js';
 import { iconSquare } from './kit.js';
 import { canOpenTracking, onlyFirstTab, canFix, canFixKind, fixLine } from './tracking-fix-logic.js';
 import { canAssignFromCard } from './card-assign-logic.js';
@@ -131,7 +131,10 @@ function render() {
   if ($('ct-q').value !== q) $('ct-q').value = q;
   renderTotals();
   const shown = searchTracking(rowsForPerson(rows, person), q);
-  fill($('ct-body'), shown.length ? shown.map(row)
+  // The finished clients at the foot, under "סיימו · N לקוחות" (the owner, 9.12.2026).
+  const { open, done } = splitFinished(shown);
+  const sep = done.length ? [h('tr', { class: 'ct-sep' }, h('td', { colspan: '5' }, finishedTitle(done.length)))] : [];
+  fill($('ct-body'), shown.length ? [...open.map(row), ...sep, ...done.map(row)]
     : [h('tr', { class: 'ct-none' }, h('td', { class: 'mt-empty', colspan: '5' }, rows.length ? 'אין לקוח בשם הזה.' : 'אין לקוחות בעבודה.'))]);
   $('ct-count').textContent = shown.length === rows.length ? clientsWord(rows.length) : `${clientsWord(shown.length)} מתוך ${rows.length}`;
 }
