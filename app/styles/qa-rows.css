@@ -66,3 +66,12 @@
   .as-row > .as-days select { flex: 1 1 auto; max-inline-size: none; min-height: 44px; }
   .qa-row > .qa-ofir-only { max-inline-size: 9em; }
 }
+/* The narrowest phones (iPhone SE): the name gets the icon's room; the button stays in the row. */
+@media (max-width: 375px) {
+  .qa-row > .k-ico { display: none; }
+  .qa-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .qa-row:has(> .k-leaf) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .as-row:has(> .k-leaf) { grid-template-columns: auto minmax(0, 1fr); }
+  .as-row:not(:has(> .k-leaf)) { grid-template-columns: minmax(0, 1fr); }
+  .qa-row > .of-acts .btn { padding-inline: 12px; }
+}
