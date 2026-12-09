@@ -629,6 +629,6 @@ button.gt-alert-t { cursor: pointer; }
 .gt-stat.is-toggle:hover { box-shadow: inset 0 0 0 1.5px var(--ds-hot), 0 2px 8px rgba(3, 20, 50, 0.12); }
 .gt-stat.is-toggle:focus-visible { outline: 3px solid var(--ds-navy); outline-offset: 2px; }
 .gt-stat.is-toggle .gt-stat-l { display: flex; align-items: center; gap: 6px; }
-.gt-stat-chev { inline-size: 7px; block-size: 7px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform 0.18s ease; }
+.gt-stat-chev { inline-size: 7px; block-size: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform 0.18s ease; }
 .gt-stat.is-toggle[aria-expanded="true"] .gt-stat-chev { transform: translateY(2px) rotate(-135deg); }
 @media (prefers-reduced-motion: reduce) { .gt-stat-chev { transition: none; } }
