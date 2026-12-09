@@ -111,6 +111,8 @@ dialog.apv-share { max-width: min(560px, calc(100vw - 32px)); }
 .ai-label { font-size: 14px; font-weight: 600; color: var(--ds-ink); }
 /* 16px: a phone does not zoom into the field. */
 .ai-box textarea { min-height: 92px; resize: vertical; font-size: 16px; line-height: 1.5; }
+/* The special terms (edited again on a sent contract, 9.12.2026): 16px, so Safari on an iPhone does not zoom into it. */
+#custom-terms { font-size: 16px; line-height: 1.5; }
 .ai-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .ai-acts small { flex: 1 1 200px; color: var(--ds-muted); font-size: 12.5px; line-height: 1.45; }
 .btn.ai-go { min-height: 48px; background: var(--ds-navy); border-color: var(--ds-navy); color: var(--ds-on-navy); }

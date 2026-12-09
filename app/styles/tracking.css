@@ -14,6 +14,11 @@
 .ct .ct-dates > span + span::before { content: ' · '; }
 .ct .ct-ed { white-space: normal; min-inline-size: 90px; }
 .ct td:first-child .mt-name { max-inline-size: 260px; }
+/* "סיימו · N לקוחות" (the owner, 9.12.2026): the line above the finished clients, at the foot. */
+.ct tbody tr.ct-sep td, .ct tbody tr.ct-sep:hover td {
+  position: static; padding: 18px 10px 6px; background: none; box-shadow: none; border-bottom: 2px solid var(--line);
+  color: var(--ok, #1E8E4E); font-size: 14px; font-weight: 700; white-space: normal;
+}
 
 @media (max-width: 760px) {
   .ct-tools { grid-template-columns: 1fr; }
@@ -38,6 +43,9 @@
   .ct tbody tr.ct-none { padding: 0; background: none; }
   .ct tbody tr.ct-none td { display: block; }
   .ct tbody tr.ct-none td::before { content: none; }
+  .ct tbody tr.ct-sep { padding: 10px 4px 0; background: none; border-radius: 0; }
+  .ct tbody tr.ct-sep td { display: block; padding: 0 0 6px; border-bottom: 2px solid var(--line); }
+  .ct tbody tr.ct-sep td::before { content: none; }
 }
 
 /* ── The three tabs (10.11.2026): the app's segmented row (protocol.css .tabs) ── */

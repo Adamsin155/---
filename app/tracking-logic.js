@@ -127,6 +127,25 @@ export function shootDaysOf(client, checks = {}, now = new Date()) {
 
 // Whether a count is complete: a known number, reached.
 export const complete = (x) => !!x?.of && x.done >= x.of;
+// A client that finished everything (the owner, 9.12.2026: "מה שסיים להוריד למטה"): every count
+// the package has a number for shows its ✓ (videos, graphics and shoot days alike; a client with
+// its videos and graphics done but 1 / 2 shoot days is not finished). A count with no number in
+// the package ("—", or a bare "3") has nothing to finish and does not hold the client up; but a
+// client with no number at all is never "finished". A monthly client: this month's videos.
+export function isFinished(r) {
+  const planned = [r?.videos, r?.graphics, r?.shoots].filter((x) => x?.of);
+  return planned.length > 0 && planned.every(complete);
+}
+// The rows as the table shows them: the clients still in work first, then the finished ones, each
+// part in the order it came in (by name). { open, done }.
+export function splitFinished(rows) {
+  const open = [];
+  const done = [];
+  for (const r of rows || []) (isFinished(r) ? done : open).push(r);
+  return { open, done };
+}
+// The line between the two parts: "סיימו · 3 לקוחות".
+export const finishedTitle = (n) => `סיימו · ${clientsWord(n)}`;
 // "7 / 25", or the bare count when the package has no number ("—" when there is nothing at all).
 export const ratioText = (x) => (x?.of ? `${x.done} / ${x.of}` : x?.done ? String(x.done) : '—');
 // "10.10", an Israel day.
