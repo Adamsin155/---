@@ -356,7 +356,7 @@ await step('Ofir lands on "המשימות שלי"; the quality-control queue is 
   await page.goto(`${BASE}pass.html`);
   await page.waitForSelector('#ps-list > li');
   await settle(page);
-  assert.match(await page.innerText('#ps-view'), /המעבר על הלקוחות הוא של עירית/);
+  assert.match(await page.innerText('#ps-view'), /המעבר של עירית/);
   assert.equal(await page.locator('#ps-list button:not(.more-btn), #ps-rest-btn').count(), 0);
   await tidy(page, 'ofir pass');
   assert.equal(await page.locator('#ps-list > li:not(.more-row):visible').count(), 6);

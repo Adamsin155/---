@@ -1,0 +1,73 @@
+/* pass.html, compact (the owner, 9.12.2026: "the page is too full"). Look only: every button,
+   link and count is what app/pass.js draws; here the top is one short line, each person's
+   stuck clients are one folded row (closed until clicked), and each client is one low row.
+   The same for "תקינות הנתונים". Loaded last on the page, so it wins over the shared sheets. */
+
+/* ── The top: the title and one short line beside it ── */
+.ps-head { align-items: center; gap: 6px 16px; }
+.ps-head > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.ps-head h1 { font-size: 24px; line-height: 1.2; }
+.ps-head p { margin: 0; font-size: 14px; color: var(--ds-ink-2); }
+#ps-banners:empty { display: none; }
+#ps-page .of-jump { margin-top: 8px; }
+#ps-page .of-sec { margin-top: 10px; }
+
+/* ── One low row per client ── */
+#ps-list { gap: 6px; }
+#ps-list .ps-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; }
+#ps-list .ps-row > .of-head { flex: 1 1 320px; gap: 2px 8px; }
+#ps-list .ps-row .wclient { font-size: 15px; }
+#ps-list .ps-row .ps-line { display: block; font-size: 13.5px; color: var(--ds-ink-2); }
+#ps-list .ps-row .ps-line .ps-what { color: var(--ds-ink); }
+#ps-list .ps-row > :is(.of-acts, .ps-stuck-acts, .ps-seen) { flex: 0 1 auto; margin-inline-start: auto; }
+#ps-list .ps-row > .ps-stuck-acts:has(.ps-why) { flex: 1 1 100%; }
+#ps-list .ps-row > .ps-changes { flex: 1 1 100%; }
+#ps-list .ps-row .of-acts { gap: 6px; }
+/* A client that was gone over stays as clear as the others; the green line says it. */
+#ps-list .ps-row.is-seen { opacity: 1; }
+
+/* ── One folded row per person ── */
+#ps-list .ps-group { display: block; padding: 0; }
+.ps-fold > summary { cursor: pointer; list-style: none; }
+.ps-fold > summary::-webkit-details-marker { display: none; }
+.ps-group > .ps-fold > summary {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  min-height: 48px; padding: 6px 14px; padding-inline-end: 38px; border-radius: inherit;
+}
+.ps-fold > summary::after {
+  content: ''; position: absolute; inset-inline-end: 16px; inset-block-start: 50%; inline-size: 8px; block-size: 8px; margin-top: -6px;
+  border-right: 2px solid var(--ds-ink-2); border-bottom: 2px solid var(--ds-ink-2); transform: rotate(45deg);
+  transition: transform var(--ds-t-fast, .15s);
+}
+.ps-fold[open] > summary::after { transform: rotate(-135deg); margin-top: -2px; }
+@media (prefers-reduced-motion: reduce) { .ps-fold > summary::after { transition: none; } }
+@media (hover: hover) { .ps-fold > summary:hover { background: var(--ds-soft); } }
+.ps-fold > summary:focus-visible { outline: 2px solid var(--ds-navy-2); outline-offset: 2px; }
+.ps-group-n {
+  display: inline-flex; align-items: center; padding: 1px 10px; border-radius: var(--ds-r-pill, 999px);
+  background: var(--ds-hot-soft); color: var(--ds-hot-text); font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.ps-group > .ps-fold > .of-acts { padding: 0 14px 8px; }
+.ps-group > .ps-fold > .ps-subs { padding: 0 10px 10px; gap: 6px; }
+
+/* ── "תקינות הנתונים": each kind folded, each item one low row ── */
+#hl-body .ps-health-group { margin-top: 8px; border-radius: var(--ds-r-item, 12px); background: var(--ds-surface); box-shadow: inset 0 0 0 1px var(--ds-line); }
+#hl-body .ps-health-group > summary {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  min-height: 48px; padding: 6px 14px; padding-inline-end: 38px; border-radius: inherit; font-size: 15px; font-weight: 600;
+}
+#hl-body .ps-health-group > summary .n {
+  display: inline-grid; place-items: center; min-inline-size: 24px; block-size: 24px; padding: 0 8px; border-radius: var(--ds-r-pill, 999px);
+  background: var(--ds-hot-soft); color: var(--ds-hot-text); font-size: 13px; font-weight: 700;
+}
+#hl-body .ps-health-group > .of-list { gap: 6px; padding: 0 10px 10px; }
+#hl-body .ps-hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; }
+#hl-body .ps-hrow > .of-head { flex: 1 1 320px; gap: 2px 8px; }
+#hl-body .ps-hrow > .of-acts { flex: 0 1 auto; margin-inline-start: auto; }
+
+/* ── Phone: the buttons under the line, full width ── */
+@media (max-width: 760px) {
+  .ps-head h1 { font-size: 22px; }
+  #ps-list .ps-row > :is(.of-acts, .ps-stuck-acts, .ps-seen), #hl-body .ps-hrow > .of-acts { flex: 1 1 100%; margin-inline-start: 0; }
+  #ps-list .ps-row { padding: 4px 10px 8px; }
+}

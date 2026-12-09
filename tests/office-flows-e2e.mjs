@@ -393,6 +393,11 @@ async function signIn(page, path, who) {
   await page.click('#lg-submit');
 }
 const shot = async (page, name) => { if (OUT) await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true }); };
+// pass.html folds each person's stuck clients into one row, closed until clicked (9.12.2026):
+// open them all, as Irit does before she works on them.
+const openPassGroups = async (page) => {
+  for (const s of await page.locator('#ps-list .ps-group > details:not([open]) > summary').all()) if (await s.isVisible()) await s.click();
+};
 const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 // Visible form controls without a name a screen reader can say (a <label>, aria-label(ledby) or title).
 const unlabeled = (page, root = 'body') => page.evaluate((r) => [...document.querySelectorAll(`${r} input:not([type=hidden]), ${r} select, ${r} textarea`)]
@@ -799,8 +804,8 @@ await step('the pass over the clients is Irit\'s (26.10.2026): the owner and Ofi
     const vctx = await newContext(THU, { width: 390, height: 844 });
     const page = await newPage(vctx);
     await signIn(page, 'pass.html', who);
-    await page.waitForSelector('#ps-list .ps-row');
-    assert.equal(await page.innerText('#ps-view'), 'המעבר על הלקוחות הוא של עירית. כאן רואים איפה הוא עומד.');
+    await page.waitForSelector('#ps-list > li');
+    assert.equal(await page.innerText('#ps-view'), 'המעבר של עירית. כאן רואים איפה הוא עומד.');
     assert.match(await page.innerText('#ps-status'), /עירית עברה על 0 מתוך \d+ לקוחות/);
     // No button of the pass: not "עברתי", not "פתח משימה", not an update to Lior, not the rest.
     assert.equal(await page.locator('#ps-list button:not(.more-btn)').count(), 0, who);
@@ -829,7 +834,7 @@ await step('the pass over the clients is Irit\'s (26.10.2026): the owner and Ofi
   assert.equal(await ir.getAttribute('#rv-pass-go', 'href'), 'pass.html');
   assert.match(await ir.innerText('#mine-list'), /מעבר על הלקוחות · תהליך 33/);
   await ir.click('#rv-pass-go');
-  await ir.waitForSelector('#ps-list .ps-row');
+  await ir.waitForSelector('#ps-list > li');
   assert.equal(await ir.locator('#ps-view').count(), 0);
   assert.ok(await ir.locator('#ps-list button', { hasText: /^עברתי$|פתח משימה/ }).count() > 0);
   if (OUT) {
@@ -850,7 +855,8 @@ await step('Thursday: the pass (Irit: עברתי, one tap for the rest, the day\
   const tctx = await newContext(THU);
   const o = await newPage(tctx);
   await signIn(o, 'pass.html', 'irit');
-  await o.waitForSelector('#ps-list .ps-row');
+  await o.waitForSelector('#ps-list > li');
+  await openPassGroups(o);
   assert.match(await o.innerText('#ps-status'), /היום חמישי: מעבר מלא, והוא נחשב גם כבקרה של היום/);
   const attention = await o.locator('#ps-list .ps-row .wclient').allInnerTexts();
   assert.ok(attention.length >= 2, JSON.stringify(attention));
@@ -864,6 +870,7 @@ await step('Thursday: the pass (Irit: עברתי, one tap for the rest, the day\
   assert.ok(db.client_tasks.some((t) => t.source === 'p33' && t.title === 'לבדוק מול העורך מה חסר' && t.due_on === '2026-10-25'));
   // The list shows its first six clients; the rest are behind "הצג עוד".
   if (await o.locator('#ps-list .more-btn').count()) await o.click('#ps-list .more-btn');
+  await openPassGroups(o);
   // A stuck client (Ofir's stage 11) is not closed by "עברתי" alone: it says how long it
   // has been open, and offers a task, an update to Lior, or a written reason.
   const stuckIds = await o.locator('#ps-list .ps-row:not(.is-seen):has(.ps-stuck-acts)').evaluateAll((els) => els.map((e) => e.id));
@@ -958,7 +965,9 @@ await step('Thursday: the pass (Irit: עברתי, one tap for the rest, the day\
   assert.ok(db.office_reviews.some((r) => r.kind === 'p33' && r.day === '2026-10-22'));
   const pass = db.office_passes.find((x) => x.day === '2026-10-22');
   assert.ok(pass.completed_at && pass.snapshot && Object.keys(pass.snapshot).length === db.clients.filter((c) => c.status === 'active').length);
-  // Data health: the task without a due date gets the next business day in one tap.
+  // Data health: the task without a due date gets the next business day in one tap (its kind
+  // is folded, 9.12.2026: one click opens it).
+  await o.click('#hl-g-nodue > summary');
   await o.click(`#hl-due-${tNoDue.id}`);
   await toastHas(o, 'נקבע מועד למשימה');
   assert.equal(db.client_tasks.find((t) => t.id === tNoDue.id).due_on, '2026-10-25');
@@ -1029,8 +1038,9 @@ await step('a 390px phone: the stuck row (three ways out, the reason field) and 
   let pctx = await newContext(THU, { width: 390, height: 844 });
   let page = await newPage(pctx);
   await signIn(page, 'pass.html', 'irit');
-  await page.waitForSelector('#ps-list .ps-row');
+  await page.waitForSelector('#ps-list > li');
   if (await page.locator('#ps-list .more-btn').count()) await page.click('#ps-list .more-btn');
+  await openPassGroups(page);
   const row = page.locator('#ps-list .ps-row:has(.ps-stuck-acts):has([id$="-why-open"])').first();
   const id = await row.getAttribute('id');
   await page.click(`#${id}-why-open`);

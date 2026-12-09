@@ -61,6 +61,9 @@ const PAGES = [
   ['irit', 'tracking.html', '#tab-shoots'],
   ['irit', 'tracking.html', '#tab-tasks'],
   ['irit', 'prep.html'],
+  // The pass over the clients (9.12.2026): Irit's, and the owner who only looks at it.
+  ['irit', 'pass.html'],
+  ['owner', 'pass.html'],
   ['irit', 'messages.html'],
   ['lior', `intake.html?id=${encodeURIComponent(cid(4))}#scripts`],
   ['lior', 'decisions.html'],
