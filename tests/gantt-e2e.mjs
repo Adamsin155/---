@@ -788,7 +788,8 @@ await step('Lior and Ofir change the Gantt since 4.11.2026 (the managers): the e
     const page = await newPage(ctx);
     await signIn(page, `gantt.html?id=${A.id}`, `${who}@astrateg.test`);
     await page.waitForSelector('#gm-list:not([hidden]) .gt-aday');
-    assert.match(await page.innerText('#gt-alerts'), /נכשל: .+, \d+\.11 \d\d:\d\d · Media not valid/, who);
+    await page.click('#st-missing-btn'); // the failed posts open from "חסרים" (9.12.2026)
+    assert.match(await page.innerText('#gt-fails'), /נכשל: .+, \d+\.11 \d\d:\d\d · Media not valid/, who);
     await toGrid(page);
     assert.equal(await page.innerText('#gt-title'), 'גאנט התוכן · מספרת רון · רון כהן', who);
     assert.equal(await page.isVisible('#gt-readonly'), false, who);
@@ -1043,11 +1044,27 @@ await step('with the switch on, a sync marks the Gantt: scheduled with a clock, 
   await signIn(page, `gantt.html?id=${A.id}`, 'ilai@astrateg.test');
   await page.waitForSelector('#gt-mc.is-ok');
   assert.match(await page.innerText('#gt-mc'), /סונכרן מ־Metricool לפני 4 דקות/);
-  // The failure is the strip at the top: the post, its day and Metricool's words, and the way to Metricool.
-  const strip = page.locator(`#gt-alerts .gt-alert.is-failed[data-key="${bad.key}"]`);
+  // The failure is under "חסרים" (9.12.2026): closed when the page opens, opened and closed by the
+  // tile alone; then the post, its day and Metricool's words, and the way to Metricool.
+  const tile = page.locator('#st-missing-btn');
+  assert.equal(await tile.getAttribute('aria-expanded'), 'false');
+  assert.equal(await tile.getAttribute('aria-controls'), 'gt-fails');
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'with a failure the page stays at its top');
+  assert.equal(await page.isVisible('#gt-fails'), false, 'the failed posts are closed by default');
+  assert.equal(await page.locator('.gt-alert.is-failed').count(), 0);
+  await tile.click();
+  assert.equal(await tile.getAttribute('aria-expanded'), 'true');
+  await page.waitForSelector('#gt-fails:not([hidden]) .gt-alert.is-failed');
+  assert.ok(await page.evaluate(() => document.getElementById('gt-stats').compareDocumentPosition(document.getElementById('gt-fails')) & Node.DOCUMENT_POSITION_FOLLOWING), 'the list opens under the tiles');
+  await tile.click();
+  assert.equal(await tile.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.isVisible('#gt-fails'), false, 'a second press closes it');
+  await tile.focus();
+  await page.keyboard.press('Enter'); // the keyboard opens it too
+  assert.equal(await tile.getAttribute('aria-expanded'), 'true');
+  const strip = page.locator(`#gt-fails .gt-alert.is-failed[data-key="${bad.key}"]`);
   assert.match(await strip.innerText(), new RegExp(`נכשל: ${bad.title}, \\d+\\.11 19:00 · Token expired`));
   assert.equal(await strip.locator('a.gt-alert-go').getAttribute('href'), 'https://app.metricool.com/planner?blogId=101');
-  assert.equal(await page.evaluate(() => window.scrollY), 0, 'with a failure the page stays at its top');
   await toGrid(page);
   await page.waitForSelector(`#gm-grid .gt-chip.s-scheduled[data-key="${future.key}"] .gt-clock`);
   await page.waitForSelector(`#gm-grid .gt-chip.s-posted[data-key="${past.key}"] .gt-tick`);

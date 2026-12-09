@@ -311,8 +311,9 @@ function renderAlerts() {
 }
 // The page opens at today: the list's day of today, or the next day that has anything.
 function toToday() {
-  // Something failed: the strip at the top is what to see first, so the page stays there.
-  if (view !== 'list' || selectedDay || params.get('d') || !$('gt-alerts').hidden) return;
+  // Something failed: the red "חסרים" tile at the top (its list since 9.12.2026) is what to see first,
+  // so the page stays there; so does a Gantt with no plan yet.
+  if (view !== 'list' || selectedDay || params.get('d') || !$('gt-alerts').hidden || failedRows().length) return;
   const t = todayKey();
   const day = [...document.querySelectorAll('#gm-list .gt-aday[data-day]')].find((el) => el.dataset.day >= t);
   if (day) setTimeout(() => day.scrollIntoView?.({ block: 'start' }), 0);
