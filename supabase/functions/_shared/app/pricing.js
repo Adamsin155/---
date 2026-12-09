@@ -8,7 +8,7 @@ import {
   CUSTOM_QTY, INCLUDES_KEYS, CUSTOM_LIMITS, MONTHLY_CONTENTS, isStar, infText, isChoice,
   infPlain, MAX_ALSO_INFLUENCERS, canAlsoBe, contractInfluencers, shownInfluencerText,
 } from './catalog.js';
-import { PROVIDER, baseSections, specialSections, agreementWording, LEGAL_VERSION } from './legal.js';
+import { PROVIDER, baseSections, specialSections, agreementWording, LEGAL_VERSION, withRights } from './legal.js';
 // "נוסח חופשי" (17.11.2026): every text part written by hand (selection.custom.text).
 import { textErrors, normalizeText, resolveText, TEXT_PART_NAMES } from './contract-text.js';
 
@@ -661,7 +661,8 @@ export function buildQuoteModel(selection, client = {}, meta = {}) {
     totals,
     terms: termsText(sel),
     // The clauses written by hand (custom.text.clauses) replace the seven chapters; "תנאים מיוחדים" stays last.
-    legal: docType.signable ? [...(parts.clauses || base), ...special] : null,
+    // The rights in the contents are in every agreement (9.12.2026), hand-written clauses too.
+    legal: docType.signable ? [...(parts.clauses ? withRights(parts.clauses) : base), ...special] : null,
     // The words around the clauses (LEGAL_VERSION 3, the old system's): stored, so a sent or
     // signed document keeps them; app/quote-doc.js draws a model without them as before. Since
     // 9.11.2026 a price offer has them too (the owner: the quote in the old document's order),
