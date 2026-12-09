@@ -63,6 +63,7 @@ let selectedDay = null;
 let share;              // the client's link (undefined: none yet / no table)
 let preview = false;
 let viewBeforePrint = null; // set while printing
+let failsOpen = false;   // the failed posts' list under "חסרים" (9.12.2026): closed until the tile is pressed
 
 const fmtMonth = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fmtMonthShort = new Intl.DateTimeFormat('he-IL', { month: 'short', timeZone: 'UTC' });
@@ -233,6 +234,7 @@ function render() {
   $('gt-more').hidden = $('gt-rules').hidden && $('gt-share').hidden;
   $('gt-more-sum').textContent = $('gt-share').hidden ? 'עוד: איך התבנית בונה את הגאנט' : 'עוד: קישור ללקוח ואיך התבנית בונה את הגאנט';
   renderAlerts();
+  renderFails();
   // The office that only reads is told so (and why there is nothing to press).
   $('gt-readonly').hidden = SHARE || canEdit || !canShare || !has;
   $('btn-bulk').hidden = !canEdit || !has || !shown;
@@ -271,15 +273,17 @@ function renderMetricool() {
   brandUi.paintLine($('gt-mc'), line, act && back ? h('span', { class: 'gt-mc-acts' }, back, act) : act);
 }
 
-// The top of the client's Gantt (20.10.2026): every post that failed in Metricool, one
-// line each ("נכשל: <title>, <date> · <error>") with the way to it; and, when what is
-// here came from Metricool alone, that the Gantt itself is not made yet.
+// Every post that failed in Metricool (20.10.2026), one line each ("נכשל: <title>, <date> · <error>")
+// with the way to it. Since 9.12.2026 (the owner) the list is closed under the "חסרים" tile and
+// opens only when the tile is pressed. Never on the client's link.
 const MC_PLANNER = 'https://app.metricool.com/planner'; // assumed: Metricool's planner page (blogId picks the brand)
-function renderAlerts() {
-  const box = $('gt-alerts');
-  if (SHARE || missing || !rows.length) { box.hidden = true; box.replaceChildren(); return; }
-  const failed = rows.filter((e) => e.state === 'error').sort(byWhen);
-  const plan = rows.some((e) => !isCustom(e));
+const failedRows = () => (SHARE || missing ? [] : rows.filter((e) => e.state === 'error').sort(byWhen));
+function renderFails() {
+  const box = $('gt-fails');
+  const failed = failedRows();
+  if (!failed.length) failsOpen = false;
+  box.hidden = !failed.length || !failsOpen || $('gt-stats').hidden;
+  if (box.hidden) { box.replaceChildren(); return; }
   const lines = failed.map((e) => {
     const link = safeLink(e.link) || (mc.brand?.blogId ? `${MC_PLANNER}?blogId=${enc(mc.brand.blogId)}` : null);
     return h('li', { class: 'gt-alert is-failed', 'data-key': e.key },
@@ -288,6 +292,15 @@ function renderAlerts() {
         h('strong', {}, 'נכשל: '), `${e.title}, ${dm(e.day)}${e.time_il ? ` ${timeText(e.time_il)}` : ''}`, e.mc_error ? ` · ${e.mc_error}` : ''),
       link ? h('a', { class: 'btn btn-sm btn-ghost gt-alert-go', href: link, target: '_blank', rel: 'noopener noreferrer' }, safeLink(e.link) ? 'לפוסט' : 'פתיחה ב־Metricool', h('span', { class: 'sr-only' }, ` (${e.title}, נפתח בחלון חדש)`)) : null);
   });
+  box.replaceChildren(h('ul', { class: 'gt-alerts-list' }, ...lines));
+}
+// The top of the client's Gantt: when what is here came from Metricool alone, that the Gantt
+// itself is not made yet.
+function renderAlerts() {
+  const box = $('gt-alerts');
+  if (SHARE || missing || !rows.length) { box.hidden = true; box.replaceChildren(); return; }
+  const plan = rows.some((e) => !isCustom(e));
+  const lines = [];
   if (!plan) {
     lines.push(h('li', { class: 'gt-alert is-noplan' },
       h('span', { class: 'gt-alert-t' }, h('strong', {}, 'עוד אין גאנט מהתבנית. '), 'מה שכאן הגיע מ־Metricool בלבד.'),
@@ -298,8 +311,9 @@ function renderAlerts() {
 }
 // The page opens at today: the list's day of today, or the next day that has anything.
 function toToday() {
-  // Something failed: the strip at the top is what to see first, so the page stays there.
-  if (view !== 'list' || selectedDay || params.get('d') || !$('gt-alerts').hidden) return;
+  // Something failed: the red "חסרים" tile at the top (its list since 9.12.2026) is what to see first,
+  // so the page stays there; so does a Gantt with no plan yet.
+  if (view !== 'list' || selectedDay || params.get('d') || !$('gt-alerts').hidden || failedRows().length) return;
   const t = todayKey();
   const day = [...document.querySelectorAll('#gm-list .gt-aday[data-day]')].find((el) => el.dataset.day >= t);
   if (day) setTimeout(() => day.scrollIntoView?.({ block: 'start' }), 0);
@@ -381,9 +395,29 @@ function renderStats() {
     stat('st-posts', 'פרסומים בשנה', String(t.posts)),
     stat('st-up', 'עלו', `${t.posted}`, h('span', { class: 'gt-meter', role: 'img', 'aria-label': `${pct} אחוז עלו` }, h('span', { style: `inline-size:${pct}%` }))),
     stat('st-sched', 'תוזמנו', String(t.scheduled)),
-    SHARE ? null : stat(`st-missing${bad ? ' is-missing' : ''}`, 'חסרים', String(bad), t.errors ? h('span', { class: 'gt-stat-x' }, t.errors === 1 ? 'מהם שגיאת פרסום אחת' : `מהם ${t.errors} שגיאות פרסום`) : null),
+    SHARE ? null : missingTile(stat, bad, t.errors),
     stat('st-next', 'הפרסום הבא', next ? `${dm(next.day)}${next.time_il ? ` · ${timeText(next.time_il)}` : ''}` : '—', next ? h('span', { class: 'gt-stat-x' }, next.title) : null),
   ].filter(Boolean));
+  renderFails();
+}
+
+// "חסרים": with failed posts the tile is the button that opens and closes their list (9.12.2026).
+function missingTile(stat, bad, errors) {
+  const cls = `st-missing${bad ? ' is-missing' : ''}`;
+  const x = errors ? h('span', { class: 'gt-stat-x' }, errors === 1 ? 'מהם שגיאת פרסום אחת' : `מהם ${errors} שגיאות פרסום`) : null;
+  const failed = failedRows().length;
+  if (!failed) return stat(cls, 'חסרים', String(bad), x);
+  return h('button', {
+    type: 'button', class: `gt-stat ${cls} is-toggle`, id: 'st-missing-btn',
+    'aria-expanded': String(failsOpen), 'aria-controls': 'gt-fails',
+    onclick: (ev) => {
+      failsOpen = !failsOpen;
+      ev.currentTarget.setAttribute('aria-expanded', String(failsOpen));
+      renderFails();
+    },
+  }, h('span', { class: 'gt-stat-l' }, 'חסרים', h('span', { class: 'gt-stat-chev', 'aria-hidden': 'true' })),
+  h('strong', { class: 'gt-stat-v' }, String(bad)), x,
+  h('span', { class: 'sr-only' }, failed === 1 ? ' (הפוסט שנכשל)' : ` (${failed} הפוסטים שנכשלו)`));
 }
 
 function renderGlance() {
