@@ -136,7 +136,7 @@ test('the work that was the owners\' or a colleague\'s: the app\'s lists match t
   // Connecting is not Irit's or Lior's task: the card stays out of their "המשימות שלי".
   for (const me of ['irit', 'lior']) assert.deepEqual([showsCard(v(me), true), showsCard(v(me), false)], [false, true], me);
   assert.deepEqual(personsOf('can_manage_status_links'), [...THREE, ...TWO].sort());
-  assert.deepEqual(personsOf('can_manage_scripts'), [...THREE, ...TWO].sort());
+  assert.deepEqual(personsOf('can_manage_scripts'), [...THREE, ...TWO, 'omer'].sort()); // Omer since 9.12.2026 (20261231110000_omer_role.sql)
   assert.deepEqual([...ON_BEHALF].sort(), ['anna', 'irit', 'lior', 'nadia', 'ofir', 'owner']);
   assert.match(MIGRATION, /reminder_person\(\) in \('owner', 'irit', 'lior', 'ofir'\)/);
 });

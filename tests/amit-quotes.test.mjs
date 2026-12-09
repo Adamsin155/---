@@ -50,5 +50,5 @@ test('the server: the migration gives her public.sees_quote_money(), and the fun
   assert.match(sql, /my_person\(\) = 'amit'/);
   // the mcp function's copy of the rules (scripts/sync-functions.mjs) has her as a builder
   const copy = readFileSync(new URL('../supabase/functions/_shared/app/manager-rules.js', import.meta.url), 'utf8');
-  assert.match(copy, /QUOTE_BUILDERS = \['irit', 'lior', 'ofir', 'amit'(, 'nadia', 'anna')?\]/); // Nadia and Anna since 8.12.2026
+  assert.match(copy, /QUOTE_BUILDERS = \['irit', 'lior', 'ofir', 'amit'(, 'nadia', 'anna')?(, 'omer')?\]/); // Nadia and Anna since 8.12.2026, Omer since 9.12.2026
 });
