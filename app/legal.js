@@ -101,6 +101,17 @@ export function priceSentence(ctx, n = ctx.termMonths) {
   return `${monthly} בנוסף, תשולם תמורה חד פעמית בסך ${money(onceNetOf(ctx))} + מע״מ כחוק, עבור: ${onceList(ctx)}.`;
 }
 
+// The rights in the contents (the owner, 9.12.2026, his words): in every agreement, also when its
+// clauses are written by hand (app/pricing.js keeps it then too).
+export const RIGHTS_TITLE = 'זכויות שימוש בתכנים';
+export const rightsSection = () => ({ title: RIGHTS_TITLE, items: [
+  'זכויות השימוש בתכנים שנוצרו ע״י אסטרטג יסתיימו בסיום ההסכם לאחר 12 חודשים, גם מבחינת פרסום ממומן וגם מבחינת פרסום אורגני.',
+  'זכויות השימוש הינן לרשתות החברתיות בלבד.',
+] });
+// Hand-written clauses without the chapter get it at their end (before "תנאים מיוחדים").
+export const withRights = (sections) => (sections.some((x) => x?.title === RIGHTS_TITLE) ? sections
+  : [...sections, rightsSection()]);
+
 export function baseSections(ctx) {
   const n = ctx.termMonths;
   const R = RESTORED;
@@ -141,6 +152,7 @@ export function baseSections(ctx) {
       'כל שינוי או תוספת להסכם זה יהיה בתוקף רק אם נעשה בכתב ונחתם על ידי שני הצדדים.',
       'הדין החל על ההתקשרות הוא הדין הישראלי בלבד.',
     ] },
+    rightsSection(), // after the old system's six, so their numbers stay (9.12.2026)
     { title: 'פלטפורמות וחסימת חשבונות', items: [...R.platforms] },
   ];
   return S;
