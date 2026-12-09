@@ -1,0 +1,67 @@
+/* qa.html, compact (the owner, 9.12.2026: "not organized at all, still lots of scrolling").
+   Each item of a list is one low row: its icon (or the calendar leaf of its day), the client
+   and what to check with the waiting line beside or under it, and the buttons at the row's end.
+   A late item is a white row with a thin red edge and the small "עבר היעד" pill: no pink card,
+   no thick bar. Look only: every button, link and word is what app/qa.js draws.
+   Loaded last on the page, so it wins over the shared sheets without editing them. */
+
+#of-page .of-list { gap: 6px; }
+#of-page .of-sec { padding-block: 12px 10px; }
+
+.qa-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 12px;
+  padding: 8px 12px; border: 0; border-inline-start: 3px solid transparent; border-radius: var(--ds-r-item, 12px);
+  background: var(--ds-surface); box-shadow: inset 0 0 0 1px var(--ds-line);
+}
+.qa-row.is-late { background: var(--ds-surface); border-color: transparent; border-inline-start-color: var(--ds-hot); }
+.qa-row > .k-ico { align-self: center; }
+.qa-row > .k-leaf { inline-size: 48px; border-radius: 11px; box-shadow: 0 2px 6px color-mix(in srgb, var(--ds-ink) 10%, transparent); }
+.qa-row > .k-leaf .k-leaf-top { font-size: 10.5px; line-height: 1.7; }
+.qa-row > .k-leaf .k-leaf-day { font-size: 19px; line-height: 1.2; }
+.qa-row > .k-leaf .k-leaf-sub { font-size: 10.5px; padding-block-end: 3px; }
+
+/* The middle: the head and the line under it (side by side when the row is wide enough). */
+.qa-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-width: 0; }
+.qa-row-main > * { min-width: 0; margin: 0; }
+.qa-row .of-head { gap: 2px 8px; }
+.qa-row .of-head .wclient { font-size: 15px; }
+.qa-row .of-head .wtitle { color: var(--ds-ink-2); font-weight: 500; }
+.qa-row .of-line { font-size: 13.5px; line-height: 1.45; color: var(--ds-ink-2); }
+.qa-row .of-line.muted { color: var(--ds-muted); }
+.qa-row .of-head > .sbadge.s-overdue {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: var(--ds-r-pill);
+  background: var(--ds-hot-soft); color: var(--ds-hot-text); font-size: 12.5px; font-weight: 700; line-height: 1.5;
+}
+.qa-row .of-head > .sbadge.s-overdue > .sicon { display: inline-block; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--ds-hot); }
+.qa-row .of-head > .sbadge.s-done {
+  display: inline-flex; align-items: center; padding: 1px 9px; border-radius: var(--ds-r-pill);
+  background: var(--ds-ok-soft); color: var(--ds-ok); font-size: 12.5px; font-weight: 700; line-height: 1.5;
+}
+
+/* The end: the buttons, in one line. */
+.qa-row > .of-acts { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.qa-row > .of-acts .btn { white-space: nowrap; }
+.qa-row > .qa-ofir-only { font-size: 13px; max-inline-size: 14em; }
+
+/* An assignment: the suggestion is one small line, the editing time and the buttons at the end. */
+.as-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.as-row .qa-row-main > .as-sug { flex-basis: 100%; padding: 0; gap: 6px; font-size: 13.5px; background: transparent; }
+.as-row .qa-row-main > .as-sug.k-note-warn strong { color: var(--ds-amber); }
+.as-row .qa-row-main > .as-sug > .k-ico { inline-size: 22px; block-size: 22px; border-radius: 7px; background: var(--k-bg); }
+.as-row .qa-row-main > .as-sug > .k-ico svg { inline-size: 13px; block-size: 13px; }
+.as-row .qa-row-main > .as-todo { flex-basis: 100%; }
+.as-row > .as-days { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13.5px; }
+.as-row > .as-days select { inline-size: auto; max-inline-size: 11em; }
+
+@media (max-width: 760px) {
+  .qa-row { padding: 6px 10px; gap: 4px 10px; }
+  .qa-row-main { display: grid; gap: 0; }
+  .qa-row > .of-acts .btn { flex: none; padding-inline: 14px; }
+  /* Several buttons (a characterization, an assignment): under the row, still inside it. */
+  .qa-row:has(> .of-acts > :nth-child(2)) > .of-acts { grid-column: 1 / -1; flex-wrap: wrap; }
+  .qa-row:has(> .of-acts > :nth-child(2)) > .of-acts .btn { flex: 1 1 auto; }
+  .as-row { grid-template-columns: auto minmax(0, 1fr); }
+  .as-row > .as-days, .as-row > .of-acts, .as-row > .as-ofir-only { grid-column: 1 / -1; }
+  .as-row > .as-days select { flex: 1 1 auto; max-inline-size: none; min-height: 44px; }
+  .qa-row > .qa-ofir-only { max-inline-size: 9em; }
+}

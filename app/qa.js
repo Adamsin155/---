@@ -166,13 +166,15 @@ function render() {
   fill($('qa-list'), ...(queue.length ? queue.map((x) => qaCard(x, ms, now)) : [emptyItem('אין כרגע עבודה שמחכה לבקרה שלך.', { icon: 'shield' })]));
   fill($('qa-fixing'), fixing.length ? h('details', { class: 'of-fixing' },
     h('summary', {}, `הוחזרו לתיקון ועוד לא חזרו (${fixing.length})`),
-    h('ul', { class: 'of-list' }, ...fixing.map((x) => h('li', { class: 'of-card' },
-      h('div', { class: 'of-head' },
-        h('a', { class: 'wclient', href: clientUrl(x.client.id, x.proc.id) }, clientLabel(x.client)), landingTag(x.client),
-        h('span', { class: 'wtitle' }, `${QA_KINDS[x.kind].title}${roundText(x.ctx)} · סבב ${x.open.n}`),
-        personChip(x.who === 'editor' ? 'editor' : x.who)),
-      h('p', { class: 'of-line' }, `${x.open.issues.length === 1 ? 'בעיה אחת' : `${x.open.issues.length} בעיות`} · תוקנו ${x.open.fixed.size}`,
-        x.open.due ? h('span', { class: x.open.due < now && x.client.landing !== true ? 'late' : '' }, ` · עד ${formatWhen(x.open.due, now)}`) : null))))) : null);
+    h('ul', { class: 'of-list' }, ...fixing.map((x) => h('li', { class: 'of-card qa-row' },
+      iconSquare(x.kind === 'videos' ? 'video' : 'image', 'purple', { size: 'sm' }),
+      h('div', { class: 'qa-row-main' },
+        h('div', { class: 'of-head' },
+          h('a', { class: 'wclient', href: clientUrl(x.client.id, x.proc.id) }, clientLabel(x.client)), landingTag(x.client),
+          h('span', { class: 'wtitle' }, `${QA_KINDS[x.kind].title}${roundText(x.ctx)} · סבב ${x.open.n}`),
+          personChip(x.who === 'editor' ? 'editor' : x.who)),
+        h('p', { class: 'of-line' }, `${x.open.issues.length === 1 ? 'בעיה אחת' : `${x.open.issues.length} בעיות`} · תוקנו ${x.open.fixed.size}`,
+          x.open.due ? h('span', { class: x.open.due < now && x.client.landing !== true ? 'late' : '' }, ` · עד ${formatWhen(x.open.due, now)}`) : null)))))) : null);
   $('char-n').textContent = String(chars.length);
   fill($('char-list'), ...(chars.length ? chars.map((x) => charCard(x, now)) : [emptyItem('אין היום אפיונים שלך.', { icon: 'target', tone: 'orange' })]));
   $('assign-n').textContent = String(timed.length);
@@ -194,24 +196,26 @@ function renderBanners(ms, now) {
       ' חריגות, גם דחופות, עוברות אליך עד מסירת הכונן (החלטה 8). ', h('a', { href: 'decisions.html' }, 'להחלטות')) : null);
 }
 
+// One low row per item (the owner, 9.12.2026: "not organized, lots of scrolling"): the icon, then the
+// client and what to check with its state, the waiting line under it, and the button at the row's end
+// (app/styles/qa-rows.css). A late item has a thin red edge and the "עבר היעד" pill, no pink card.
 function qaCard(x, ms, now) {
   const k = QA_KINDS[x.kind];
-  const pct = Math.min(100, Math.round((x.waited / x.target) * 100));
   // The graphics are on Ofir's fast ladder (protocol v9): its own minutes, and its own words while he is in a meeting (v10).
   const inMeeting = !x.fast && !!meetingNow(ms, now);
-  return h('li', { class: `of-card${x.late ? ' is-late' : ''}`, 'data-key': x.key },
-    h('div', { class: 'of-head' },
-      h('a', { class: 'wclient', href: clientUrl(x.client.id, x.proc.id) }, clientLabel(x.client)), landingTag(x.client),
-      h('span', { class: 'wtitle' }, `${k.title}${roundText(x.ctx)}`),
-      x.round > 1 ? h('span', { class: 'tag' }, `בדיקה ${x.round} · אחרי תיקון`) : null,
-      x.late ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'עבר היעד') : null),
-    // A client in landing: the work is here as usual, and its hour is counted from the activation.
-    x.landing ? h('p', { class: 'of-line muted' }, LANDING_LINE) : h('p', { class: 'of-line' },
-      x.fast ? `${ladderWords(x.fast, now)} · הגיע ${formatWhen(x.readyAt, now)} · לאשר עד ${formatWhen(x.dueAt, now)}`
-        : `מחכה ${waitWords(x.waited)} מתוך שעה · בקרה עד ${formatWhen(x.dueAt, now)}`,
-      inMeeting ? h('span', { class: 'muted' }, ' · השעון עצור בזמן האפיון') : null),
-    x.landing ? null : h('span', { class: `of-meter${x.late ? ' is-late' : ''}`, role: 'img', 'aria-label': `זמן המתנה: ${x.waited} מתוך ${x.target} דקות` },
-      h('span', { style: `inline-size:${pct}%` })),
+  return h('li', { class: `of-card qa-row${x.late ? ' is-late' : ''}`, 'data-key': x.key },
+    iconSquare(x.kind === 'videos' ? 'video' : 'image', 'purple', { size: 'sm' }),
+    h('div', { class: 'qa-row-main' },
+      h('div', { class: 'of-head' },
+        h('a', { class: 'wclient', href: clientUrl(x.client.id, x.proc.id) }, clientLabel(x.client)), landingTag(x.client),
+        h('span', { class: 'wtitle' }, `${k.title}${roundText(x.ctx)}`),
+        x.round > 1 ? h('span', { class: 'tag' }, `בדיקה ${x.round} · אחרי תיקון`) : null,
+        x.late ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'עבר היעד') : null),
+      // A client in landing: the work is here as usual, and its hour is counted from the activation.
+      x.landing ? h('p', { class: 'of-line muted' }, LANDING_LINE) : h('p', { class: 'of-line' },
+        x.fast ? `${ladderWords(x.fast, now)} · הגיע ${formatWhen(x.readyAt, now)} · לאשר עד ${formatWhen(x.dueAt, now)}`
+          : `מחכה ${waitWords(x.waited)} מתוך שעה · בקרה עד ${formatWhen(x.dueAt, now)}`,
+        inMeeting ? h('span', { class: 'muted' }, ' · השעון עצור בזמן האפיון') : null)),
     // The graphics are checked by Ofir alone (protocol v9). Lior supervises here: he sees them, without the button.
     me === 'lior' && x.kind !== 'videos' ? h('p', { class: 'of-line muted qa-ofir-only' }, 'אופיר בודק את הגרפיקות.') : h('div', { class: 'of-acts' },
       h('button', {
@@ -223,13 +227,15 @@ function qaCard(x, ms, now) {
 function charCard(x, now) {
   const c = x.client;
   const nav = navLink(c.address);
-  return h('li', { class: `of-card${x.done ? ' is-done' : ''}` },
+  // One low row, like the quality-control queue: the leaf, the client and the address, the buttons at the end.
+  return h('li', { class: `of-card qa-row${x.done ? ' is-done' : ''}` },
     // The hour as a leaf of today's calendar (docs/ops.md, section 62): green once it is over.
-    h('div', { class: 'of-head has-leaf' },
-      dateLeaf({ ...leafOf(x.at, now), tone: x.done ? 'green' : 'navy' }),
-      h('a', { class: 'wclient', href: clientUrl(c.id, 'p04') }, clientLabel(c)),
-      x.done ? h('span', { class: 'sbadge s-done' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'הסתיים') : x.at <= now ? h('span', { class: 'tag' }, 'עכשיו') : null),
-    h('p', { class: 'of-line' }, c.address ? `כתובת: ${c.address}` : 'אין כתובת בכרטיס', c.business ? ` · ${c.business}` : ''),
+    dateLeaf({ ...leafOf(x.at, now), tone: x.done ? 'green' : 'navy' }),
+    h('div', { class: 'qa-row-main' },
+      h('div', { class: 'of-head' },
+        h('a', { class: 'wclient', href: clientUrl(c.id, 'p04') }, clientLabel(c)),
+        x.done ? h('span', { class: 'sbadge s-done' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'הסתיים') : x.at <= now ? h('span', { class: 'tag' }, 'עכשיו') : null),
+      h('p', { class: 'of-line' }, c.address ? `כתובת: ${c.address}` : 'אין כתובת בכרטיס', c.business ? ` · ${c.business}` : '')),
     h('div', { class: 'of-acts' },
       nav ? h('a', { class: 'btn btn-sm', href: nav, target: '_blank', rel: 'noopener' }, 'ניווט', h('span', { class: 'sr-only' }, ` ל${clientLabel(c)} (נפתח בחלון חדש)`)) : null,
       c.phone ? h('a', { class: 'btn btn-sm', href: `tel:${String(c.phone).replace(/[^\d+]/g, '')}` }, 'התקשרות', h('span', { class: 'sr-only' }, ` ל${clientLabel(c)}`)) : null,
@@ -298,21 +304,23 @@ function assignCard(a, load, now) {
   const label = `${clientLabel(a.client)}${roundText(a.ctx)}`;
   // The day of the shoot as a leaf (a day that has passed is not "late": the camera's colour).
   const shot = a.ctx.shoot_at ? new Date(a.ctx.shoot_at) : null;
-  return h('li', { class: 'of-card', 'data-key': a.key },
-    h('div', { class: `of-head${shot ? ' has-leaf' : ''}` },
-      shot ? dateLeaf({ ...leafOf(shot, now), tone: 'teal' }) : null,
-      h('a', { class: 'wclient', href: clientUrl(a.client.id, a.proc.id) }, clientLabel(a.client)), landingTag(a.client),
-      h('span', { class: 'wtitle' }, `${shootTypeName(a.ctx) || 'סוג יום הצילום לא נקבע'}${roundText(a.ctx)}`),
-      null),
-    a.ctx.shoot_at || joint || scriptsLine(a.client.id, a.n) ? h('p', { class: 'of-line' }, [a.ctx.shoot_at ? `הצילום: ${formatStamp(a.ctx.shoot_at)}` : null, joint ? 'יום משותף לנטלי ולסמיון' : null, scriptsLine(a.client.id, a.n)].filter(Boolean).join(' · ')) : null,
-    // An old client already in editing: its real editor is known in the office, not guessed here.
-    a.client.landing === true ? h('p', { class: 'of-line muted as-landing' }, LANDING_EDITOR_LINE) : null,
-    // Whom the system suggests, and why (the same number the load list below shows).
-    h('p', { class: `k-note as-sug${sug.editor ? '' : ' k-note-warn'}`, id: `as-sug-${id}`, 'data-editor': sug.editor || '', 'data-why': sug.why },
-      iconSquare(sug.editor ? 'user' : 'question', sug.editor ? 'teal' : 'orange', { size: 'sm' }),
-      h('span', { class: 'as-sug-t' }, h('strong', {}, sug.editor ? `מומלץ: ${name}` : 'אין המלצה'), ` · ${sug.reason}`,
-        sug.editor && !oneTap ? ' · ביום משותף בוחרים עורך בחלון' : '')),
-    a.todo ? h('p', { class: 'of-line as-todo' }, h('strong', {}, todoText(a.todo))) : null,
+  // One low row, like the quality-control queue: the leaf (or the icon), the client, the shoot and the
+  // suggestion, the editing time and the buttons at the end.
+  return h('li', { class: 'of-card qa-row as-row', 'data-key': a.key },
+    shot ? dateLeaf({ ...leafOf(shot, now), tone: 'teal' }) : iconSquare('scissors', 'blue', { size: 'sm' }),
+    h('div', { class: 'qa-row-main' },
+      h('div', { class: 'of-head' },
+        h('a', { class: 'wclient', href: clientUrl(a.client.id, a.proc.id) }, clientLabel(a.client)), landingTag(a.client),
+        h('span', { class: 'wtitle' }, `${shootTypeName(a.ctx) || 'סוג יום הצילום לא נקבע'}${roundText(a.ctx)}`)),
+      a.ctx.shoot_at || joint || scriptsLine(a.client.id, a.n) ? h('p', { class: 'of-line' }, [a.ctx.shoot_at ? `הצילום: ${formatStamp(a.ctx.shoot_at)}` : null, joint ? 'יום משותף לנטלי ולסמיון' : null, scriptsLine(a.client.id, a.n)].filter(Boolean).join(' · ')) : null,
+      // An old client already in editing: its real editor is known in the office, not guessed here.
+      a.client.landing === true ? h('p', { class: 'of-line muted as-landing' }, LANDING_EDITOR_LINE) : null,
+      // Whom the system suggests, and why (the same number the load list below shows).
+      h('p', { class: `k-note as-sug${sug.editor ? '' : ' k-note-warn'}`, id: `as-sug-${id}`, 'data-editor': sug.editor || '', 'data-why': sug.why },
+        iconSquare(sug.editor ? 'user' : 'question', sug.editor ? 'teal' : 'orange', { size: 'sm' }),
+        h('span', { class: 'as-sug-t' }, h('strong', {}, sug.editor ? `מומלץ: ${name}` : 'אין המלצה'), ` · ${sug.reason}`,
+          sug.editor && !oneTap ? ' · ביום משותף בוחרים עורך בחלון' : '')),
+      a.todo ? h('p', { class: 'of-line as-todo' }, h('strong', {}, todoText(a.todo))) : null),
     me === 'lior' ? null : h('label', { class: 'of-line as-days', for: `as-days-${id}` }, 'זמן עריכה ',
       h('select', { class: 'input input-sm', id: `as-days-${id}`, onchange: (e) => daysOf.set(a.key, Number(e.target.value)) },
         ...editingChoices(a.client).map((d) => h('option', { value: String(d), selected: daysFor(a) === d }, editingChoiceText(d))))),
@@ -619,7 +627,7 @@ setInterval(() => {
 // The kit (docs/ops.md, section 52): each section's heading and each card take an icon square.
 dress($('app'), [['#qa-h', 'shield', 'purple', 'md'], ['#char-h', 'target', 'orange', 'md'], ['#assign-h', 'scissors', 'blue', 'md'], ['#load-h', 'chart', 'teal', 'md'],
   ['#approvals-h', 'file', 'blue'], ['#myq-h', 'question', 'purple'], ['#na-h', 'lock', 'navy'],
-  ['#qa-list .of-head, #qa-fixing .of-head', 'video', 'purple', 'md'], ['#assign-list .of-head:not(.has-leaf)', 'scissors', 'blue', 'md'], ['#load-list .of-head', 'user', 'teal']]);
+  ['#load-list .of-head', 'user', 'teal']]);
 
 // The two dialogs' heads (their titles are rewritten on every opening).
 dress($('dlg-qa'), [['.dlg-head h2', 'shield', 'purple', 'md']]);
