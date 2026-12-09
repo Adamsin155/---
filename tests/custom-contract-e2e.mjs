@@ -357,7 +357,7 @@ try {
     await row.waitFor();
     assert.equal((await row.locator('.apv-cell').innerText()).trim(), '—');
     assert.match(await row.locator('.pill').innerText(), /^נצפה/); // the client opened it a moment ago
-    assert.deepEqual(await row.locator('.acts .btn').allInnerTexts(), ['תזכורת בוואטסאפ', 'פתיחה', 'העתקת קישור', 'ביטול']);
+    assert.deepEqual(await row.locator('.acts .btn').allInnerTexts(), ['תזכורת בוואטסאפ', 'עריכה', 'פתיחה', 'העתקת קישור', 'ביטול']);
     // No "באישור מנהל" chip; this contract waits for its signature, so that chip is there (docs/ops.md, section 47).
     assert.deepEqual((await irit.locator('#filters .chip').allInnerTexts()).map((t) => t.replace(/[\s\d]+$/, '')), ['ממתין לחתימה', 'נחתם', 'פג תוקף']);
   });

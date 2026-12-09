@@ -280,13 +280,17 @@ $('sign-form').addEventListener('submit', async (e) => {
   spin.className = 'spin';
   btn.replaceChildren(spin, 'שומר את החתימה…');
   try {
-    const { data, error } = side
+    const args = {
+      p_token: token, p_name: name, p_signature: exportSignature(), p_consent: true,
+      // Decision 26: a separate, optional choice; never a condition of signing.
+      p_whatsapp: $('s-whatsapp').checked,
+    };
+    // The version on this screen (8-9.12.2026; docs/ops.md, section 160): a contract edited after the page
+    // opened is not signed; the page loads the new version. Before the database knows it: as before.
+    let { data, error } = side
       ? await supa.supabase.rpc('sign_client_doc', { p_token: token, p_name: name, p_signature: exportSignature(), p_consent: true })
-      : await supa.supabase.rpc('sign_quote', {
-        p_token: token, p_name: name, p_signature: exportSignature(), p_consent: true,
-        // Decision 26: a separate, optional choice; never a condition of signing.
-        p_whatsapp: $('s-whatsapp').checked,
-      });
+      : await supa.supabase.rpc('sign_quote', { ...args, p_doc_hash: quote?.docHash ?? null });
+    if (!side && error && error.code === 'PGRST202') ({ data, error } = await supa.supabase.rpc('sign_quote', args));
     if (error) throw error;
     render(data);
     $('signed').focus();
@@ -304,6 +308,13 @@ $('sign-form').addEventListener('submit', async (e) => {
     }
     if (/already signed/.test(msg)) {
       await load();
+      return;
+    }
+    // Updated by the office since this page opened: the new version, to read before signing.
+    if (/quote changed/.test(msg)) {
+      await load();
+      $('sign-err').textContent = 'המסמך עודכן מאז שנפתח. הגרסה המעודכנת מוצגת עכשיו: קראו אותה וחתמו שוב.';
+      $('sign-err').hidden = false;
       return;
     }
     $('sign-err').textContent = /not found/.test(msg)

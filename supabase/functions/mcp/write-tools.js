@@ -44,6 +44,9 @@ import { PROVIDER } from '../_shared/app/legal.js';
 import { matchClient } from '../ask/tools.js';
 import { isDriveKey, driveVerdict, cannotCheck } from '../_shared/app/drive-guard-logic.js';
 import { folderIdOf } from '../_shared/drive.js';
+import { applySentEdit, toAiText, EDIT_KEYS } from '../_shared/app/edit-sent-logic.js';
+import { buildQuoteModel, exceptionOf, regularText } from '../_shared/app/pricing.js';
+import { numberedText, resolveText } from '../_shared/app/contract-text.js';
 
 // ── What a connected app's token may do in the database, for an owner (the gate's lists) ──
 // tests/sql/mcp-write.test.mjs holds these equal to public.mcp_request_gate() in the migration.
@@ -60,7 +63,8 @@ export const WRITE_GATE = {
 };
 // The Gantt's editors (3.12.2026): the content Gantt's rows (the table's own policy, can_edit_gantt).
 WRITE_GATE.gantt = { insert: ['client_gantt'], update: ['client_gantt'] };
-const READ_TABLES = ['clients', 'client_tasks', 'staff_tasks', 'protocol_checks', 'client_gantt', 'client_files', 'deal_requests', ...WRITE_GATE.read];
+// public.quotes: edit_contract finds the sent contract (the gate lets everyone switched on read it; its own policies decide).
+const READ_TABLES = ['clients', 'client_tasks', 'staff_tasks', 'protocol_checks', 'client_gantt', 'client_files', 'deal_requests', 'quotes', ...WRITE_GATE.read];
 
 // The person's client with only these tables, these operations and these rpcs (as guardDb for the reads).
 export function guardWrite(client) {
@@ -690,6 +694,139 @@ async function createContractTool(ctx, a) {
   };
 }
 
+// ── 6c. "edit_contract": a contract sent and not signed yet, edited on the same link ──
+// The owner, 8-9.12.2026 (docs/ops.md, section 160): Ofir tells his Claude "תערוך לי את החוזה, תוסיף ככה
+// וככה". The contract is found by its number or the client's / business's name (several: which one); without
+// `changes` the answer is the contract as it is now (its choices and its numbered words), so Claude knows what
+// to change; with them, a preview (dry_run) and, after a yes, create-quote saves it as a new version of the
+// same quote: the same link, which shows the new version. A signed one is never edited (an addendum is made
+// with create_side_document). For whoever builds contracts, as create_contract. The client's details stay
+// as they were in the contract (read here, sent to create-quote, never shown).
+const QUOTE_COLS = 'id, number, status, client_name, created_at, expires_at, approval, company:model->client->>company';
+const NUMBER = /AST-\d{4}-\d{3,5}/i;
+async function sentQuoteOf(ctx, words) {
+  const w = plain(words);
+  if (!w) refuse('איזה חוזה: המספר שלו (AST-…) או שם הלקוח או העסק.', 'bad_input', { fields: ['contract'] });
+  const list = await rows(ctx.db.from('quotes').select(QUOTE_COLS).in('status', ['sent', 'signed']).order('created_at', { ascending: false }).limit(400));
+  const num = NUMBER.exec(String(words));
+  let pool = num ? list.filter((q) => plain(q.number) === plain(num[0])) : list.filter((q) => plain(q.client_name) === w || plain(q.company) === w);
+  if (!num && !pool.length) pool = list.filter((q) => plain(q.client_name).includes(w) || plain(q.company).includes(w));
+  const open = pool.filter((q) => q.status === 'sent' && q.approval !== 'rejected');
+  if (!open.length) {
+    if (pool.some((q) => q.status === 'signed')) refuse('החוזה הזה כבר נחתם, וחוזה חתום לא עורכים (הלקוח חתם על הנוסח שקרא). שינוי אחרי חתימה: נספח, עם create_side_document.', 'signed');
+    refuse(`לא נמצא חוזה שנשלח ועוד לא נחתם עבור "${String(words).slice(0, 60)}".`, 'not_found');
+  }
+  if (open.length > 1) refuse('נמצאו כמה חוזים שנשלחו ועוד לא נחתמו. איזה מהם? לשלוח שוב עם המספר.', 'ambiguous', { candidates: open.slice(0, 10).map((q) => `${q.number} · ${q.company || q.client_name} · נוצר ${dayKeyIL(new Date(q.created_at))}`) });
+  const [q] = await rows(ctx.db.from('quotes').select('id, number, status, token, client_name, created_at, expires_at, doc_hash, first_viewed_at, model').eq('id', open[0].id).limit(1));
+  if (!q || q.status !== 'sent') refuse('החוזה כבר לא פתוח לעריכה (נחתם או בוטל).', 'signed');
+  return q;
+}
+const wordsOf = (sel) => { const regular = regularText(sel); return numberedText({ ...regular, ...resolveText(sel.custom?.text, regular) }); };
+const pkgOf = (m) => `${m.package.tierName} · ${m.package.shownInfluencer || m.package.influencer}`;
+const sumOf = (m) => ({ package: pkgOf(m), months: m.termMonths, monthly_with_vat_ils: ils(m.totals.monthlyGross), ...(m.totals.onceNet ? { one_time_with_vat_ils: ils(m.totals.onceGross) } : {}), whole_term_with_vat_ils: ils(m.totals.termGross) });
+// The client's details as the contract holds them, for create-quote only.
+const CLIENT_KEYS = ['name', 'company', 'companyId', 'address', 'phone', 'email', 'notes'];
+const clientOfModel = (m) => Object.fromEntries(CLIENT_KEYS.map((k) => [k, typeof m?.client?.[k] === 'string' ? m.client[k] : '']));
+// What the edit changed, in Hebrew lines (the preview).
+function changedLines(before, after, a) {
+  const out = [];
+  if (before.termMonths !== after.termMonths) out.push(`תקופה: ${before.termMonths} ← ${after.termMonths} חודשים`);
+  if (before.totals.monthlyGross !== after.totals.monthlyGross) out.push(`לחודש כולל מע״מ: ${ils(before.totals.monthlyGross).toLocaleString('he-IL')} ← ${ils(after.totals.monthlyGross).toLocaleString('he-IL')} ₪`);
+  if ((before.totals.onceGross || 0) !== (after.totals.onceGross || 0)) out.push(`חד פעמי כולל מע״מ: ${ils(before.totals.onceGross || 0).toLocaleString('he-IL')} ← ${ils(after.totals.onceGross || 0).toLocaleString('he-IL')} ₪`);
+  if (before.totals.termGross !== after.totals.termGross) out.push(`לכל התקופה כולל מע״מ: ${ils(before.totals.termGross).toLocaleString('he-IL')} ← ${ils(after.totals.termGross).toLocaleString('he-IL')} ₪`);
+  const bs = before.selection || {}; const as = after.selection || {};
+  if (JSON.stringify(bs.custom?.qty || {}) !== JSON.stringify(as.custom?.qty || {}) || JSON.stringify(bs.paid || []) !== JSON.stringify(as.paid || [])) out.push('הכמויות או התוספות השתנו (ראו "שונה מהחבילה").');
+  if (JSON.stringify(bs.custom?.lines || []) !== JSON.stringify(as.custom?.lines || [])) out.push(`שורות נוספות: ${(as.custom?.lines || []).map((l) => l.label).join(', ') || 'אין'}`);
+  if (JSON.stringify(bs.custom?.once || []) !== JSON.stringify(as.custom?.once || [])) out.push(`תשלומים חד פעמיים: ${(as.custom?.once || []).map((l) => l.label).join(', ') || 'אין'}`);
+  if ((bs.custom?.terms || '') !== (as.custom?.terms || '')) out.push(`תנאים מיוחדים: ${as.custom?.terms ? as.custom.terms.split('\n').join(' · ') : 'אין'}`);
+  if (JSON.stringify(bs.custom?.text || null) !== JSON.stringify(as.custom?.text || null)) out.push(`הנוסח השתנה: ${Object.keys(a.text || {}).join(', ') || 'חזר לנוסח הרגיל'}`);
+  return out;
+}
+async function editContractTool(ctx, a) {
+  const q = await sentQuoteOf(ctx, a.contract);
+  const before = q.model || {};
+  const who = before.client?.company || q.client_name || 'הלקוח';
+  const agreement = before.signable !== false;
+  const link = `${DRAFT_SITE}${SIGN_PAGE}#t=${encodeURIComponent(q.token)}`;
+  // No changes yet: the contract as it is, for Claude to know what to change.
+  if (a.changes === undefined || a.changes === null) {
+    const c = before.selection?.custom || {};
+    return {
+      contract: {
+        number: q.number, document: before.docTitle, for: who, ...sumOf(before), seen_by_client: !!q.first_viewed_at, sign_link: link,
+        differs_from_package: exceptionOf(before.selection || {}).map((x) => x.text),
+        ...(c.lines ? { extraLines: c.lines } : {}), ...(c.once ? { once: c.once } : {}),
+        ...(c.terms ? { specialClauses: c.terms.split('\n') } : {}),
+        ...(c.text ? { text: toAiText(c.text) } : {}),
+        document_words: wordsOf(before.selection || {}),
+      },
+      next: 'Tell the person what the contract holds now if useful, then call again with changes (only what changes) and dry_run: true, and show the preview.',
+    };
+  }
+  const applied = applySentEdit(before.selection, a.changes);
+  if (applied.error) {
+    const words = { ...DRAFT_ERRORS, nothing_to_change: 'אין שינוי ב-changes.', invalid_selection: 'השינוי לא מסתדר עם החבילה.' };
+    refuse(words[applied.error] || DRAFT_ERRORS.bad_input, String(applied.error).slice(0, 32), { fields: applied.fields, ...(applied.details ? { details: applied.details } : {}) });
+  }
+  const client = clientOfModel(before);
+  const after = buildQuoteModel(applied.selection, client);
+  const lines = changedLines(before, after, a.changes);
+  if (!lines.length) refuse('השינויים שנשלחו לא משנים את החוזה.', 'nothing_to_change');
+  const exceptions = exceptionOf(applied.selection).map((x) => x.text);
+  const summary = { number: q.number, for: who, before: sumOf(before), after: sumOf(after), changed: lines, differs_from_package: exceptions, ...(applied.notes?.length ? { to_check: applied.notes } : {}) };
+  const textChanged = a.changes.text !== undefined || a.changes.specialClauses !== undefined;
+  if (a.dry_run !== false) {
+    return {
+      preview: `יעודכן ${before.docTitle} ${q.number} של ${who}, שנשלח ועוד לא נחתם: ${lines.join(' · ')}. אחרי העדכון: ${pkgOf(after)}, ${after.termMonths} חודשים, ${priceSay(after.totals)} (${ils(after.totals.termGross).toLocaleString('he-IL')} ₪ לכל התקופה).${exceptions.length ? ` שונה מהחבילה: ${exceptions.join(' ')}` : ''} הקישור שכבר נשלח ללקוח נשאר אותו קישור, ומי שפותח אותו יראה את הגרסה החדשה${q.first_viewed_at ? ' (הלקוח כבר פתח את הגרסה הקודמת)' : ''}. הגרסה הקודמת נשמרת בהיסטוריה.${applied.notes?.length ? ` לבדוק: ${applied.notes.join(' ')}` : ''}`,
+      summary: { ...summary, ...(textChanged ? { document_words_after: wordsOf(applied.selection) } : {}) },
+    };
+  }
+  const made = await ctx.createQuote({ selection: applied.selection, client, revise: q.id, ...(q.doc_hash ? { reviseHash: q.doc_hash } : {}) });
+  if (!made.ok) {
+    const reason = made.error?.reason;
+    if (reason === 'signed') refuse('הלקוח חתם בינתיים, והחוזה החתום לא נערך. שינוי עכשיו: נספח (create_side_document).', 'signed');
+    if (reason === 'changed') refuse('מישהו שמר גרסה אחרת של החוזה בינתיים. לקרוא אותו שוב (בלי changes) ולהכין את השינוי מחדש.', 'changed');
+    if (reason === 'gone') refuse('החוזה כבר לא פתוח לעריכה (בוטל, או שאין הרשאה לקרוא אותו).', 'gone');
+    refuse(made.status === 403 ? 'העדכון נדחה (הרשאה).' : 'החוזה לא עודכן. אפשר לערוך אותו במחולל (״עריכה״ ב״הצעות שנשלחו״).', made.status === 403 ? 'not_allowed' : 'quote_failed');
+  }
+  const r = made.data || {};
+  const sign = r.token ? `${DRAFT_SITE}${SIGN_PAGE}#t=${encodeURIComponent(r.token)}` : link;
+  const name = client.name.trim();
+  const message = agreement
+    ? `שלום${name ? ` ${name}` : ''}, עדכנו את הסכם ההתקשרות מאסטרטג (${q.number}). הגרסה המעודכנת באותו קישור, לעיון ולחתימה:\n${sign}`
+    : `שלום${name ? ` ${name}` : ''}, עדכנו את הצעת המחיר מאסטרטג (${q.number}). הגרסה המעודכנת באותו קישור:\n${sign}`;
+  return {
+    done: `${before.docTitle} ${q.number} של ${who} עודכן (גרסה ${r.version ?? ''}). הקישור שנשלח ללקוח לא השתנה, והוא מציג עכשיו את הגרסה החדשה.`.replace(' (גרסה )', ''),
+    number: q.number,
+    sign_link: sign,
+    message,
+    whatsapp: whatsappLink('', message),
+    summary,
+  };
+}
+export const EDIT_CONTRACT_TOOL = {
+  name: 'edit_contract',
+  title: 'עריכת חוזה שנשלח ועוד לא נחתם, באותו קישור',
+  description: 'WRITES: edits a contract (or a price offer) that was already sent to the client and is NOT signed yet; the client\'s link stays the same and shows the new version. A signed contract is never edited (for a change after signing, an addendum: create_side_document). contract: its number (AST-…) or the client\'s or business\'s name; when several are open, the answer lists them: ask the person which one. Step 1: call with no changes to read the contract as it is now (its choices, special clauses, text and numbered document_words). Step 2: call with changes (only what changes, in the same fields as prepare_contract_draft: months, monthlyPrice and discount in agorot before VAT, quantities [{key, value}], addons (the whole list), extraLines, once, specialClauses (the whole list, with the new one), text (a part sent replaces that whole part: take it from step 1, change what was asked, send all of it); null puts the package\'s own back) and dry_run: true, and show the person the preview. Only after they confirm, call again with dry_run: false and the same arguments. Give them the WhatsApp link to tell the client it was updated. The client\'s details are not changed here.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      contract: { type: 'string', description: 'The contract\'s number (AST-…), or the client\'s or business\'s name.' },
+      changes: {
+        type: 'object',
+        properties: Object.fromEntries(EDIT_KEYS.map((k) => [k, { ...DRAFT_SCHEMA.properties[k], type: [].concat(DRAFT_SCHEMA.properties[k].type, 'null') }])),
+        additionalProperties: false,
+        description: 'Only what changes. Without it: the contract as it is now.',
+      },
+      dry_run: { type: 'boolean', description: 'true (the default): only a Hebrew preview, nothing is changed. false: save it, only after the person said yes to the preview.' },
+    },
+    required: ['contract', 'dry_run'], additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  run: editContractTool,
+};
+export const MCP_EDIT_CONTRACT_TOOL = { name: EDIT_CONTRACT_TOOL.name, title: EDIT_CONTRACT_TOOL.title, description: EDIT_CONTRACT_TOOL.description, inputSchema: EDIT_CONTRACT_TOOL.input_schema, annotations: EDIT_CONTRACT_TOOL.annotations };
+
 // ── 8. The content Gantt from Claude (the owner, 3.12.2026; docs/ops.md, section 156) ──
 // Ilai (and whoever edits the Gantt in the app: the owners, Irit, Ofir, Lior) asks his Claude to build
 // a client's Gantt, add rows "like this", update rows, and pull the links from the client's Drive
@@ -1112,7 +1249,7 @@ const WORDS = {
 // One call: { text, isError, code } (the code for mcp_usage: ok, preview, or a short code).
 // ctx: { db: guardWrite(the owner's client), now(), createQuote(body) → { ok, status, data } }.
 export async function runWrite(ctx, name, args) {
-  const tool = name === CONTRACT_TOOL.name ? CONTRACT_TOOL : name === SIDE_DOC_TOOL.name ? SIDE_DOC_TOOL : WRITE_TOOLS.find((t) => t.name === name) || GANTT_TOOLS.find((t) => t.name === name);
+  const tool = name === CONTRACT_TOOL.name ? CONTRACT_TOOL : name === SIDE_DOC_TOOL.name ? SIDE_DOC_TOOL : name === EDIT_CONTRACT_TOOL.name ? EDIT_CONTRACT_TOOL : WRITE_TOOLS.find((t) => t.name === name) || GANTT_TOOLS.find((t) => t.name === name);
   if (!tool) return { text: JSON.stringify({ error: 'unknown tool' }), isError: true, code: 'unknown_tool' };
   const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
   const known = Object.keys(tool.input_schema.properties);

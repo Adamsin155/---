@@ -97,3 +97,15 @@ export async function mcpCallerMayCreate(rpc) {
     return false;
   }
 }
+
+// Editing a sent quote on the same link (the owner, 8-9.12.2026; docs/ops.md, section 160): what the
+// database's refusal (public.quote_edit) says, as the answer to the builder and to Claude, or null for
+// anything else (a 500). `reason`: signed (the client signed the words it read: never edited), gone
+// (cancelled, or not a quote the caller reads), changed (someone saved another version since it opened).
+export function editRefusal(message) {
+  const m = String(message ?? '');
+  if (/quote already signed/.test(m)) return { error: 'this contract can no longer be changed', reason: 'signed' };
+  if (/quote not found|only a contract that went for approval/.test(m)) return { error: 'this contract can no longer be changed', reason: 'gone' };
+  if (/quote changed/.test(m)) return { error: 'this contract changed since it was opened', reason: 'changed' };
+  return null;
+}

@@ -8,8 +8,11 @@
 // are computed here. Since 29.10.2026 (the owner: "להוריד את חוזה חריג באישור מנהל";
 // docs/ops.md, section 79) no contract waits for a manager: the database stores it as a
 // regular quote with what differs from the package (exceptions) as information, and the
-// token comes back at once. `revise: <quote id>` stores a corrected version of a contract
-// that went for approval before that date (public.quote_revise), as a regular quote.
+// token comes back at once. `revise: <quote id>` stores a new version of a quote that was sent and
+// is not signed yet, on the same link (public.quote_edit, the owner 8-9.12.2026; docs/ops.md, section
+// 160): the caller must read that quote (its own row-level security), `reviseHash` (the hash the editor
+// opened) refuses it when it changed in between, and a signed or cancelled one is refused (editRefusal).
+// A contract of the old manager's approval (before 29.10.2026) is corrected the same way.
 //
 // Who may call: the office only (public.is_office()), for every kind of quote, and
 // only from the office's own site (./http.js; security audit of 6.10.2026, ops.md 36).
@@ -30,7 +33,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { validateSelection, buildQuoteModel, normalizeSelection, exceptionOf } from '../_shared/app/pricing.js';
 import { isOAuthToken } from '../_shared/oauth-token.js';
-import { corsHeaders, callerIsOffice, aiRunProblem, mcpGateOf, mcpCallerMayCreate, MCP_GATE_HEADER, editsQuote, callerMayEditQuote } from './http.js';
+import { corsHeaders, callerIsOffice, aiRunProblem, mcpGateOf, mcpCallerMayCreate, MCP_GATE_HEADER, editsQuote, callerMayEditQuote, editRefusal } from './http.js';
 
 // The new secret key when the project has one, else the legacy service-role key (as the other
 // functions do; the owner, 21.10.2026: with the legacy key the insert failed, "הפעולה לא הושלמה").
@@ -114,7 +117,7 @@ Deno.serve(async (req) => {
   if (!(await callerIsOffice((fn: string) => userClient.rpc(fn)))) return json(403, { error: 'not staff: quotes are prepared by the office' });
   if (viaMcp && !(await mcpCallerMayCreate((fn: string) => userClient.rpc(fn)))) return json(403, { error: 'not_allowed' });
 
-  let selection, client, revise: string | null = null, aiRun: string | null = null;
+  let selection, client, revise: string | null = null, reviseHash: string | null = null, aiRun: string | null = null;
   try {
     const body = await req.json();
     selection = cleanSelection(body.selection);
@@ -122,6 +125,10 @@ Deno.serve(async (req) => {
     if (body.revise !== undefined && body.revise !== null) {
       if (typeof body.revise !== 'string' || !UUID.test(body.revise)) throw new Error('invalid quote id');
       revise = body.revise;
+      if (body.reviseHash !== undefined && body.reviseHash !== null) {
+        if (typeof body.reviseHash !== 'string' || !/^[0-9a-f]{64}$/.test(body.reviseHash)) throw new Error('invalid quote hash');
+        reviseHash = body.reviseHash;
+      }
     }
     if (body.aiRun !== undefined && body.aiRun !== null) {
       if (typeof body.aiRun !== 'string' || !UUID.test(body.aiRun)) throw new Error('invalid ai run');
@@ -140,16 +147,19 @@ Deno.serve(async (req) => {
   const model = buildQuoteModel(selection, client);
   const admin = createClient(url, serviceKey());
   if (revise) {
-    const { data: revised, error: reviseError } = await admin.rpc('quote_revise', {
+    // Only a quote the caller reads (the quotes' own policies), as on "הצעות שנשלחו".
+    const { data: seen } = await userClient.from('quotes').select('id').eq('id', revise).maybeSingle();
+    if (!seen) return json(409, { error: 'this contract can no longer be changed', reason: 'gone' });
+    const { data: revised, error: reviseError } = await admin.rpc('quote_edit', {
       p_id: revise, p_model: model, p_client_name: client.name || client.company,
       p_monthly_gross: model.totals.monthlyGross, p_term_gross: model.totals.termGross,
-      p_exceptions: exceptions, p_by_email: user.email,
+      p_exceptions: exceptions, p_by_email: user.email, p_expected_hash: reviseHash,
     });
     if (reviseError) {
-      const known = /quote not found|only a contract that went for approval/.test(reviseError.message ?? '');
-      return json(known ? 409 : 500, { error: known ? 'this contract can no longer be changed' : 'could not save quote' });
+      const refused = editRefusal(reviseError.message);
+      return refused ? json(409, refused) : json(500, { error: 'could not save quote', code: reviseError.code ?? null });
     }
-    // { id, number, created_at, approval, version, token }
+    // { id, number, created_at, approval, version, token, doc_hash, expires_at }
     return json(200, revised);
   }
   if (aiRun) {
