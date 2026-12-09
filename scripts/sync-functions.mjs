@@ -27,6 +27,7 @@ export const OUT_DIR = join(ROOT, 'supabase/functions/_shared/app');
 //   ask-guide.js                       ask ("איפה…" / "איך…": the asker's own screens, from shell-rules.js)
 //   contract-summary.js                ask (content_owed: what each client is still owed, as the card)
 //   mcp-logic.js, mcp-draft.js         mcp (Claude accounts: who may connect, prepare_contract_draft)
+//   edit-sent-logic.js                 mcp (edit_contract: a sent, unsigned contract edited on the same link)
 //   monthly-rounds.js                  reminders (a monthly client's editing round, opened every month)
 //   gantt-auto.js                      reminders (protocol v13: the scheduling closes when the Gantt is all scheduled)
 //   editor-auto.js                     reminders (the editor's hand-off to Ofir, p24.notify, once the editing is all marked)
@@ -37,7 +38,7 @@ export const OUT_DIR = join(ROOT, 'supabase/functions/_shared/app');
 //   drive-auto-logic.js                drive-scan (the marks of 24, 7 and 23 the Drive shows, and the Gantt's empty links; 17.11.2026)
 //   drive-autolink-logic.js            drive-link and reminders (the clients' Drive folders found by meaning; 19.11.2026)
 //   side-doc.js                        contract-ai and mcp ("נספח" / "הסכם סיום": the AI's words and their check; 6.12.2026)
-export const ENTRIES = ['pricing.js', 'reminder-engine.js', 'push-config.js', 'wa-logic.js', 'calendar-feed.js', 'ics.js', 'gcal-logic.js', 'files-logic.js', 'metricool-logic.js', 'contract-ai-logic.js', 'contract-read-logic.js', 'contract-file.js', 'ask-logic.js', 'edit-count.js', 'ask-guide.js', 'contract-summary.js', 'mcp-logic.js', 'mcp-draft.js', 'monthly-rounds.js', 'gantt-auto.js', 'editor-auto.js', 'mark-guard-rules.js', 'gantt-template.js', 'shoot-crew.js', 'gfx-auto-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'drive-auto-logic.js', 'drive-autolink-logic.js', 'side-doc.js'];
+export const ENTRIES = ['pricing.js', 'reminder-engine.js', 'push-config.js', 'wa-logic.js', 'calendar-feed.js', 'ics.js', 'gcal-logic.js', 'files-logic.js', 'metricool-logic.js', 'contract-ai-logic.js', 'contract-read-logic.js', 'contract-file.js', 'ask-logic.js', 'edit-count.js', 'ask-guide.js', 'contract-summary.js', 'mcp-logic.js', 'mcp-draft.js', 'edit-sent-logic.js', 'monthly-rounds.js', 'gantt-auto.js', 'editor-auto.js', 'mark-guard-rules.js', 'gantt-template.js', 'shoot-crew.js', 'gfx-auto-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'drive-auto-logic.js', 'drive-autolink-logic.js', 'side-doc.js'];
 
 // Every edge function in supabase/functions/ (tests/sync-functions.test.mjs checks
 // the folder has no other, and what each one deploys).
