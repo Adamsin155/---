@@ -490,7 +490,8 @@ dialog .dlg-foot .btn { min-height: 46px; }
 }
 #cc-panels .ptab-panel > .drive-pick { background: var(--ds-amber-soft); }
 @media (min-width: 1100px) {
-  .pr-app.has-tabs { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'back back' 'head tabs' 'head panels' 'foot panels'; column-gap: 20px; align-items: start; }
+  /* The details' column 420px wide (the owner chose option א, 9.12.2026: "less narrow"). */
+  .pr-app.has-tabs { grid-template-columns: 420px minmax(0, 1fr); grid-template-areas: 'back back' 'head tabs' 'head panels' 'foot panels'; column-gap: 20px; align-items: start; }
   .pr-app.has-tabs > .back { grid-area: back; }
   .pr-app.has-tabs > #cc-head { grid-area: head; position: sticky; top: 12px; max-block-size: calc(100vh - 24px); overflow: auto; }
   .pr-app.has-tabs > #cc-tabs { grid-area: tabs; }
@@ -498,7 +499,7 @@ dialog .dlg-foot .btn { min-height: 46px; }
   .pr-app.has-tabs > #cc-foot { grid-area: foot; }
   .pr-app.has-tabs > #cc-sticky { display: none !important; }
   /* In the narrow side column the details are one under the other. */
-  .pr-app.has-tabs #cc-head .cc-facts { grid-template-columns: minmax(0, 1fr); }
+  .pr-app.has-tabs #cc-head .cc-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } /* two columns of facts (9.12.2026) */
 }
 @media (max-width: 760px) {
   .ptabs { padding: 5px; gap: 3px; }
