@@ -168,8 +168,9 @@ function render() {
         type: 'button', class: 'chip', onclick: () => { const el = $(id); el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); },
       }, label, n === null ? null : h('span', { class: 'n' }, String(n)))))));
   const viewOnly = !owns();
+  // The one short line under the title (9.12.2026): whose pass it is, for whoever only looks at it.
+  fill($('ps-sub'), viewOnly ? h('span', { id: 'ps-view' }, `המעבר של ${passOwnerName}. כאן רואים איפה הוא עומד.`) : 'פעם ביומיים, ובחמישי מעבר מלא.');
   fill($('ps-banners'),
-    viewOnly ? h('p', { class: 'of-banner ps-view', id: 'ps-view' }, `המעבר על הלקוחות הוא של ${passOwnerName}. כאן רואים איפה הוא עומד.`) : null,
     passes === null ? h('p', { class: 'of-banner is-warn', role: 'status' }, 'שמירת המעבר עוד לא זמינה במסד הנתונים (מיגרציה 20260930150000). אפשר לעבור על הרשימה, והבקרה של היום עדיין נרשמת.') : null);
   fill($('ps-status'),
     h('p', { class: 'ps-progress' },
@@ -219,14 +220,16 @@ function passRow(r, seen, { group = false } = {}) {
     : h('div', { class: 'of-acts' },
       h('button', { type: 'button', class: 'btn btn-sm', id: `${id}-seen`, 'aria-label': `עברתי: ${c.name}`, onclick: (e) => markSeen([c], 'seen', e.currentTarget) }, 'עברתי'),
       h('button', { type: 'button', class: 'btn btn-sm k-btn-navy', id: `${id}-task`, 'aria-label': `פתיחת משימה: ${c.name}`, onclick: () => openTask(r) }, 'פתח משימה'));
+  // One low row (9.12.2026): the dot, the name, the step and how late in one line; the
+  // buttons at its end (under it on a phone).
   return h('li', { class: `${group ? 'ps-sub' : 'of-card'} ps-row${seen ? ' is-seen' : ''}`, id },
     h('div', { class: 'of-head' },
       healthBadge(r.color),
       h('a', { class: 'wclient', href: clientUrl(c.id) }, clientLabel(c)),
       c.landing === true ? h('span', { class: 'tag tag-landing' }, 'בקליטה') : null,
       r.entry.station && !group ? h('span', { class: 'wtitle' }, r.entry.station.title) : null,
-      r.stuck.length && !group ? h('span', { class: 'tag tag-warn' }, 'לקוח תקוע') : null),
-    lineOf(r, { group }),
+      r.stuck.length && !group ? h('span', { class: 'tag tag-warn' }, 'לקוח תקוע') : null,
+      lineOf(r, { group })),
     r.changes.texts.length ? h('ul', { class: 'ps-changes', 'aria-label': 'מה השתנה מאז המעבר הקודם' }, ...r.changes.texts.map((t) => h('li', {}, t))) : null,
     seen ? h('p', { class: 'ps-seen' }, `${seenText(seen)} · ${hm(seen.at)}`) : acts);
 }
@@ -236,21 +239,25 @@ function passRow(r, seen, { group = false } = {}) {
 // "עברתי" alone is not offered (app/pass-logic.js closesRow).
 // The clients stuck at one person (20.10.2026): one card and one update to Lior for all of
 // them; each client keeps its own way out (a task, or a written reason).
+// Folded (9.12.2026, the owner): one row per person, closed until it is clicked; the row
+// remembers being open across the page's redraws.
+const groupsOpen = new Set();
 function groupRow(g, seenOf) {
   const open = g.rows.filter((r) => !seenOf(r));
   const id = `ps-g-${g.who}`;
   const n = g.rows.length;
   return h('li', { class: 'of-card ps-group', id },
-    h('div', { class: 'of-head' },
+    h('details', { class: 'ps-fold', open: groupsOpen.has(id), ontoggle: (e) => { if (e.currentTarget.open) groupsOpen.add(id); else groupsOpen.delete(id); } },
+    h('summary', { class: 'of-head' },
       h('span', { class: 'tag tag-warn' }, 'לקוחות תקועים'),
       h('strong', { class: 'ps-group-t' }, `אצל ${ownerName(g.who)}${g.what ? ` · ${g.what}` : ''}`),
-      h('span', { class: 'muted' }, `${n} לקוחות`)),
+      h('span', { class: 'ps-group-n' }, `${n} לקוחות`)),
     open.length && owns() ? h('div', { class: 'of-acts' },
       h('button', {
         type: 'button', class: 'btn btn-sm', id: `${id}-lior`, 'aria-label': `עדכון לליאור על ${open.length} הלקוחות התקועים אצל ${ownerName(g.who)}`,
         onclick: () => openGroupUpdate({ ...g, rows: open }),
       }, open.length === n ? `עדכון לליאור על כולם (${n})` : `עדכון לליאור על ${open.length} שנשארו`)) : null,
-    h('ul', { class: 'ps-subs' }, ...g.rows.map((r) => passRow(r, seenOf(r), { group: true }))));
+    h('ul', { class: 'ps-subs' }, ...g.rows.map((r) => passRow(r, seenOf(r), { group: true })))));
 }
 
 // A stuck client leaves the check with a clear action. Ofir's own late work ("שלך",
@@ -321,7 +328,7 @@ async function markSeen(list, how, btn = null, task = null, reason = null) {
   if (done) toast('המעבר הושלם ונרשם כבקרת הלקוחות של היום (33).');
   else if (how === 'rest') toast(`סומנו ${list.length} לקוחות.`);
   // Keyboard focus goes to the next client that needs action.
-  const next = document.querySelector('.ps-row:not(.is-seen) button');
+  const next = [...document.querySelectorAll('.ps-row:not(.is-seen) button')].find((b) => !b.closest('details:not([open])'));
   if (btn && !btn.isConnected) (next || $('ps-rest-btn') || $('ps-h')).focus();
   return true;
 }
@@ -396,22 +403,26 @@ $('tk-form').addEventListener('submit', async (e) => {
 });
 
 // ── Data health: each one fixed in one tap ──
+const healthOpen = new Set();
 function renderHealth(hl, now) {
   $('hl-n').textContent = String(hl.total);
   $('hl-sec').hidden = !hl.total; // only when there is something to fix (20.10.2026)
-  const group = (title, list, row) => (list.length ? h('div', { class: 'ps-health-group' }, h('h3', {}, title, ' ', h('span', { class: 'n' }, String(list.length))),
+  // Each kind is one folded row, closed until it is clicked, and each item one low row (9.12.2026).
+  const group = (key, title, list, row) => (list.length ? h('details', {
+    class: 'ps-health-group ps-fold', id: `hl-g-${key}`, open: healthOpen.has(key), ontoggle: (e) => { if (e.currentTarget.open) healthOpen.add(key); else healthOpen.delete(key); },
+  }, h('summary', {}, h('span', { class: 'ps-hg-t' }, title), h('span', { class: 'n' }, String(list.length))),
     h('ul', { class: 'of-list' }, ...list.map(row))) : null);
   const dueWords = formatWhen(endOfDayIL(dayFromKeyIL(hl.dueFix)), now);
   fill($('hl-body'), hl.total ? [
-    group('תהליך משותף שאף אחד לא לקח', hl.unowned, (x) => h('li', { class: 'of-card' },
+    group('unowned', 'תהליך משותף שאף אחד לא לקח', hl.unowned, (x) => h('li', { class: 'of-card ps-hrow' },
       h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: clientUrl(x.client.id, x.state.proc.id) }, clientLabel(x.client)), h('span', { class: 'wtitle' }, procName(x.state.proc))),
       h('div', { class: 'of-acts' }, h('button', {
         type: 'button', class: 'btn btn-sm', id: `hl-claim-${x.client.id}-${x.state.proc.id}`,
         onclick: (e) => fixClaim(x, e.currentTarget),
       }, `לשייך ל${PEOPLE[x.owner]?.name || x.owner}`)))),
-    group('משימה בלי מועד יעד', hl.noDue, (x) => h('li', { class: 'of-card' },
-      h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: clientUrl(x.client.id, 'tasks') }, clientLabel(x.client)), personChip(x.task.owner), taskBadge(x.task)),
-      h('p', { class: 'of-line' }, x.task.title),
+    group('nodue', 'משימה בלי מועד יעד', hl.noDue, (x) => h('li', { class: 'of-card ps-hrow' },
+      h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: clientUrl(x.client.id, 'tasks') }, clientLabel(x.client)), personChip(x.task.owner), taskBadge(x.task),
+        h('span', { class: 'of-line' }, x.task.title)),
       h('div', { class: 'of-acts' }, h('button', {
         type: 'button', class: 'btn btn-sm', id: `hl-due-${x.task.id}`, onclick: (e) => fixDue(x, hl.dueFix, e.currentTarget),
       }, `לקבוע יעד: ${dueWords}`)))),
