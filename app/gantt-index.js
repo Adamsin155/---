@@ -112,8 +112,9 @@ function renderAll() {
 function setFilter(key) {
   state.filter = state.filter === key ? null : key;
   state.more = false;
-  // The hash follows, so the page opens the same way again (and "המשימות שלי" links to it).
-  history.replaceState(null, '', state.filter ? `#${state.filter}` : location.pathname + location.search);
+  // A chip is not kept in the address: opened again, the page shows all the clients (the owner, 10.12.2026).
+  // Only a link from "המשימות שלי" (gantt.html#failed…) opens it filtered; the hash is dropped here.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   renderAll();
   $(`gx-f-${key}`)?.focus();
 }

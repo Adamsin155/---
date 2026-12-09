@@ -865,10 +865,10 @@ await step('"גאנט תוכן" in the menu opens the index: the week across cli
   const row0 = page.locator('#gxw-body .gx-row').first();
   assert.match(await row0.innerText(), /\d\d:\d\d[^]*מספרת רון · רון כהן[^]*(סרטון|גרפיקה)[^]*(חסר|עלה|תוזמן|מתוכנן|שגיאה|לא תוזמן)/);
   assert.equal(await page.locator('#gxw-body .gt-aday.is-today').count() <= 1, true);
-  // A filter: one question, the week waits; the hash follows, and the page opens by it.
+  // A filter: one question, the week waits; not kept in the address (opened again: all the clients, 10.12.2026).
   await page.click('#gx-f-failed');
   assert.equal(await page.getAttribute('#gx-f-failed', 'aria-pressed'), 'true');
-  assert.match(page.url(), /gantt\.html#failed$/);
+  assert.doesNotMatch(page.url(), /#/);
   assert.equal(await page.isVisible('#gx-week'), false);
   assert.deepEqual(await page.locator('#gx-list .gx-name').allInnerTexts(), ['מספרת רון · רון כהן']);
   await page.click('#gx-f-failed');
