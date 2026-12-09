@@ -42,7 +42,6 @@ const FILTERS = [['failed', 'נכשלו'], ['nothing-ahead', 'אין מתוזמ�
 const NOTHING_AHEAD = `אין מתוזמן ב־${AHEAD_DAYS} הימים הקרובים`;
 let state = null; // { clients, byClient, has, plans, conns, canEdit, canConnect, viewer, ui, sort, q, more, filter, allWeek }
 
-const filterOfHash = () => { const k = location.hash.slice(1); return INDEX_FILTERS[k] ? k : null; };
 
 // ctx: { ui, data, loadClients, canEdit, canConnect (Metricool's brand: Ofir too, v11), viewer }.
 export async function mountIndex(ctx) {
@@ -73,17 +72,19 @@ export async function mountIndex(ctx) {
   for (const r of index.rows) { if (!byClient.has(r.client_id)) byClient.set(r.client_id, []); byClient.get(r.client_id).push(r); }
   state = {
     clients: active, byClient, has: index.has, plans: index.plans || index.has, conns, canEdit: ctx.canEdit, canConnect: ctx.canConnect ?? ctx.canEdit, viewer: ctx.viewer, ui: ctx.ui,
-    sort: 'missing', q: '', more: false, filter: filterOfHash(), allWeek: false, card: null,
+    sort: 'missing', q: '', more: false, filter: null, allWeek: false, card: null,
   };
   const withGantt = active.filter((c) => state.plans.has(c.id)).length;
   $('gx-sub').textContent = `${active.length} לקוחות פעילים · ל־${withGantt} יש גאנט`;
   paintLine($('gx-mc'), settings ? indexLine(settings, now) : null);
+  // Always all the clients when the page opens, also from a link or a saved address (the owner,
+  // 10.12.2026: "בדיפולט כל הלקוחות"); a filter is a tap on its chip.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   renderAll();
   $('gx-q').addEventListener('input', (e) => { state.q = e.target.value; state.more = false; renderClients(summaries(new Date())); });
   for (const s of ['missing', 'name']) {
     $(`gx-sort-${s}`).addEventListener('click', () => { state.sort = s; renderClients(summaries(new Date())); });
   }
-  window.addEventListener('hashchange', () => { state.filter = filterOfHash(); state.more = false; renderAll(); });
 }
 
 function summaries(now) {

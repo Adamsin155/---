@@ -651,16 +651,22 @@ await step('"עדכון מהתבנית" after the package grew: one more story i
 });
 
 let shareLink = null;
-await step('the client\'s link: created, copied again after a reload', async () => {
+await step('the client\'s link: "קישור ללקוח" among the buttons creates and copies it; the same link after a reload', async () => {
+  // The button in the hero (the owner, 10.12.2026): no link yet, one tap makes it and copies it.
+  await ilai.waitForSelector('#gt-actions #btn-share');
+  await ilai.click('#btn-share');
+  await ilai.waitForFunction(() => /נוצר קישור ללקוח והוא הועתק|סמנו והעתיקו/.test(document.body.innerText));
   await openFold(ilai, 'gt-more');
-  await ilai.waitForSelector('#gs-create');
-  await ilai.click('#gs-create');
-  await toastHas(ilai, 'נוצר קישור ללקוח');
+  await ilai.waitForSelector('#gs-url');
   shareLink = await ilai.inputValue('#gs-url');
   assert.match(shareLink, /gantt\.html#t=[A-Za-z0-9_-]{43}$/); // after #: it reaches no log of the host (ops.md 36)
   await ilai.reload();
   await openFold(ilai, 'gt-more');
   await ilai.waitForSelector('#gs-url');
+  assert.equal(await ilai.inputValue('#gs-url'), shareLink);
+  // Pressed again: the same link (copied, or selected when the browser refuses the clipboard), never a new one.
+  await ilai.click('#btn-share');
+  await ilai.waitForFunction(() => /הועתק|סמנו והעתיקו/.test(document.body.innerText));
   assert.equal(await ilai.inputValue('#gs-url'), shareLink);
   await shot(ilai, 'gantt-05-desktop-full');
 });
@@ -873,8 +879,13 @@ await step('"גאנט תוכן" in the menu opens the index: the week across cli
   assert.deepEqual(await page.locator('#gx-list .gx-name').allInnerTexts(), ['מספרת רון · רון כהן']);
   await page.click('#gx-f-failed');
   assert.equal(await page.locator('#gx-list .gx-client').count(), 3);
+  // A saved address with a filter opens on all the clients too (the owner, 10.12.2026), and drops it.
+  await page.goto('about:blank');
   await page.goto(`${BASE}gantt.html#nothing-ahead`);
   await page.waitForSelector('#gx:not([hidden]) #gx-list .gx-client');
+  assert.equal(await page.locator('#gx-list .gx-client').count(), 3);
+  assert.doesNotMatch(page.url(), /#/);
+  await page.click('#gx-f-nothing-ahead');
   assert.deepEqual(await page.locator('#gx-list .gx-name').allInnerTexts(), ['קפה נדיה']);
   // "לא מחוברים": for Ilai the card of section 33 itself, open (it left "המשימות שלי").
   await page.click('#gx-f-not-connected');

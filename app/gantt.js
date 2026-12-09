@@ -335,6 +335,9 @@ function renderHero() {
   if (!SHARE && canShare) acts.push(h('a', { class: 'btn btn-sm btn-ghost', href: 'gantt.html', id: 'to-index' }, 'כל הגאנטים'));
   if (!SHARE) acts.push(h('a', { class: 'btn btn-sm btn-ghost', href: `client.html?id=${enc(client.id)}`, id: 'to-card' }, 'לכרטיס הלקוח'));
   if (rows.length) acts.push(h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: 'btn-print', onclick: printMonth }, 'הדפסת החודש'));
+  // "קישור ללקוח" among the buttons (the owner, 10.12.2026): one tap copies the client's link,
+  // making it first when there is none; renewing or cancelling it stays under "עוד" below.
+  if (!SHARE && canShare && !missing && rows.length) acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-share', onclick: shareLink }, 'קישור ללקוח'));
   // The one pink action of the screen is "סימון כתוזמנו" (by the calendar); these stay plain.
   if (canEdit && rows.length) {
     acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-add', onclick: () => openEntry(null) }, 'הוספת פריט'));
@@ -925,8 +928,8 @@ function renderShare() {
   }
   $('gs-body').replaceChildren(...body);
 }
-async function makeShare() {
-  try { share = await data.createShare(client.id); toast('נוצר קישור ללקוח.'); } catch (err) { toast(`הקישור לא נוצר. ${ui.errorText(err)}`); }
+async function makeShare(quiet = false) {
+  try { share = await data.createShare(client.id); if (!quiet) toast('נוצר קישור ללקוח.'); } catch (err) { toast(`הקישור לא נוצר. ${ui.errorText(err)}`); }
   renderShare();
 }
 async function killShare() {
@@ -934,8 +937,20 @@ async function killShare() {
   try { await data.revokeShare(share.id); share = null; toast('הקישור בוטל.'); } catch (err) { toast(`לא בוטל. ${ui.errorText(err)}`); }
   renderShare();
 }
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('הקישור הועתק.'); } catch { $('gs-url').select(); toast('סמנו והעתיקו את הקישור.'); }
+async function shareLink() {
+  if (share === undefined) { toast('הקישור יהיה זמין אחרי שהמיגרציה של הגאנט תוחל.'); return; }
+  // A link that exists but cannot be shown again: never replaced by itself; "עוד" says what to do.
+  if (share && !share.token) { openShare(); return; }
+  const made = !share;
+  if (made) await makeShare(true);
+  if (share?.token) copy(data.shareUrl(share.token), made ? 'נוצר קישור ללקוח והוא הועתק. אפשר להדביק אותו בוואטסאפ.' : undefined);
+}
+function openShare() {
+  $('gt-more').open = true;
+  ($('gs-url') || $('gs-body'))?.scrollIntoView({ block: 'center' });
+}
+async function copy(text, said = 'הקישור ללקוח הועתק. אפשר להדביק אותו בוואטסאפ.') {
+  try { await navigator.clipboard.writeText(text); toast(said); } catch { openShare(); $('gs-url')?.select(); toast('סמנו והעתיקו את הקישור.'); }
 }
 
 function renderRules() {
