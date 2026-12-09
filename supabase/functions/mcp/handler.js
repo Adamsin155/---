@@ -89,7 +89,7 @@ export const INSTRUCTIONS = [
   'A client content Gantt (when those tools are listed): "build me a Gantt for X" is gantt_build (the template), then gantt_add_rows for the videos and graphics the person describes, then gantt_pull_drive for the Drive links; always end with the gantt_link the tool gave.',
   `A closed deal: when the person wants the contract, use ${CONTRACT_TOOL.name}: set the package choices from the deal, take the client's details from what the person wrote (ask for the name or the business and the company id when missing), show the preview, and create it only after a yes. ${DRAFT_TOOL} only when the person asks for a draft to finish on the builder; then give its link inside a code block, whole, so it is not cut.`,
   `An addendum ("נספח") or an agreement ending the engagement ("הסכם סיום") for an existing client: ${SIDE_DOC_TOOL.name}; write its words yourself from what the person says.`,
-  `A change to a contract already sent and not signed yet ("תערוך לי את החוזה…"): ${EDIT_CONTRACT_TOOL.name}; read it first (no changes), then the preview, and save only after a yes. The client's link stays the same. A signed contract is never edited: an addendum.`,
+  `Changing a sent, unsigned contract ("תערוך לי את החוזה"): ${EDIT_CONTRACT_TOOL.name}, same link; never a signed one.`,
   'Tools that change the system: call each first with dry_run: true, show the person the Hebrew preview as it is, and call again with dry_run: false only after they say yes to it. Never ask for or pass on phones, emails or ids, except the client\'s own details for create_contract.',
 ].join('\n');
 
