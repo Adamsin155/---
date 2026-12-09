@@ -32,7 +32,8 @@
   display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: var(--ds-r-pill);
   background: var(--ds-hot-soft); color: var(--ds-hot-text); font-size: 12.5px; font-weight: 700; line-height: 1.5;
 }
-.qa-row .of-head > .sbadge.s-overdue > .sicon { display: inline-block; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--ds-hot); }
+.qa-row .of-head > .sbadge.s-overdue > .sicon { display: inline-block; flex: none; inline-size: 7px; block-size: 7px; border: 0; border-radius: 50%; background: var(--ds-hot); box-shadow: none; transform: none; mask: none; -webkit-mask: none; }
+.qa-row .of-head > .sbadge.s-overdue > .sicon::before, .qa-row .of-head > .sbadge.s-overdue > .sicon::after { content: none; display: none; }
 .qa-row .of-head > .sbadge.s-done {
   display: inline-flex; align-items: center; padding: 1px 9px; border-radius: var(--ds-r-pill);
   background: var(--ds-ok-soft); color: var(--ds-ok); font-size: 12.5px; font-weight: 700; line-height: 1.5;
