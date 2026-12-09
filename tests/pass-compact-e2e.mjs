@@ -109,7 +109,7 @@ try {
     await ctx.close();
   });
 
-  await step('the keyboard: Tab reaches a group\'s row, Enter opens it and Enter closes it', async () => {
+  await step('the keyboard: a group\'s row, Enter opens it and Enter closes it', async () => {
     const { ctx, page } = await open('irit', 1366);
     const sum = page.locator('#ps-list .ps-group summary').first();
     await sum.focus();
