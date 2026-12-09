@@ -23,6 +23,16 @@ export const MANAGERS = ['irit', 'ofir', 'lior'];  // and the owner
 // sent quotes, no client payments. In the database: public.is_manager() and public.is_office(), not
 // public.sees_income() (supabase/migrations/20261230100000_managers_no_money.sql).
 export const MANAGERS_NO_MONEY = ['nadia', 'anna'];
+// Omer (the owner, 9.12.2026; docs/ops.md, section 161): the clients' desk. He sees and edits the clients
+// (the list and the card), the contracts with their prices (the builder, the sent quotes and editing one
+// that waits for its signature), the characterizations, the scripts and the Zoom meetings with clients.
+// Not a manager: no archive, no manager or team screen, no other person's "המשימות שלי", no income, no
+// client payments, no vault. His menu is his own (app/shell-rules.js DESK_MENU) and he starts on the
+// clients list. In the database: public.is_office(), public.sees_quote_money(), public.can_edit_quotes()
+// and public.can_manage_scripts(), never public.is_manager() or public.sees_income(); the vault is
+// closed to him whatever his staff row says (supabase/migrations/20261231110000_omer_role.sql).
+export const CLIENT_DESK = ['omer'];
+export const isClientDesk = (v) => !!v && !v.error && CLIENT_DESK.includes(v.me);
 export const ARCHIVERS = [...MANAGERS, ...MANAGERS_NO_MONEY]; // and the owner: archive and restore a client
 export const TABLE_VIEWERS = ['irit', 'ofir', 'lior', 'nadia', 'anna'];
 export const SHOOT_TABLE_VIEWERS = ['ofir', 'lior', 'irit', 'nadia', 'anna']; // and the owner: "טבלת ימי צילום" (6.10.2026; Irit 4.11.2026)
@@ -53,7 +63,7 @@ export const QUOTE_MONEY_VIEWERS = MANAGERS; // Ofir since 29.10.2026, Irit and 
 // Amit too since 22.11.2026 (the owner, at Lior's request): she builds contracts and reads the list
 // with its amounts, as Irit; only the quotes' money, not seesFinance (public.sees_quote_money(),
 // supabase/migrations/20261220100000_amit_quotes.sql; docs/ops.md, section 144).
-export const QUOTE_MONEY_EXTRA = ['amit'];
+export const QUOTE_MONEY_EXTRA = ['amit', 'omer']; // Omer since 9.12.2026 (CLIENT_DESK below)
 export const seesQuoteMoney = (v) => isOwnerView(v) || (known(v) && (QUOTE_MONEY_VIEWERS.includes(v.me) || QUOTE_MONEY_EXTRA.includes(v.me)));
 export const canSeeQuoteList = (v) => seesQuoteMoney(v) || (known(v) && QUOTE_LIST_VIEWERS.includes(v.me));
 // Stav's and Amos's deals with what was agreed (the discount, a price typed by hand):
@@ -65,11 +75,11 @@ export const canSeeDeals = (v) => isOwnerView(v) || (known(v) && DEAL_VIEWERS.in
 // exceptional one from his approvals card). The create-quote function answers the office only
 // (public.is_office(): these and Ilai); Ilai builds no contracts, so the screens leave him
 // out, and so the editors, Nirel, Eli and the field sales, whom the server refuses anyway.
-export const QUOTE_BUILDERS = ['irit', 'lior', 'ofir', 'amit', 'nadia', 'anna'];   // and the owner; Amit since 22.11.2026
+export const QUOTE_BUILDERS = ['irit', 'lior', 'ofir', 'amit', 'nadia', 'anna', 'omer'];   // and the owner; Amit since 22.11.2026
 export const canBuildQuote = (v) => isOwnerView(v) || (known(v) && QUOTE_BUILDERS.includes(v.me));
 // "שינויים להצעה הזו" and a price typed in "חוזה מותאם אישית": the managers, and Amit since
 // 22.11.2026 (she builds contracts as Irit). In the database: public.can_edit_quotes(), which create-quote asks.
-export const QUOTE_EDITORS_EXTRA = ['amit'];
+export const QUOTE_EDITORS_EXTRA = ['amit', 'omer'];
 export const canEditQuote = (v) => isManager(v) || (known(v) && QUOTE_EDITORS_EXTRA.includes(v.me));
 // "החלטות" (decisions.html) and "בקרה ושיוך" (qa.html): Lior's and Ofir's screens, and the
 // owners'. Irit is of the office and the database would take her writes, but neither
