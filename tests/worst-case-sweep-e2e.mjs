@@ -75,6 +75,14 @@ const PAGES = [
   ['eli', 'shoot.html'],
   ['stav', 'deal.html'],
   ['stav', 'calendar.html'],
+  // Omer, the clients' desk (9.12.2026): his four screens, a client's card, the characterization and the scripts.
+  ['omer', 'clients.html#clients'],
+  ['omer', `client.html?id=${encodeURIComponent(cid(4))}`],
+  ['omer', 'index.html'],
+  ['omer', 'quotes.html'],
+  ['omer', 'calendar.html'],
+  ['omer', `intake.html?id=${encodeURIComponent(cid(4))}#scripts`],
+  ['omer', `scripts.html?id=${encodeURIComponent(cid(4))}`],
 ];
 const SIZES = [
   { name: 'webkit-iphone-se', engine: webkit, device: devices['iPhone SE'], phone: true },

@@ -3712,7 +3712,7 @@ mountSession(async (staff) => {
   // (Eli's page, Lior's shoot-day mode and the counter the office watches); the
   // office's screens (Ofir's queue and pass, Lior's decisions).
   $('cta-editor').hidden = !PEOPLE[me]?.editor;
-  $('cta-shoot').hidden = !(me === 'eli' || (scope === 'office' && !viewer.error));
+  $('cta-shoot').hidden = !(me === 'eli' || (scope === 'office' && !viewer.error)) || isClientDesk(viewer);
   $('cta-prep').before(...officeLinks(viewer)); // after "מה דורש אותי", before the rest
   // Screen 2, "כל הלקוחות במבט", for Lior; screen 1 for the managers (the owner, Irit, Ofir).
   // The top bar folds away on phones: the page head keeps a way in (cta-owner).

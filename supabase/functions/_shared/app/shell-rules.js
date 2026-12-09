@@ -71,7 +71,7 @@ export function officeScreens(viewer) {
     ['pass', 'pass.html', 'מעבר על הלקוחות', me === 'irit' || me === 'ofir' || me === 'lior' || me === 'nadia' || me === 'anna' || owner, 'מעבר'],
     ['decisions', 'decisions.html', 'החלטות', me === 'lior' || me === 'ofir' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
     ['insights', 'insights.html', 'תובנות', seesInsights(viewer)],
-    ['year', 'year.html', 'שנת החבילה', ok && (viewer.scope === 'office' || me === 'ilai')],
+    ['year', 'year.html', 'שנת החבילה', ok && ((viewer.scope === 'office' && !isClientDesk(viewer)) || me === 'ilai')], // not Omer's (9.12.2026)
   ].filter(([, , , show]) => show).map(([id, href, label, , short]) => (short ? { id, href, label, short } : { id, href, label }));
 }
 

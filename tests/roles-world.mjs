@@ -16,9 +16,11 @@ const EXP = 4102444800;
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 
 // ── People ────────────────────────────────
-export const ROLES = { owner: null, irit: 'irit', lior: 'lior', ofir: 'ofir', ilai: 'ilai', nirel: 'nirel', nadia: 'nadia', yariv: 'yariv', anna: 'anna', eli: 'eli', stav: 'stav' };
+export const ROLES = { owner: null, irit: 'irit', lior: 'lior', ofir: 'ofir', ilai: 'ilai', nirel: 'nirel', nadia: 'nadia', yariv: 'yariv', anna: 'anna', eli: 'eli', stav: 'stav', omer: 'omer' }; // Omer, the clients' desk (9.12.2026)
 export const emailOf = (role) => `${role}@astrateg.test`;
-const OFFICE = new Set([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna']); // public.is_office(); Nadia and Anna since 8.12.2026
+const OFFICE = new Set([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna', 'omer']); // public.is_office(); Nadia and Anna since 8.12.2026, Omer since 9.12.2026
+// No vault for Omer, whatever his row says (public.can_use_vault(), 20261231110000_omer_role.sql).
+const NO_VAULT = new Set(['omer']);
 
 const id = (n) => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const client = (n, fields) => ({
@@ -92,7 +94,7 @@ export function buildWorld() {
     deal(2, 'קפה הפינה', 'דנה', '2026-10-20T09:20:00+03:00'),
     deal(3, 'סלון יופי לילך', 'לילך', '2026-10-19T16:00:00+03:00', 'sent'),
   ];
-  const staff = Object.entries(ROLES).map(([k, person]) => ({ email: emailOf(k), person, vault: OFFICE.has(person), phone: null }));
+  const staff = Object.entries(ROLES).map(([k, person]) => ({ email: emailOf(k), person, vault: OFFICE.has(person) && !NO_VAULT.has(person), phone: null }));
   return {
     staff,
     clients: list,
@@ -207,12 +209,12 @@ export function makeFake(db, { now = () => NOW.toISOString() } = {}) {
     if (p === '/auth/v1/user') return me ? json(200, me) : json(401, { msg: 'invalid JWT' });
     if (p === '/auth/v1/logout') return route.fulfill({ status: 204, headers: CORS });
     if (p === '/rest/v1/rpc/is_staff') return json(200, !!me);
-    if (p === '/rest/v1/rpc/can_use_vault' || p === '/rest/v1/rpc/can_use_client_vault') return json(200, isOffice(me));
+    if (p === '/rest/v1/rpc/can_use_vault' || p === '/rest/v1/rpc/can_use_client_vault') return json(200, isOffice(me) && !NO_VAULT.has(personOf(me)));
     if (p === '/rest/v1/rpc/manager_client_finance') return json(200, []);
     if (p === '/rest/v1/rpc/archived_clients') return json(200, []);
     if (p === '/rest/v1/rpc/push_status') return json(200, []);
     // The scripts page (process 12): Lior and the owner write.
-    const writes = !!me && (personOf(me) === null || personOf(me) === 'lior');
+    const writes = !!me && (personOf(me) === null || personOf(me) === 'lior' || personOf(me) === 'omer'); // Omer since 9.12.2026 (can_manage_scripts)
     if (p === '/rest/v1/rpc/scripts_client') {
       const c = db.clients.find((x) => x.id === body.p_client);
       if (!c || !writes) return json(200, null);
@@ -296,11 +298,12 @@ export function makeFake(db, { now = () => NOW.toISOString() } = {}) {
       // the managers (Irit, Ofir, Lior) read them all, as the owners (public.sees_income()).
       const readsAll = person === null || ['irit', 'ofir', 'lior'].includes(person);
       if (table === 'deal_requests' && !readsAll) rows = rows.filter((r) => r.seller === person);
-      if (table === 'quotes' && !readsAll && person !== 'ofir') {
+      if (table === 'quotes' && !readsAll && person !== 'ofir' && person !== 'omer') { // Omer: public.sees_quote_money()
         const approver = person === 'ofir' || person === 'lior';
         rows = rows.filter((r) => r.created_by_email === me.email || (approver && r.approval && r.approval !== 'none' && r.status === 'sent'));
       }
       if (['client_messages', 'client_access'].includes(table) && !isOffice(me)) rows = [];
+      if (table === 'client_access' && NO_VAULT.has(person)) rows = [];
       const off = Number(url.searchParams.get('offset') || 0);
       const lim = Number(url.searchParams.get('limit') || 1e9);
       const page = rows.slice(off, off + lim);

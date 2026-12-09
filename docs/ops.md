@@ -5635,3 +5635,11 @@ Claude יראה פסקה של "מה ישתנה". עונים "כן" ורק אז �
 - **סדר ההחלה** (אצל הבעלים; שום דבר מזה לא נעשה): 1. המיגרציה 20261231100000_edit_sent_quote.sql. 2. פריסת create-quote. 3. פרסום האתר. 4. פריסת mcp. עד שלב 2 הכפתור "עריכה" שבאתר החדש ייכשל בשמירה (הפונקציה הישנה מתקנת רק חוזה מהאישור הישן), ולכן לא מפרסמים את האתר לפניה.
 - **לא בגרסה הזו:** אין התראה חדשה לאף אחד; הלקוח מקבל את העדכון רק כשמישהו שולח לו את ההודעה. אין מסך שמציג את ההיסטוריה (היא במסד).
 - בדיקות: tests/sql/edit-sent-quote.test.mjs, tests/mcp-edit-contract.test.mjs, tests/edit-sent-e2e.mjs (Chromium 1366 ו־390, iPhone 13 ב־WebKit), tests/mcp.test.mjs, tests/sync-functions.test.mjs, tests/custom-contract-e2e.mjs.
+
+## 161. עומר: עמדת הלקוחות (הבעלים, 9.12.2026)
+- **רואה ועורך:** כל הלקוחות וכרטיס הלקוח (עריכת פרטים), החוזים עם המחירים (המחולל, "הצעות שנשלחו", "עריכה" של חוזה שנשלח ולא נחתם, נספח), האפיונים, התסריטים של כל לקוח, ופגישות האפיון והזומים של כל הלקוחות ביומן.
+- **לא רואה:** כספת, הכנסות, תשלומי לקוחות, אסטרטג פיימנט, "המשימות שלי" ומסכי מנהל וצוות, owner.html. אין לו פריטים בפרוטוקול ואין לו התראות (SILENT_PEOPLE). לא מוחק, לא מעביר לארכיון, לא פותח "לקוח חדש" ולא מוחק תסריט.
+- **התפריט:** לקוחות, הצעה חדשה והכנת חוזה, הצעות שנשלחו, יומן; מתחיל ב־clients.html#clients (app/shell-rules.js DESK_MENU, app/manager-rules.js CLIENT_DESK). SCOPE 'office' כדי שכרטיס הלקוח ייפתח לעריכה.
+- **במסד** (supabase/migrations/20261231110000_omer_role.sql, לא הורץ): staff_person_check (drop + add), is_office, task_gives_access, sees_quote_money, can_edit_quotes, can_manage_scripts, מדיניות שאוסרת עליו מחיקת תסריט, can_use_vault שלא עונה לו לעולם, וכותבי הפרוטוקול (@office).
+- **סדר ההחלה:** המיגרציה, פריסת staff-admin, calendar ו־reminders, פרסום האתר, ואז הבעלים מוסיף את המייל שלו ב"צוות" (בלי "כספת").
+- בדיקות: tests/omer.test.mjs, tests/sql/omer.test.mjs, tests/worst-case-sweep-e2e.mjs (עומר בשבעה עמודים).
