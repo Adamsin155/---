@@ -517,3 +517,23 @@ dialog .dlg-foot .btn { min-height: 46px; }
 .cc-more[open] > summary::after { transform: rotate(180deg); }
 .cc-more[open] > summary { margin-bottom: 8px; }
 #cc-panels .ptab-panel > .cc-links { background: var(--ds-ground); border-radius: var(--ds-r-card, 20px); padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Colour in the logo's colours (the owner chose option ה, 9.12.2026): the client's name in a light
+   purple frame, the tab row on navy with the open tab pink, the icon squares purple-to-pink, the facts
+   on a soft purple. Only colours: nothing moves. Print keeps its own plain look. ── */
+@media screen {
+  #cc-head .cc-top > div:first-child { background: #F1EBFD; border: 1.5px solid #CDB8F7; border-radius: 14px; padding: 12px 14px; }
+  #cc-head .cc-top .kicker { color: #4A12B8; }
+  #cc-head .cc-top h1 { color: var(--ds-navy); }
+  #cc-tabs.ptabs { background: var(--ds-navy); box-shadow: none; }
+  #cc-tabs .ptab { color: #C9D2F0; }
+  #cc-tabs .ptab:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  #cc-tabs .ptab[aria-selected='true'] { background: var(--ds-hot); color: var(--ds-navy); font-weight: 700; }
+  #cc-tabs .ptab:focus-visible { outline-color: #fff; }
+  #cc-tabs .ptab-n { background: rgba(248, 34, 114, .22); color: #FFB3CF; }
+  #cc-tabs .ptab[aria-selected='true'] .ptab-n { background: var(--ds-navy); color: #fff; }
+  :is(#cc-head, #cc-panels) .k-ico { --k-fg: #fff; --k-bg: linear-gradient(135deg, #5302DF, #F82272); }
+  #cc-head .cc-progress .pbar-fill { background: #5302DF; }
+  #cc-head .cc-facts { background: #F1EBFD; border-color: #E2D6FB; }
+  #cc-head .cc-facts .fact { border-color: #E2D6FB; }
+}
