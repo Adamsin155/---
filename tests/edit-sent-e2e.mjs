@@ -11,7 +11,7 @@
 //   - phones (390) and the desktop (1366): nothing scrolls sideways.
 // Run: python -m http.server 8111 (in the repository)  then
 //      BASE_URL=http://localhost:8111/ node tests/edit-sent-e2e.mjs [outDir]
-import { chromium } from 'playwright';
+import { chromium, webkit, devices } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -154,8 +154,8 @@ async function fakeSupabase(route) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const errors = [];
-async function newPage(viewport = { width: 1366, height: 900 }) {
-  const ctx = await browser.newContext({ locale: 'he-IL', timezoneId: 'Asia/Jerusalem', viewport, serviceWorkers: 'block' });
+async function newPage(viewport = { width: 1366, height: 900 }, on = browser, device = {}) {
+  const ctx = await on.newContext({ locale: 'he-IL', timezoneId: 'Asia/Jerusalem', viewport, serviceWorkers: 'block', ...device });
   await ctx.clock.install({ time: new Date(serverNow()) });
   await ctx.route('https://czncjzziqrqtezpwxxpz.supabase.co/**', withClientColumns(fakeSupabase, { clients: () => [], staff: () => staff }));
   const page = await ctx.newPage();
@@ -345,6 +345,35 @@ try {
     await shot(phone, '08-saved-dialog-phone');
     await phone.context().close();
   });
+
+  // The iPhone: WebKit, as the office's phones run Safari; the special terms typed key by key and deleted.
+  const safari = await webkit.launch();
+  try {
+    await step('an iPhone 13 (WebKit): typing and deleting in the special terms of an edit, then saving', async () => {
+      const page = await newPage(undefined, safari, { ...devices['iPhone 13'] });
+      const fourth = make(CUSTOM);
+      await signIn(page, `index.html?revise=${fourth.id}`, 'irit');
+      await page.locator('#revise-note:not([hidden])').waitFor();
+      const terms = page.locator('#custom-terms');
+      await terms.scrollIntoViewIfNeeded();
+      assert.equal(await terms.evaluate((el) => getComputedStyle(el).fontSize), '16px', 'Safari does not zoom in');
+      await terms.tap();
+      await terms.press('End');
+      for (let i = 0; i < 'חודשים.'.length; i += 1) await terms.press('Backspace');
+      await terms.pressSequentially('שבועות.', { delay: 20 });
+      assert.equal(await terms.inputValue(), 'הלקוח רשאי לסיים את ההסכם אחרי 3 שבועות.');
+      await page.locator('#btn-link').scrollIntoViewIfNeeded();
+      await page.locator('#btn-link').tap();
+      await page.locator('#dlg-share[open]').waitFor();
+      assert.equal(lastCreate().selection.custom.terms, 'הלקוח רשאי לסיים את ההסכם אחרי 3 שבועות.');
+      assert.equal(fourth.version, 2);
+      assert.equal(await noSideScroll(page), true);
+      await shot(page, '09-saved-iphone13-webkit');
+      await page.context().close();
+    });
+  } finally {
+    await safari.close();
+  }
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`\n${passed} steps passed`);
