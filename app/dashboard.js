@@ -12,12 +12,13 @@ import { MANUAL_FROM, monthKeyIL, signedMonth, monthLabel, inMonthWords, monthCh
 import { glide, countUp, viewerFor } from './shell.js';
 // Who opens this list (the owners, Irit and Ofir) and who sees its amounts (the owners, 6.10.2026,
 // and Ofir, 29.10.2026: app/manager-rules.js seesQuoteMoney).
-import { canSeeQuoteList, seesQuoteMoney, resetMode } from './manager-rules.js';
+import { canSeeQuoteList, seesQuoteMoney, resetMode, canBuildQuote } from './manager-rules.js';
 import { forgetPlace, signInPlan, refusedHere } from './visit.js';
 // The sign-in screen and its button with the door (docs/ops.md, section 51).
 import { loginDoor } from './login-ui.js';
 // Exceptional contracts (6.10.2026): their approval state, and what the office does next.
 import { APPROVAL_TEXT, reviseUrl } from './approvals-logic.js';
+import { mayEditSent, editSentUrl } from './edit-sent-logic.js';
 // The contracts still out for signature (docs/ops.md, section 47): the tab "ממתין לחתימה" lists
 // exactly what the line of "המשימות שלי" counts, the oldest first. The list has three tabs and
 // nothing else (the owner, 9.11.2026; section 118): quoteTab says which, or that a row is not listed.
@@ -46,6 +47,7 @@ const listed = () => quotes.filter((q) => quoteTab(q));
 const shown = () => rowsOfMonth(listed(), month);
 // The tab shown: "ממתין לחתימה" when the page opens (also from #sign), or #signed / #expired.
 let filter = tabOfHash(location.hash);
+let builds = false;         // "עריכה" of a sent one: whoever builds contracts (canBuildQuote)
 let showMoney = false;      // the amounts and their sums: the owners and Ofir (seesQuoteMoney)
 
 const STATUS = {
@@ -377,6 +379,8 @@ function renderRows() {
         open ? h('a', { class: 'btn btn-sm btn-ghost', href: whatsappLink(q.phone, reminder), target: '_blank', rel: 'noopener' }, 'תזכורת בוואטסאפ') : null,
         open && q.approval === 'approved' ? h('button', { type: 'button', class: 'btn btn-sm', 'data-act': 'share', onclick: (e) => share(q, e.currentTarget) }, 'שליחה ללקוח') : null,
         s === 'rejected' ? h('a', { class: 'btn btn-sm', 'data-act': 'revise', href: reviseUrl(q) }, 'תיקון ושליחה מחדש') : null,
+        // Sent and not signed (8-9.12.2026): edited on the same link; a signed one never.
+        builds && s !== 'rejected' && mayEditSent(q) ? h('a', { class: 'btn btn-sm btn-ghost', 'data-act': 'edit', href: editSentUrl(q), 'aria-label': `עריכת ${q.number}` }, 'עריכה') : null,
         s !== 'cancelled' && !held ? h('a', { class: 'btn btn-sm btn-ghost', href: link, target: '_blank', rel: 'noopener' }, 'פתיחה') : null,
         s !== 'cancelled' && !held ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => copy(link) }, 'העתקת קישור') : null,
         open || held
@@ -443,6 +447,7 @@ async function boot() {
     // gets the list the database gives them, without amounts.
     const viewer = await viewerFor(staff.email);
     showMoney = seesQuoteMoney(viewer);
+    builds = !viewer.error && canBuildQuote(viewer);
     $('th-amt').hidden = !showMoney;
     const denied = !viewer.error && !canSeeQuoteList(viewer);
     $('no-access').hidden = !denied;

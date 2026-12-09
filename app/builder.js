@@ -25,6 +25,7 @@ import {
 } from './contract-ai-logic.js';
 // A draft prepared in a Claude account (docs/ops.md, section 84): the link's choices, checked again.
 import { draftFromHash, draftOf } from './mcp-draft.js';
+import { mayEditSent, stateFromSelection, editRefusalText } from './edit-sent-logic.js';
 // The sign-in form's look and its button with the door (docs/ops.md, section 51).
 import { loginDoor } from './login-ui.js';
 
@@ -45,11 +46,14 @@ let state = emptySelection();
 // the client signs).
 const DEAL_PARAM = new URLSearchParams(location.search).get('deal');
 let dealId = null;
-// A contract that went for a manager's approval before 29.10.2026, opened again to be corrected
-// (index.html?revise=<quote id>, 6.10.2026): what is sent replaces it as a new version, now a
-// regular one (no manager approves since 29.10.2026; docs/ops.md, section 79).
+// A contract or a price offer that was sent and is not signed yet, opened to be edited on the same
+// link ("עריכה" in "הצעות שנשלחו", the owner 8-9.12.2026; docs/ops.md, section 160), or a contract of
+// the old manager's approval (before 29.10.2026) to be corrected (index.html?revise=<quote id>): what is
+// saved replaces it as a new version, and the link the client has shows it. `reviseHash`: the version
+// that was opened (the server refuses the save when someone saved another one in between).
 const REVISE_PARAM = new URLSearchParams(location.search).get('revise');
 let reviseId = null;
+let reviseHash = null;
 // A draft from a Claude account (index.html#mcp-draft=…, docs/ops.md, section 84): only package
 // choices, no client's details (draftFromHash refuses anything else). Never trusted: it goes through
 // the same checks as "הכנת חוזה עם AI", and the person checks, fills in the client and creates as always.
@@ -395,14 +399,15 @@ function announce(t) {
 function renderDocType() {
   const doc = DOC_TYPES[state.docType];
   const signable = doc.signable;
-  $('page-h1').textContent = signable ? 'הסכם התקשרות חדש' : 'הצעת מחיר חדשה';
+  $('page-h1').textContent = reviseId ? (signable ? 'עריכת הסכם התקשרות' : 'עריכת הצעת מחיר') : signable ? 'הסכם התקשרות חדש' : 'הצעת מחיר חדשה';
   if (!freshAsking) $('btn-fresh').textContent = signable ? 'חוזה חדש' : 'הצעה חדשה';
   document.title = `${signable ? 'הסכם התקשרות' : 'הצעת מחיר'} · astrateg`;
   $('sum-doc').textContent = doc.name;
   // Every contract gets its link at once (the owner, 29.10.2026: no manager's approval any more);
   // what a custom one changed from the package is kept with it for the owners to see.
   const differs = exceptionOf(selectionToSend()).length > 0;
-  $('btn-link').textContent = signable ? 'יצירת קישור לחתימה' : 'יצירת קישור לצפייה';
+  // Editing a sent one (8-9.12.2026): the same link, saved.
+  $('btn-link').textContent = reviseId ? 'שמירת השינויים' : signable ? 'יצירת קישור לחתימה' : 'יצירת קישור לצפייה';
   // A price offer goes out as a PDF (the owner, 10.11.2026): "הורדת PDF" first and big; an
   // agreement keeps the link to sign first, and the PDF beside the HTML file.
   const pdf = $('btn-pdf');
@@ -415,7 +420,9 @@ function renderDocType() {
     pdf.className = 'btn btn-primary';
     $('btn-link').className = 'btn';
   }
-  $('act-hint').textContent = differs
+  $('act-hint').textContent = reviseId
+    ? 'הקישור שכבר נשלח ללקוח נשאר אותו קישור, ומציג את הגרסה החדשה · מסמך חתום לא עורכים'
+    : differs
     ? `${customOn() ? 'חוזה מותאם אישית' : 'שינויים להצעה הזו'}: הקישור נוצר מיד · מה ששונה מהחבילה נשמר ב״הצעות שנשלחו״`
     : signable
         ? 'הלקוח קורא את ההסכם וחותם אונליין · נשמר ב״הצעות שנשלחו״'
@@ -1104,7 +1111,7 @@ function saveDraft() {
   if (sentDone || document.body.classList.contains('is-choosing')) return;
   try {
     const client = Object.fromEntries(CLIENT_FIELDS.map((id) => [id, $(id).value]));
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state, client, dealId, reviseId, ai, aiDrafts, aiText: $('ai-text').value, aiFree: $('ai-free').checked }));
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state, client, dealId, reviseId, reviseHash, ai, aiDrafts, aiText: $('ai-text').value, aiFree: $('ai-free').checked }));
   } catch { /* storage unavailable */ }
 }
 function restoreDraft(forDeal = null, forRevise = null) {
@@ -1115,6 +1122,8 @@ function restoreDraft(forDeal = null, forRevise = null) {
     if (forDeal && draft.dealId !== forDeal) return false;
     // The same for a contract opened for correction; and its draft never leaks into a new one.
     if ((forRevise || draft.reviseId) && draft.reviseId !== forRevise) return false;
+    // The version that was opened, before the refresh (another one saved since is refused).
+    if (forRevise && /^[0-9a-f]{64}$/.test(draft.reviseHash || '')) reviseHash = draft.reviseHash;
     const { selection } = reconcile({ ...emptySelection(), ...draft.state, free: { ...emptySelection().free, ...draft.state.free } });
     state = selection;
     if (state.custom === null || typeof state.custom !== 'object') delete state.custom;
@@ -1523,7 +1532,7 @@ async function createLink(btn) {
     const s = await getSupa();
     // Prepared with AI: the run goes with it ("הוכן ע״י AI" in "הצעות שנשלחו").
     const send = () => s.supabase.functions.invoke('create-quote', {
-      body: { selection: selectionToSend(), client: readClient(), ...(reviseId ? { revise: reviseId } : {}), ...(aiTagged() ? { aiRun: ai.runId } : {}) },
+      body: { selection: selectionToSend(), client: readClient(), ...(reviseId ? { revise: reviseId, ...(reviseHash ? { reviseHash } : {}) } : {}), ...(aiTagged() ? { aiRun: ai.runId } : {}) },
     });
     let { data, error } = await send();
     // A sign-in that went stale on this device (the owner, 21.10.2026: "יש להתחבר מחדש" while the
@@ -1563,6 +1572,12 @@ async function createLink(btn) {
       return;
     }
     const link = s.quoteLink(data.token);
+    // An edit of a sent one (8-9.12.2026): the same link, the new version; the next save starts from it.
+    if (reviseId) {
+      if (/^[0-9a-f]{64}$/.test(data.doc_hash || '')) reviseHash = data.doc_hash;
+      showEdited(btn, data, link);
+      return;
+    }
     if (dealId) {
       // The deal's contract is out: linked, Irit's clock stops and Stav sees "חוזה נשלח".
       try {
@@ -1608,12 +1623,39 @@ async function createLink(btn) {
       return;
     }
     toast(/custom contracts are prepared by the office/.test(msg) ? 'חוזה מותאם אישית מכינים במשרד בלבד.'
-      : /can no longer be changed/.test(msg) ? 'אי אפשר לשנות את החוזה הזה יותר (נחתם או בוטל).'
+      : editRefusalText(msg) ? editRefusalText(msg)
         : s ? s.explainError(err) : 'אין חיבור לשרת.');
   } finally {
     busy(btn, false);
     renderDocType();
   }
+}
+
+// Saved over a sent one: the dialog says the link the client has is the same and shows the new version,
+// with a short message to tell the client (by WhatsApp or mail) that it was updated.
+function showEdited(btn, data, link) {
+  const signable = DOC_TYPES[state.docType].signable;
+  const name = readClient().name.trim();
+  const doc = signable ? 'ההסכם' : 'ההצעה';
+  $('sh-h').textContent = 'השינויים נשמרו';
+  $('sh-saved').hidden = true;
+  $('sh-edited').hidden = false;
+  $('sh-edited').replaceChildren(`${doc} `, h('strong', { class: 'num', dir: 'ltr' }, data.number),
+    ` עודכנ${signable ? '' : 'ה'}. הקישור שכבר נשלח ללקוח לא השתנה: מי שפותח אותו רואה את הגרסה החדשה. כדאי לעדכן את הלקוח.`);
+  $('sh-status').textContent = signable ? 'ממתין לחתימה על הגרסה החדשה' : 'נשלח לצפייה';
+  $('sh-link').value = link;
+  $('sh-open').href = link;
+  $('sh-prev').replaceChildren();
+  $('sh-next').hidden = true;
+  const text = signable
+    ? `שלום${name ? ` ${name}` : ''}, עדכנו את הסכם ההתקשרות מאסטרטג (${data.number}). הגרסה המעודכנת באותו קישור, לעיון ולחתימה:
+${link}`
+    : `שלום${name ? ` ${name}` : ''}, עדכנו את הצעת המחיר מאסטרטג (${data.number}). הגרסה המעודכנת באותו קישור:
+${link}`;
+  $('sh-wa').href = whatsappLink(readClient().phone, text);
+  $('sh-mail').href = `mailto:${encodeURIComponent(readClient().email.trim())}?subject=${encodeURIComponent(`${DOC_TYPES[state.docType].name} ${data.number} עודכן · astrateg`)}&body=${encodeURIComponent(text)}`;
+  openDialog($('dlg-share'), btn);
+  $('sh-link').select();
 }
 
 // The draft on the builder was created: marked, and the next one not created yet (or null).
@@ -1742,9 +1784,9 @@ async function openFromDeal(id) {
   }
 }
 
-// A contract that went for approval, opened to be corrected: the same selection and
-// client, in custom mode, with the manager's note on top. Sending stores a new version
-// of the same quote (the create-quote function, `revise`).
+// A sent quote, opened to be edited (or a contract of the old manager's approval, to be corrected):
+// the same choices, words and client (stateFromSelection), with a note on top. Saving stores a new
+// version of the same quote (the create-quote function, `revise`), on the same link.
 async function openForRevise(id) {
   const staff = await refreshSession();
   if (!staff?.isStaff && !(await askLogin())) return;
@@ -1752,19 +1794,19 @@ async function openForRevise(id) {
   try {
     const s = await getSupa();
     const { data: q, error } = await s.supabase.from('quotes')
-      .select('id, number, status, approval, approval_note, model').eq('id', id).maybeSingle();
+      .select('id, number, status, approval, approval_note, model, doc_hash').eq('id', id).maybeSingle();
     if (error) throw error;
-    if (!q || q.status !== 'sent' || !q.approval || q.approval === 'none') {
-      toast('אי אפשר לתקן את החוזה הזה: הוא לא נמצא, נחתם, בוטל, או שלא נשלח לאישור.');
+    if (!q || !mayEditSent(q)) {
+      toast(q?.status === 'signed' ? 'המסמך הזה כבר נחתם, ומסמך חתום לא עורכים. אפשר להכין נספח מכרטיס הלקוח.'
+        : 'אי אפשר לערוך את המסמך הזה: הוא לא נמצא או שבוטל.');
       return;
     }
     reviseId = q.id;
+    reviseHash = /^[0-9a-f]{64}$/.test(q.doc_hash || '') ? q.doc_hash : null;
     if (!restoreDraft(null, q.id)) {
-      const sel = q.model?.selection || {};
-      const { custom: c = {}, ...rest } = sel;
-      const { discount, ...custom } = JSON.parse(JSON.stringify(c || {}));
-      state = reconcile({ ...emptySelection(), ...rest, free: { ...emptySelection().free, ...rest.free }, custom }).selection;
-      if (Number.isInteger(discount)) state.discount = discount;
+      const loaded = stateFromSelection(q.model?.selection);
+      state = reconcile({ ...emptySelection(), ...loaded, free: { ...emptySelection().free, ...loaded.free } }).selection;
+      if (!state.custom) delete state.custom;
       const cl = q.model?.client || {};
       const map = { 'c-name': cl.name, 'c-company': cl.company, 'c-companyid': cl.companyId, 'c-address': cl.address, 'c-phone': cl.phone, 'c-email': cl.email, 'c-notes': cl.notes };
       for (const [fid, v] of Object.entries(map)) $(fid).value = v || '';
@@ -1774,9 +1816,10 @@ async function openForRevise(id) {
     const note = $('revise-note');
     note.hidden = false;
     note.classList.toggle('is-plain', q.approval !== 'rejected');
-    note.replaceChildren(h('span', {}, h('strong', {}, 'תיקון חוזה ', h('bdi', { class: 'num', dir: 'ltr' }, q.number), ' · '),
+    const docWord = q.model?.signable === false ? 'הצעת מחיר' : 'הסכם';
+    note.replaceChildren(h('span', {}, h('strong', {}, q.approval === 'rejected' ? 'תיקון חוזה ' : `עריכת ${docWord} `, h('bdi', { class: 'num', dir: 'ltr' }, q.number), ' · '),
       q.approval === 'rejected' ? `לא אושר: ${q.approval_note || ''}`
-        : 'אין יותר אישור מנהל: אחרי התיקון החוזה נשמר כגרסה חדשה, והקישור שנשלח ללקוח מציג אותה.'));
+        : 'הלקוח עוד לא חתם. אחרי השמירה הקישור שכבר נשלח נשאר אותו קישור, ומציג את הגרסה החדשה.'));
     // The strip of the kit: a small icon square, the tone of what happened (app/kit.js).
     noteIcon(note, q.approval === 'rejected' ? 'late' : 'warn');
     document.body.classList.remove('is-choosing');
