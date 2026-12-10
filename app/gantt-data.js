@@ -114,6 +114,12 @@ export async function addEntry(row) {
   if (error) throw error;
   return data;
 }
+// "איפוס הגאנט" (the owner, 10.12.2026): every row of the client's Gantt, in the system only
+// (nothing is sent to Metricool). The page rebuilds it from the template right after.
+export async function resetGantt(clientId) {
+  const { error } = await supabase.from('client_gantt').delete().eq('client_id', clientId);
+  if (error) throw error;
+}
 export async function removeEntry(id) {
   const { error } = await supabase.from('client_gantt').delete().eq('id', id);
   if (error) throw error;
