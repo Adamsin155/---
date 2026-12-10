@@ -1204,6 +1204,25 @@ if (OUT) {
   });
 }
 
+// ── "איפוס הגאנט" (the owner, 10.12.2026) ──
+await step('"איפוס הגאנט": asked first with the count; every row goes (in the system only) and the template builds it again', async () => {
+  const ctx = await newContext();
+  const page = await newPage(ctx);
+  const asked = [];
+  page.on('dialog', (d) => asked.push(d.message()));
+  await signIn(page, `gantt.html?id=${A.id}`, 'ilai@astrateg.test');
+  await page.waitForSelector('#gt-actions #btn-reset');
+  const before = gantt(A).length;
+  assert.ok(gantt(A).some((r) => r.state === 'posted' || r.link), 'something marked before');
+  await page.click('#btn-reset');
+  await page.waitForFunction(() => /הגאנט נוצר/.test(document.body.innerText));
+  assert.match(asked.join(' '), new RegExp(`כל ${before} הפריטים יימחקו`));
+  assert.match(asked.join(' '), /במטריקול לא ישתנה כלום/);
+  assert.ok(gantt(A).length > 0, 'rebuilt');
+  assert.equal(gantt(A).some((r) => r.state === 'posted' || r.link || String(r.key).startsWith('mc.')), false);
+  await ctx.close();
+});
+
 await browser.close();
 noCspViolations();
 assert.deepEqual(errors, [], `browser errors: ${errors.join('\n')}`);

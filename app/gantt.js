@@ -342,6 +342,8 @@ function renderHero() {
   if (canEdit && rows.length) {
     acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-add', onclick: () => openEntry(null) }, 'הוספת פריט'));
     acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-regen', onclick: regenerate }, 'עדכון מהתבנית'));
+    // "איפוס הגאנט" (the owner, 10.12.2026): delete it all here and build it again from the template.
+    acts.push(h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-reset', onclick: resetGantt }, 'איפוס הגאנט'));
     // The links of the files in the client's Drive folder, by the date in their names (29.10.2026).
     if (driveUi && String(client.links?.drive || '').trim()) {
       acts.push(driveUi.driveButton({
@@ -890,6 +892,26 @@ async function regenerate() {
   $('rg-body').replaceChildren(...body);
   $('rg-go').onclick = () => { const o = !!$('rg-overwrite')?.checked; $('regen-dlg').close(); applyRegen(plan, o); };
   $('regen-dlg').showModal();
+}
+// "איפוס הגאנט": asked first with what is lost; then every row goes (in the system only, never in
+// Metricool) and the template builds it again at once, so the Metricool sync never meets it empty.
+export const RESET_ASK = (n) => `לאפס את הגאנט של הלקוח?
+
+כל ${n} הפריטים יימחקו מהמערכת, כולל הסימונים "עלה", הקישורים וההערות, והגאנט ייבנה מחדש מהתבנית.
+במטריקול לא ישתנה כלום. אחרי האיפוס: "משיכת קישורים מהדרייב".`;
+async function resetGantt() {
+  if (!window.confirm(RESET_ASK(rows.length))) return;
+  $('state').textContent = 'מאפס…';
+  try {
+    await data.resetGantt(client.id);
+  } catch (err) {
+    $('state').textContent = '';
+    toast(`הגאנט לא אופס. ${ui.errorText(err)}`);
+    return;
+  }
+  rows = [];
+  shown = null;
+  await regenerate();
 }
 async function applyRegen(plan, overwrite) {
   const diff = planDiff(rows, plan.entries, { overwrite });
