@@ -69,7 +69,7 @@ function allWeek(w, from, days = 5) {
 
 test('the people: Amit on the team, an own screen, a characterizer Irit can pick everywhere; the default stays Ofir', () => {
   assert.deepEqual(PEOPLE.amit, { key: 'amit', name: 'עמית', role: 'אפיונים, הקמת דפים ו־Highlights' });
-  assert.equal(SCOPE.amit, 'own');
+  assert.equal(SCOPE.amit, 'office'); // every client as the office, 14.12.2026 (20261231130000_amit_office.sql)
   assert.ok(TEAM_PEOPLE().some((p) => p.key === 'amit'), 'the team screen has her row');
   assert.ok(STAFF_PEOPLE().some((p) => p.key === 'amit'));
   assert.deepEqual(PERSONS, TEAM_PEOPLE().map((p) => p.key));
@@ -255,16 +255,16 @@ test('the morning digest and the owners\' 19:00 table have her', () => {
   assert.ok(sum.rows.some((r) => r.person === 'amit'), JSON.stringify(sum.rows));
 });
 
-test('who writes: Amit the items of 4, 5, 6 and 8; not the office\'s; Ofir everything, as before', () => {
+test('who writes: Amit as the office since 14.12.2026 (every item); imported history too; Ofir everything, as before', () => {
   const keys = ['p04.address', 'p04.saved', 'p05.got', 'p05.access', 'p05.logo', 'p06.ok', 'p08.ok', 'p05.handoff.amit'];
   for (const key of keys) {
     assert.equal(mayWrite({ person: 'amit', client: amits, key }), true, `amit ${key}`);
     assert.equal(mayWrite({ person: 'ofir', client: amits, key }), true, `ofir ${key}`);
   }
   for (const key of ['p04.followup', 'p07.made', 'p07.ofir', 'p22a.assigned', 'p25.q.sound']) {
-    assert.equal(mayWrite({ person: 'amit', client: amits, key }), false, `amit ${key}`);
+    assert.equal(mayWrite({ person: 'amit', client: amits, key }), true, `amit ${key}`);
   }
-  assert.equal(mayWrite({ person: 'amit', client: amits, key: 'p04.saved', note: 'ייבוא' }), false, 'no imported history');
+  assert.equal(mayWrite({ person: 'amit', client: amits, key: 'p04.saved', note: 'ייבוא' }), true, 'imported history, as the office');
   // The writers table goes by the key, not by the client (as it did for Noam): she may write 6 on any
   // client; her screens offer it only where it is hers (the owners above, her work list).
   assert.equal(mayWrite({ person: 'amit', client: shiels, key: 'p06.ok' }), true);

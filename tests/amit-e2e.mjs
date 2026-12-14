@@ -171,13 +171,15 @@ for (const [tag, iphone, viewport] of [['iphone', true, null], ['1366', false, {
     await n.locator('#mine-list a[href="gantt.html#not-connected"]').first().waitFor({ timeout: 15000 });
     assert.match(mine + await n.locator('#mine-list').innerText(), /מחכים לחיבור ל־Metricool|מחכה לחיבור ל־Metricool/);
     assert.ok(await n.locator('a[href^="gantt.html"]').count() > 0, 'the Gantt in her menu');
-    assert.equal(await n.locator('a[href="quotes.html"]:visible, a[href="payments.html"]:visible, a[href="index.html"]:visible, a[href="./"]:visible').count(), 0, 'no money, no contracts');
+    // The builder and the sent quotes are hers since 22.11.2026 (QUOTE_BUILDERS); the client payments never.
+    assert.equal(await n.locator('a[href="payments.html"]:visible, a[href="payouts/"]:visible, a[href="team.html"]:visible').count(), 0, 'no payments, no team');
     assert.ok(await noSideScroll(n));
     await settled(n); await shot(n, `amit-01-mine-${tag}`);
     await n.click('#tab-clients');
     await n.waitForSelector('#client-list a, #client-list li');
     const t = await n.locator('#client-list').innerText();
-    for (const name of ['קונדיטוריה של עמית', 'מסעדה של אופיר', 'מספרה של שיאל', 'מוסך מסיים', 'פיצה חדשה', 'בית קפה של אופיר']) assert.ok(t.includes(name), name);
+    // Since 14.12.2026 the office's list (an ending client under its own filter, as for Irit).
+    for (const name of ['קונדיטוריה של עמית', 'מסעדה של אופיר', 'מספרה של שיאל', 'פיצה חדשה', 'בית קפה של אופיר']) assert.ok(t.includes(name), name);
     assert.ok(!t.includes('לקוח שהסתיים'), 'not the ended');
     assert.ok(await noSideScroll(n));
     await settled(n); await shot(n, `amit-02-clients-${tag}`);
@@ -188,6 +190,11 @@ for (const [tag, iphone, viewport] of [['iphone', true, null], ['1366', false, {
     await signIn(n, `intake.html?id=${AMITS.id}#end`, 'amit@astrateg.test');
     await n.waitForFunction(() => !document.getElementById('app')?.hidden && document.body.innerText.includes('כתובת העסק'), null, { timeout: 15000 });
     assert.doesNotMatch(await n.locator('#state').innerText().catch(() => ''), /פתוח לצוות המשרד|פתוח לבעלים/);
+    // 14.12.2026 (the owner: "טפסי אפיון אחרי שהיה אפיון היא לא רואה"): every tab of the office, the
+    // form, the client's focus and the scripts and Zoom too, also after the meeting ended.
+    for (const k of ['end', 'form', 'focus', 'scripts']) assert.equal(await n.locator(`#tab-${k}`).count(), 1, `tab ${k}`);
+    await n.click('#tab-focus');
+    await n.waitForFunction(() => location.hash === '#focus');
     assert.ok(await noSideScroll(n));
     await settled(n); await shot(n, `amit-03-meeting-${tag}`);
     const p = await newPage(viewport || undefined, { iphone });
@@ -232,7 +239,8 @@ for (const [tag, iphone, viewport] of [['iphone', true, null], ['1366', false, {
     await n.waitForSelector('#p04', { timeout: 15000 });
     await settled(n);
     const sec = n.locator('#p04');
-    await sec.scrollIntoViewIfNeeded();
+    // As the office (14.12.2026) the card is drawn again when its later reads arrive: scroll once it rests.
+    for (let i = 0; i < 6; i++) { try { await sec.scrollIntoViewIfNeeded({ timeout: 3000 }); break; } catch { await n.waitForTimeout(500); } }
     const text = await sec.innerText();
     assert.match(text, /ביצוע פגישת אפיון/);
     assert.match(text, /אני על זה/, 'the claim line: the step is shared by Ofir and Amit');

@@ -16,9 +16,9 @@ const EXP = 4102444800;
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 
 // ── People ────────────────────────────────
-export const ROLES = { owner: null, irit: 'irit', lior: 'lior', ofir: 'ofir', ilai: 'ilai', nirel: 'nirel', nadia: 'nadia', yariv: 'yariv', anna: 'anna', eli: 'eli', stav: 'stav', omer: 'omer' }; // Omer, the clients' desk (9.12.2026)
+export const ROLES = { owner: null, irit: 'irit', lior: 'lior', ofir: 'ofir', ilai: 'ilai', nirel: 'nirel', nadia: 'nadia', yariv: 'yariv', anna: 'anna', eli: 'eli', stav: 'stav', omer: 'omer', amit: 'amit' }; // Omer, the clients' desk (9.12.2026)
 export const emailOf = (role) => `${role}@astrateg.test`;
-const OFFICE = new Set([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna', 'omer']); // public.is_office(); Nadia and Anna since 8.12.2026, Omer since 9.12.2026
+const OFFICE = new Set([null, 'irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna', 'omer', 'amit']); // public.is_office() (Amit since 15.11.2026); Nadia and Anna since 8.12.2026, Omer since 9.12.2026
 // No vault for Omer, whatever his row says (public.can_use_vault(), 20261231110000_omer_role.sql).
 const NO_VAULT = new Set(['omer']);
 

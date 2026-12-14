@@ -83,6 +83,11 @@ const PAGES = [
   ['omer', 'calendar.html'],
   ['omer', `intake.html?id=${encodeURIComponent(cid(4))}#scripts`],
   ['omer', `scripts.html?id=${encodeURIComponent(cid(4))}`],
+  // Amit as the office (14.12.2026): the whole card, and every tab of the characterization.
+  ['amit', `client.html?id=${encodeURIComponent(cid(4))}`],
+  ['amit', `intake.html?id=${encodeURIComponent(cid(4))}#form`],
+  ['amit', `intake.html?id=${encodeURIComponent(cid(4))}#focus`],
+  ['amit', `intake.html?id=${encodeURIComponent(cid(4))}#scripts`],
 ];
 const SIZES = [
   { name: 'webkit-iphone-se', engine: webkit, device: devices['iPhone SE'], phone: true },
