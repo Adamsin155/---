@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/sync-functions.mjs)",
+      "Bash(npx supabase db query --remote=czncjzziqrqtezpwxxpz --read-only:*)",
+      "Bash(node --test tests/whatsapp.test.mjs tests/jako-templates.test.mjs tests/sync-functions.test.mjs)",
+      "Bash(node scripts/jako-templates.mjs --submit --yes --key-file .playwright-mcp/jako-key.txt)",
+      "Bash(node scripts/jako-templates.mjs --status --key-file .playwright-mcp/jako-key.txt)"
+    ]
+  }
+}
