@@ -27,10 +27,10 @@ export function shootOf(client, now = new Date()) {
 //   entry: { client, state, health (null for a client without a colour), station (or null) }
 //   finance: manager_client_finance() rows by client id (only for a viewer who sees money)
 //   files: fileCounts by client id (app/contract-summary.js), or null
-export function tableRow(entry, { checks = {}, finance = null, files = null, now = new Date() } = {}) {
+export function tableRow(entry, { checks = {}, finance = null, files = null, work = null, now = new Date() } = {}) {
   const c = entry.client;
   const st = entry.station;
-  const summary = contractSummary(c, entry.state, checks[c.id] || {}, { files: files ? files[c.id] || {} : null, now });
+  const summary = contractSummary(c, entry.state, checks[c.id] || {}, { files: files ? files[c.id] || {} : null, work: work ? work(c) : null, now });
   const step = st?.current ? { what: st.current.what, who: st.current.who, waiting: st.current.waiting }
     : st?.next ? { what: st.next.what, who: st.next.who, waiting: false } : null;
   const f = finance ? finance[c.id] || null : undefined;

@@ -125,6 +125,20 @@ export function shootDaysOf(client, checks = {}, now = new Date()) {
   return { done: h.held, of: h.agreed || null, last: h.last, next: h.next };
 }
 
+// The work done for the contract summary (the owner, 15.12.2026: the card said "נערכו 20/20" and
+// "עוד לא בוצעו סרטונים" side by side; "חייב לוודא אצל כולם שהכל מסונכרן גם כמו בדרייב"):
+// videos as "נערכו" (sharedVideos: the editors' counter or the Drive, with a fixed number); a monthly
+// client: every edited video in the Drive since the deal day (the summary counts the whole
+// agreement, "נערכו" only this month). Graphics as the tracking page (graphicsOf, with its fix).
+// { videos, graphics }.
+export function workDone(client, checks = {}, { progress = [], months = [], drive = [], posted = 0 } = {}, now = new Date()) {
+  const videos = isMonthly(client)
+    ? Math.max(sharedVideos(client, { progress, months, drive }, now).done, driveCountOf(client, drive, 'video'))
+    : sharedVideos(client, { progress, months, drive }, now).done;
+  const graphics = applyCount(graphicsOf(client, checks, posted, drive), fixOf(client, 'graphics')).done;
+  return { videos: Number(videos) || 0, graphics: Number(graphics) || 0 };
+}
+
 // Whether a count is complete: a known number, reached.
 export const complete = (x) => !!x?.of && x.done >= x.of;
 // A client that finished everything (the owner, 9.12.2026: "מה שסיים להוריד למטה"): every count

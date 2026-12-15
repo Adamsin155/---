@@ -6,6 +6,10 @@
 //   tap for the rest, and the board of what happens this week and in 30 days.
 // Everything is computed from what the team checks (app/health.js); nothing here
 // is marked by hand except the question.
+import { loadEditorProgress, loadEditorMonths, loadDriveCounts } from './production-data.js';
+import { loadPostedGraphics } from './gantt-data.js';
+import { workDone } from './tracking-logic.js';
+import { monthKey } from './edit-count.js';
 import { mountApprovals } from './approvals-ui.js';
 import { PEOPLE } from './protocol.js';
 import { clientState, weekKey, clientLabel } from './protocol-logic.js';
@@ -71,6 +75,7 @@ let mayTable = false;  // the owner, Irit, Ofir and Lior
 let showMoney = false; // the owner, Irit and Ofir: the price columns (never Lior)
 let mayArchive = false; // the owners and the managers (Irit, Ofir, Lior; 4.11.2026)
 let finance = null;    // the prices by client id (null: not loaded or not allowed)
+let workData = null;   // the editors' counters, the Drive and the Gantt, for the table's "done"
 let files = null;      // deliverables uploaded as files (null: no such table, or not readable)
 let tableRows = [];    // one row per client, every status
 let tableShown = [];   // what the table shows now, in order (the CSV exports this)
@@ -131,6 +136,8 @@ async function doLoad() {
     loadDateChanges({ sinceIso: since30.toISOString() }), loadQuestions({ sinceIso: since30.toISOString() }),
     showMoney ? loadFinance() : null, mayTable ? loadDeliverableFiles() : null,
     loadTasksDoneSince(officeWeekStart(now)),
+    // The table's "done" as the card's (15.12.2026): the editors' counters, the Drive, the Gantt.
+    mayTable ? Promise.all([loadEditorProgress().catch(() => null), loadEditorMonths(null, monthKey(now)).catch(() => null), loadDriveCounts(), loadPostedGraphics()]) : null,
   ]);
   try {
     [allClients, checks, tasks] = await taken('owner', firstRows);
@@ -157,6 +164,8 @@ async function doLoad() {
   finance = ok(7);
   files = ok(8);
   doneTasks = ok(9);
+  const wk = ok(10);
+  workData = wk ? { progress: wk[0] || [], months: wk[1] || [], drive: wk[2] || [], posted: wk[3] || {} } : null;
   lastLoad = Date.now();
   $('state').textContent = '';
   compute();
@@ -184,7 +193,8 @@ function compute(now = new Date()) {
     const byId = new Map(entries.map((e) => [e.client.id, e]));
     const filesBy = files ? Object.fromEntries([...groupBy(files, 'client_id')].map(([id, rows]) => [id, fileCounts(rows)])) : null;
     tableRows = allClients.map((c) => tableRow(byId.get(c.id) || { client: c, state: stateOf(c), health: null, station: null },
-      { checks, finance: showMoney ? finance || {} : null, files: filesBy, now }));
+      { checks, finance: showMoney ? finance || {} : null, files: filesBy, now,
+        work: workData ? (cl) => workDone(cl, checks[cl.id] || {}, { ...workData, posted: workData.posted[cl.id] || 0 }, now) : null }));
   }
   if (mayShoots) shootRows = entries.map((e) => shootRow(e, { checks, now }));
 }

@@ -24,6 +24,7 @@ import { folderIdOf, summarize } from '../_shared/drive.js';
 import { guideFor, clientLink, ganttLink } from '../_shared/app/ask-guide.js';
 import { contractSummary, fileCounts } from '../_shared/app/contract-summary.js';
 import { clientState } from '../_shared/app/protocol-logic.js';
+import { workDone } from '../_shared/app/tracking-logic.js';
 
 export const ROW_CAP = 50;
 export const OUTPUT_MAX = 14000;
@@ -32,7 +33,7 @@ const LOAD_MAX = 1000;
 // The only tables a tool may read.
 export const TABLES = [
   'clients', 'client_tasks', 'staff_tasks', 'protocol_checks', 'editor_progress', 'editor_progress_month',
-  'client_gantt', 'deal_requests', 'quotes', 'client_files',
+  'client_gantt', 'deal_requests', 'quotes', 'client_files', 'drive_daily',
 ];
 // Never, whatever is added to TABLES one day (tests/ask.test.mjs holds the two apart).
 export const NEVER = /access|vault|secret|password|token|link|consent|push|whatsapp|staff$|payout|log$/;
@@ -501,8 +502,8 @@ async function allRows(build) {
 }
 export const OWED_SHOW = 15;
 // One client's line: the card's summary items with something left, and the month of a monthly client.
-export function owedOf(client, checks, files, monthRows, now) {
-  const sum = contractSummary(client, clientState(client, checks, now), checks, { files, now });
+export function owedOf(client, checks, files, monthRows, now, work = null) {
+  const sum = contractSummary(client, clientState(client, checks, now), checks, { files, work, now });
   const items = sum.items.map((x) => ({ what: x.short, done: x.done, in_agreement: x.total, left: x.left }));
   const target = monthTarget(client, now);
   let month;
@@ -518,15 +519,22 @@ async function contentOwed(ctx, i) {
   const list = filterClients(await rows(ctx.db.from('clients').select(OWED_COLS).order('name').limit(LOAD_MAX)), i, ctx);
   const ids = new Set(list.map((c) => c.id));
   const month = monthKey(now);
-  const [checkRows, fileRows, monthRows] = await Promise.all([
+  const [checkRows, fileRows, monthRows, progRows, driveRows, ganttRows] = await Promise.all([
     allRows(() => ctx.db.from('protocol_checks').select(CHECK_COLS).order('client_id')),
     // As the card: the deliverable files when the table can be read, otherwise none counted.
     allRows(() => ctx.db.from('client_files').select('client_id, kind, deleted_at').order('client_id')).catch(() => null),
     rows(ctx.db.from('editor_progress_month').select('client_id, editor, month, edited').eq('month', month).limit(LOAD_MAX)).catch(() => []),
+    // As the card's "נערכו" and the tracking page (15.12.2026): the editors' counters, the Drive, the Gantt.
+    allRows(() => ctx.db.from('editor_progress').select('client_id, editor, round, edited').order('client_id')).catch(() => []),
+    allRows(() => ctx.db.from('drive_daily').select('client_id, day, folder, kind, files').in('kind', ['video', 'graphic']).gt('files', 0).order('client_id').order('day')).catch(() => []),
+    allRows(() => ctx.db.from('client_gantt').select('client_id').eq('kind', 'graphic').eq('state', 'posted').order('client_id')).catch(() => []),
   ]);
+  const posted = {};
+  for (const r of ganttRows) posted[r.client_id] = (posted[r.client_id] || 0) + 1;
   const checks = {};
   for (const r of checkRows) if (ids.has(r.client_id)) (checks[r.client_id] ||= {})[r.item_key] = r;
-  const all = list.map((c) => ({ c, o: owedOf(c, checks[c.id] || {}, fileRows ? fileCounts(fileRows, c.id) : null, monthRows, now) }));
+  const all = list.map((c) => ({ c, o: owedOf(c, checks[c.id] || {}, fileRows ? fileCounts(fileRows, c.id) : null, monthRows, now,
+    workDone(c, checks[c.id] || {}, { progress: progRows, months: monthRows, drive: driveRows, posted: posted[c.id] || 0 }, now)) }));
   const owing = all.filter(({ o }) => o.left > 0 || o.month?.left > 0);
   const pick = i.only_owing === false ? all : owing;
   pick.sort((a, b) => (b.o.left + (b.o.month?.left || 0)) - (a.o.left + (a.o.month?.left || 0)) || label(a.c).localeCompare(label(b.c), 'he'));

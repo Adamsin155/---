@@ -205,7 +205,7 @@ test('the summary: the most of the protocol, the card\'s counter and uploaded fi
   assert.deepEqual(files, { videos: 2, graphics: 1 });
   const s = contractSummary(c, clientState(c, {}, now), {}, { files, now });
   const get = (k) => s.items.find((x) => x.key === k);
-  assert.deepEqual(get('videos').sources, { protocol: 0, counter: 3, files: 2 });
+  assert.deepEqual(get('videos').sources, { protocol: 0, counter: 3, files: 2, work: null });
   assert.equal(get('videos').done, 3);
   assert.equal(get('graphics').done, 1);
   assert.equal(get('graphics').text, 'בוצעה גרפיקה אחת מתוך 46 שבחוזה');
@@ -213,6 +213,10 @@ test('the summary: the most of the protocol, the card\'s counter and uploaded fi
   assert.deepEqual([get('collabs').over, get('collabs').left], [1, 0]);
   // Without the files table: null, and the files are not a source.
   assert.equal(contractSummary(c, clientState(c, {}, now), {}, { now }).items[0].sources.files, null);
+  // The Drive and the editors' counters (15.12.2026, Liat Lev: "נערכו 20/20" and 0 in the summary): the most of all.
+  const w = contractSummary(c, clientState(c, {}, now), {}, { files, work: { videos: 20, graphics: 28 }, now });
+  assert.deepEqual([w.items[0].sources.work, w.items[0].done, w.items[1].done], [20, 20, 28]);
+  assert.equal(contractSummary(c, clientState(c, {}, now), {}, { files, work: { videos: 1 }, now }).items[0].done, 3, 'never less than the counter');
 });
 
 test('the summary: a podcast\'s shoot day with a photographer, Simeon joining, nothing entered', () => {

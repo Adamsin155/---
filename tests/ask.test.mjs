@@ -7,6 +7,7 @@ import { canAsk, mayAsk, cleanQuestion, cleanHistory, QUESTION_MAX, EXAMPLES, sl
 import { scopeOf } from '../app/protocol.js';
 import { contractSummary, fileCounts } from '../app/contract-summary.js';
 import { clientState } from '../app/protocol-logic.js';
+import { workDone } from '../app/tracking-logic.js';
 import { TOOLS, TABLES, NEVER, guardDb, runTool, withoutMoney, matchClient, fit, OUTPUT_MAX, DRIVE_OFF } from '../supabase/functions/ask/tools.js';
 import { makeHandler, buildRequest, MODEL, MAX_ROUNDS, SYSTEM, contextLine } from '../supabase/functions/ask/handler.js';
 import { SITE_ORIGINS as ASK_ORIGINS } from '../supabase/functions/_shared/cors.js';
@@ -307,7 +308,9 @@ test('content_owed: what each client is still owed, the same numbers as the card
   // The card: contractSummary(client, clientState(client, checks, now), checks, { files, now }).
   const card = (c) => {
     const checks = Object.fromEntries(TABLE_ROWS.protocol_checks.filter((k) => k.client_id === c.id).map((k) => [k.item_key, k]));
-    return contractSummary(c, clientState(c, checks, NOW), checks, { files: fileCounts(tables.client_files, c.id), now: NOW });
+    // With the Drive and the editors' counters, as the card (15.12.2026).
+    const work = workDone(c, checks, { progress: tables.editor_progress || [], months: (tables.editor_progress_month || []).filter((r) => r.month === '2026-11'), drive: tables.drive_daily || [], posted: 0 }, NOW);
+    return contractSummary(c, clientState(c, checks, NOW), checks, { files: fileCounts(tables.client_files, c.id), work, now: NOW });
   };
   assert.equal(out.clients, 3, 'the current clients (the ended one is out)');
   assert.equal(out.clients_owing, 2, 'the one with everything delivered is not owing');
@@ -315,7 +318,9 @@ test('content_owed: what each client is still owed, the same numbers as the card
   for (const [row, c] of [[out.rows[0], C1], [out.rows[1], C2b]]) {
     assert.deepEqual(row.items, card(c).items.map((x) => ({ what: x.short, done: x.done, in_agreement: x.total, left: x.left })), c.name);
   }
-  assert.equal(out.rows[0].items.find((x) => x.what === 'סרטונים').done, 2, 'two deliverable files, the deleted graphic not counted');
+  // Two deliverable files, but the monthly client's editors wrote 5 this month: the most of them (15.12.2026).
+  assert.equal(out.rows[0].items.find((x) => x.what === 'סרטונים').done, 5, 'the editors\' 5 over two deliverable files');
+  assert.equal(out.rows[0].items.find((x) => x.what === 'גרפיקות').done, 0, 'the deleted graphic not counted');
   assert.deepEqual(out.rows[1].left, { סרטונים: 15, גרפיקות: 10 });
   // The monthly client: this month's videos against what its editors wrote.
   assert.deepEqual(out.rows[0].this_month, { label: 'נובמבר 2026', videos: 12, edited: 5, left: 7 });
