@@ -1058,7 +1058,9 @@ function renderHead(s) {
         // Lior does not report to himself (the owner, 20.10.2026).
         me === 'lior' ? null : h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: 'btn-escalate', onclick: () => openEscalate() }, 'דיווח חריגה לליאור'),
         h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => window.print() }, 'הדפסה'),
-        own() ? null : h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-edit', onclick: () => openEdit() }, 'עריכת פרטים'))),
+        own() ? null : h('button', { type: 'button', class: 'btn btn-sm', id: 'btn-edit', onclick: () => openEdit() }, 'עריכת פרטים'),
+        // "העברה לארכיון" next to "עריכת פרטים" (the owner, 15.12.2026: Irit did not find it at the foot), still asked first.
+        canArchive(viewerInfo) ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost btn-danger', id: 'btn-archive', onclick: () => archiveThis() }, 'העברה לארכיון') : null)),
     // Office: the colour and why, now (station, who, until when), next (and what the client owes).
     own() || c.status === 'cancelled' || c.status === 'ended' ? null : (() => { const x = healthNow(s); return healthHead(x.health, x.st, x.now); })(),
     h('div', { class: 'cc-progress' },
@@ -1111,10 +1113,8 @@ function renderHead(s) {
     // The documents signed in the old system, when there are any (the owner, 25.10.2026).
     own() || !legacy?.length ? null : fold('legacy', 'חוזים מהמערכת הישנה', legacySum(legacy.length), legacyBlock()),
   );
-  // "העברה לארכיון": rare and final, at the foot of the card (the owner, 20.10.2026), still asked first.
-  const foot = $('cc-foot');
-  foot.hidden = !canArchive(viewerInfo);
-  fill(foot, foot.hidden ? null : h('button', { type: 'button', class: 'btn btn-sm btn-ghost btn-danger', id: 'btn-archive', onclick: () => archiveThis() }, 'העברה לארכיון'));
+  // The archive button moved to the head (15.12.2026); the foot stays empty.
+  $('cc-foot').hidden = true;
   fill($('cc-sticky'),
     h('span', { class: 'sticky-name' }, c.name),
     h('strong', { class: 'num', dir: 'ltr' }, `${prog.done}/${prog.total}`),
