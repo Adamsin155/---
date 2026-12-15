@@ -88,6 +88,8 @@ const PAGES = [
   ['amit', `intake.html?id=${encodeURIComponent(cid(4))}#form`],
   ['amit', `intake.html?id=${encodeURIComponent(cid(4))}#focus`],
   ['amit', `intake.html?id=${encodeURIComponent(cid(4))}#scripts`],
+  // Irit's card: "העברה לארכיון" next to "עריכת פרטים" (15.12.2026).
+  ['irit', `client.html?id=${encodeURIComponent(cid(4))}`],
 ];
 const SIZES = [
   { name: 'webkit-iphone-se', engine: webkit, device: devices['iPhone SE'], phone: true },
