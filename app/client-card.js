@@ -41,7 +41,7 @@ import { isShootMonthly, withShootMonthly } from './monthly-shoot.js';
 import { shootDays, planOf, withPlan, plannedFor } from './shoot-plan.js';
 import { companyIdValue, emailValue } from './client-contact.js';
 import { loadEditorProgress, loadEditorMonths, loadDriveCounts } from './production-data.js';
-import { sharedVideos } from './tracking-logic.js';
+import { sharedVideos, workDone } from './tracking-logic.js';
 import { fixLine } from './tracking-fix-logic.js';
 import { canAdminTeam } from './team-rules.js';
 import { activate as activateLanding } from './landing-data.js';
@@ -918,10 +918,21 @@ async function removeAccess(a) {
 
 // ── Package quantities and shoot rounds ─────
 const saveTimers = {};
+// The work in the Drive and the editors' counter, as "נערכו" (15.12.2026): the summary and the
+// counter below never show less than it.
+function workNow() {
+  if (!client) return null;
+  return workDone(client, checks, { progress: edited ? Object.values(edited) : [], months: editedMonth ? Object.values(editedMonth) : [], drive: driveRows || [] });
+}
+const delivShown = (key) => Math.max(client.deliverables?.done?.[key] || 0, workNow()?.[key] || 0);
+
 function bump(key, delta) {
   const d = client.deliverables || {};
   const done = { ...(d.done || {}) };
-  const before = done[key] || 0;
+  // From the number on screen (the Drive's when it is more), never below the Drive's.
+  const floor = workNow()?.[key] || 0;
+  const before = Math.max(done[key] || 0, floor);
+  if (before + delta < floor) return;
   const next = Math.max(0, before + delta);
   if (next === before) return;
   done[key] = next;
@@ -990,19 +1001,20 @@ function deliverablesBlock(s) {
   const rows = DELIVERABLES.filter((x) => (d[x.key] || 0) > 0);
   const hasAny = rows.length || d.shoot_days !== undefined || isMonthly(client) || isShootMonthly(client);
   return h('section', { class: 'deliv', 'aria-labelledby': 'deliv-h' },
-    h('div', { class: 'deliv-head' }, h('h2', { id: 'deliv-h' }, 'מה כלול בחבילה'), h('span', { class: 'hint' }, 'נספר כשהלקוח קיבל ואישר.')),
+    h('div', { class: 'deliv-head' }, h('h2', { id: 'deliv-h' }, 'מה כלול בחבילה'), h('span', { class: 'hint' }, 'נספר מהדרייב, ממה שסומן וממה שנוסף כאן.')),
     hasAny ? null : h('p', { class: 'muted' }, 'הכמויות בחבילה לא הוזנו. ',
       h('button', { type: 'button', class: 'btn-text', onclick: () => openEdit('ed-deliv-videos') }, 'הזנת כמויות')),
     ...rows.map((x) => {
       const total = d[x.key];
-      const done = d.done?.[x.key] || 0;
+      const done = delivShown(x.key);
+      const floor = workNow()?.[x.key] || 0;
       const over = done > total ? ` (${done - total} מעבר לחבילה)` : '';
       return h('div', { class: 'deliv-row' },
         h('span', { class: 'deliv-k' }, x.label),
         h('span', { class: 'deliv-v', id: `deliv-${x.key}-v`, 'aria-live': 'polite' }, `נמסרו ${done} מתוך ${total}${over}`),
         progressBar(Math.min(done, total), total, `${x.label} שנמסרו`),
         h('span', { class: 'deliv-btns' },
-          h('button', { type: 'button', class: 'step', id: `deliv-${x.key}-minus`, 'aria-label': `הפחתת ${x.one} שנמסר`, disabled: done === 0, onclick: () => bump(x.key, -1) }, '−'),
+          h('button', { type: 'button', class: 'step', id: `deliv-${x.key}-minus`, 'aria-label': `הפחתת ${x.one} שנמסר`, disabled: done === 0 || done <= floor, onclick: () => bump(x.key, -1) }, '−'),
           h('button', { type: 'button', class: 'step', id: `deliv-${x.key}-plus`, 'aria-label': `הוספת ${x.one} שנמסר`, onclick: () => bump(x.key, 1) }, '+')),
         h('span', { class: 'hint', id: `deliv-${x.key}-s` }));
     }),
@@ -1238,7 +1250,7 @@ async function addContract(input) {
 // the counter below and the files uploaded as deliverables. The office's (no prices).
 function contractBlock(s) {
   const now = new Date();
-  const sum = contractSummary(client, s, checks, { files: delivFiles ? fileCounts(delivFiles, client.id) : null, now });
+  const sum = contractSummary(client, s, checks, { files: delivFiles ? fileCounts(delivFiles, client.id) : null, work: workNow(), now });
   const when = [sum.month?.text, client.contract_end ? `סיום החוזה ${formatDay(client.contract_end)}` : null].filter(Boolean).join(' · ');
   const renewal = sum.renewal ? (sum.renewal.state === 'later' ? `חלון החידוש ${sum.renewal.text}` : sum.renewal.text) : null;
   return h('section', { class: 'cs', id: 'contract-summary', 'aria-labelledby': 'cs-h' },
@@ -1252,7 +1264,7 @@ function contractBlock(s) {
         h('span', { class: 'cs-t' }, x.text),
         progressBar(Math.min(x.done, x.total), x.total, `${x.short} שבוצעו`)))),
     sum.flags.length ? h('p', { class: 'cs-flags' }, `כלול גם: ${sum.flags.join(' · ')}`) : null,
-    sum.empty ? null : h('p', { class: 'hint' }, `בוצע: הגבוה מבין מה שסומן בפרוטוקול, המונה ״נמסרו״ בכרטיס${delivFiles ? ' והקבצים שהועלו' : ''}.`));
+    sum.empty ? null : h('p', { class: 'hint' }, `בוצע: הגבוה מבין הדרייב (כמו ״נערכו״), מה שסומן בפרוטוקול, המונה ״נמסרו״ בכרטיס${delivFiles ? ' והקבצים שהועלו' : ''}.`));
 }
 
 // ── The old system's signed documents (legacy-contract.html opens each, read-only) ──
@@ -1280,7 +1292,7 @@ function renderLegacyChar() {
 
 // The contract's row in a few words: the month of the contract, and the renewal once its window is open.
 function contractWords(s) {
-  const sum = contractSummary(client, s, checks, { files: delivFiles ? fileCounts(delivFiles, client.id) : null, now: new Date() });
+  const sum = contractSummary(client, s, checks, { files: delivFiles ? fileCounts(delivFiles, client.id) : null, work: workNow(), now: new Date() });
   return [sum.month?.text, sum.renewal?.state === 'open' ? sum.renewal.text : null, sum.empty ? 'לא הוזן מה כלול' : null].filter(Boolean).join(' · ') || null;
 }
 

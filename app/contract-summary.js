@@ -7,7 +7,9 @@
 //     shoot days held, process 19),
 //   - the card's counter ("נמסרו", clients.deliverables.done),
 //   - files uploaded as deliverables (public.client_files, kind deliverable_*, not
-//     deleted), when that table exists and can be read.
+//     deleted), when that table exists and can be read,
+//   - the work in the Drive and the editors' counter (`work`: app/tracking-logic.js workDone,
+//     videos and graphics; the same numbers as "נערכו" and the tracking page, 15.12.2026).
 // Pure, no DOM (tests/contract-summary.test.mjs). No prices: the money is the
 // managers' (app/manager-rules.js seesFinance) and never comes here.
 import { deliverablesPace, shootContexts, contractMonth } from './health.js';
@@ -76,7 +78,7 @@ export function renewalWindow(client, now = new Date()) {
 //   state: clientState(client, checks, now); files: fileCounts(...) of this client, or null.
 // Returns { items: [{ key, short, done, total, left, over, text, sources }], flags: [text],
 //   empty, month, renewal }.
-export function contractSummary(client, state, checks = {}, { files = null, now = new Date() } = {}) {
+export function contractSummary(client, state, checks = {}, { files = null, work = null, now = new Date() } = {}) {
   const d = client?.deliverables || {};
   const counted = d.done || {};
   // The protocol's own count: deliverablesPace without the card's counter (it takes the most of both).
@@ -90,8 +92,8 @@ export function contractSummary(client, state, checks = {}, { files = null, now 
   for (const it of ITEMS) {
     const total = n(totals[it.key]);
     if (!total) continue;
-    const sources = { protocol: n(fromProtocol[it.key]), counter: n(counted[it.key]), files: files ? n(files[it.key]) : null };
-    const done = Math.max(sources.protocol, sources.counter, sources.files || 0);
+    const sources = { protocol: n(fromProtocol[it.key]), counter: n(counted[it.key]), files: files ? n(files[it.key]) : null, work: work && it.key in work ? n(work[it.key]) : null };
+    const done = Math.max(sources.protocol, sources.counter, sources.files || 0, sources.work || 0);
     items.push({
       key: it.key, short: it.short, done, total, left: Math.max(0, total - done), over: Math.max(0, done - total),
       text: itemText(it, done, total), sources,
