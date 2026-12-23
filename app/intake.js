@@ -20,7 +20,7 @@
 //                           saved to the client's characterization and nothing else: no
 //                           mark in the protocol, no clock, no task, no ring
 //   (no client)             "אפיון חדש": the client picked from a list, searched by words
-import { PEOPLE, NETWORKS, shootTypeName, characterizerOf } from './protocol.js';
+import { PEOPLE, NETWORKS, shootTypeName, characterizerOf, pagesOwnerOf } from './protocol.js';
 import { clientState, blockers, roundsOf, CHAR_ENDED } from './protocol-logic.js';
 import {
   loadClient, loadChecks, loadTasks, setCheck, clearCheck, updateClient, addTask, loadDirectory,
@@ -497,30 +497,54 @@ function renderForm() {
 function initVault() {
   const ex = new Map(access.filter((a) => a.network !== 'other').map((a) => [a.network, a]));
   const nets = [...new Set([...MAIN_NETWORKS, ...ex.keys()])];
-  vaultV = { rows: nets.map((n) => ({ network: n, existing: ex.get(n) || null, username: ex.get(n)?.username || '', password: '' })), err: {} };
+  vaultV = { rows: nets.map(vaultRow), err: {} };
+  function vaultRow(n) { const e = ex.get(n) || null; return { network: n, existing: e, username: e?.username || '', password: '', status: startStatus(e) }; }
 }
-const vaultChanged = (r) => !!r.password || clean(r.username) !== clean(r.existing?.username || '');
+// "מצב הגישה" as in the card (the owner, 23.12.2026): תקינה, שויך, לא עובדת, אין רשת.
+// A login that came from the client's form ('new') starts with no choice.
+const VAULT_STATES = ['ok', 'linked', 'broken', 'missing'];
+const startStatus = (e) => (e && VAULT_STATES.includes(e.status) ? e.status : '');
+const noLogin = (st) => st === 'linked' || st === 'missing';
+const vaultChanged = (r) => !!r.password || r.status !== startStatus(r.existing) || (!noLogin(r.status) && clean(r.username) !== clean(r.existing?.username || ''));
 function vaultProblems() {
   const out = {};
-  for (const r of vaultV?.rows || []) if (vaultChanged(r) && !clean(r.username) && r.password) out[r.network] = 'צריך גם שם משתמש.';
+  for (const r of vaultV?.rows || []) {
+    if (!vaultChanged(r) || noLogin(r.status)) continue;
+    if (r.status === 'ok' && !clean(r.username)) out[r.network] = 'לגישה תקינה צריך שם משתמש.';
+    else if (!clean(r.username) && r.password) out[r.network] = 'צריך גם שם משתמש.';
+  }
   return out;
 }
 async function saveVault() {
   if (!vaultOk || !vaultV) return { saved: 0, failed: [] };
   const failed = [];
   let saved = 0;
+  let opened = 0;
   for (const r of vaultV.rows.filter(vaultChanged)) {
-    if (!clean(r.username) && !r.existing) continue;
+    if (!r.status && !clean(r.username) && !r.existing) continue;
     const ex = r.existing;
+    const status = r.status || (ex ? ex.status || 'ok' : 'ok');
+    const bare = noLogin(status);
     try {
-      await saveAccess(id, { id: ex?.id || null, network: r.network, label: ex?.label || null, username: clean(r.username), password: r.password || null,
-        status: r.password || !ex ? 'ok' : (ex.status === 'linked' ? 'linked' : ex.status || 'ok'), note: ex?.note || null });
+      await saveAccess(id, { id: ex?.id || null, network: r.network, label: ex?.label || null, username: bare ? null : clean(r.username), password: bare ? null : r.password || null,
+        status, note: ex?.note || null });
       saved += 1;
-    } catch { failed.push(`הגישה ל־${networkName(r.network)}`); }
+    } catch { failed.push(`הגישה ל־${networkName(r.network)}`); continue; }
+    // As the card does (its box is ticked by default): a login that does not work goes to
+    // Lior, a network to open to whoever sets the pages up.
+    if ((status === 'broken' || status === 'missing') && ex?.status !== status) {
+      const net = networkName(r.network);
+      try {
+        tasks.push(await addTask(status === 'broken'
+          ? { client_id: id, title: `לשחזר עם הלקוח את הגישה ל־${net} ולהכניס לכספת`, owner: 'lior', urgent: true }
+          : { client_id: id, title: `לפתוח ללקוח ${net} ולהכניס את הגישה לכספת`, owner: pagesOwnerOf(client), urgent: true }));
+        opened += 1;
+      } catch { failed.push(`המשימה ל־${net}`); }
+    }
   }
   if (saved) access = await loadAccess(id).catch(() => access);
   initVault();
-  return { saved, failed };
+  return { saved, failed, opened };
 }
 setPasswordGate(askVaultCode);
 async function showVaultPassword(r) {
@@ -547,7 +571,11 @@ function vaultGroup() {
         has ? h('span', { class: 'tag' }, 'כבר בכספת') : null,
         has && r.existing.has_secret ? h('button', { type: 'button', class: 'btn-text', id: `${fid}-show`, onclick: () => showVaultPassword(r) }, 'הצגת סיסמה') : null,
         h('span', { class: 'num ik-vault-shown', dir: 'ltr', id: `${fid}-shown`, hidden: true })),
-      h('div', { class: 'ik-vfields' },
+      radios(`${fid}-st`, accessStatusesFor(r.network), r.status, (s) => { r.status = s; render(`${fid}-st-${s}`); }, 'מצב הגישה'),
+      r.status === 'linked' ? h('p', { class: 'hint', id: `${fid}-linked` }, 'בלי שם משתמש וסיסמה: העמוד משויך לאסטרטג במנהל העסקים.') : null,
+      r.status === 'missing' && r.existing?.status !== 'missing' ? h('p', { class: 'hint', id: `${fid}-missing` }, `בשמירה תיפתח משימה ל${PEOPLE[pagesOwnerOf(client)]?.name || 'מבצע האפיון'} לפתוח את הרשת.`) : null,
+      r.status === 'broken' && r.existing?.status !== 'broken' ? h('p', { class: 'hint', id: `${fid}-broken` }, 'בשמירה תיפתח משימה לליאור לשחזר את הגישה עם הלקוח.') : null,
+      noLogin(r.status) ? null : h('div', { class: 'ik-vfields' },
         field({ fid: `${fid}-user`, label: 'שם משתמש', error: errs[r.network] || null,
           control: textInput(r.username, (x) => { r.username = x; }, { dir: 'ltr', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'next' }) }),
         field({ fid: `${fid}-pass`, label: 'סיסמה', hint: has && r.existing.has_secret ? 'ריק: נשארת הסיסמה שבכספת.' : null,
@@ -559,7 +587,7 @@ function vaultGroup() {
     h('p', { class: 'muted' }, 'נשמר בכספת של הלקוח, מוצפן, כשלוחצים על ״שמירה״ למטה. לא נכנס למסמך האפיון.'),
     ...vaultV.rows.map(row),
     others.length ? h('label', { class: 'ik-vmore' }, h('span', {}, 'רשת נוספת:'),
-      h('select', { class: 'input', id: 'vault-more', onchange: (e) => { const k = e.currentTarget.value; if (!k) return; vaultV.rows.push({ network: k, existing: null, username: '', password: '' }); render(`vault-${k}-user`); } },
+      h('select', { class: 'input', id: 'vault-more', onchange: (e) => { const k = e.currentTarget.value; if (!k) return; vaultV.rows.push({ network: k, existing: null, username: '', password: '', status: '' }); render(`vault-${k}-user`); } },
         h('option', { value: '' }, 'בחירה'), ...others.map((k) => h('option', { value: k }, networkName(k))))) : null);
 }
 // "פרטי הלקוח" (Irit and the owner, 26.11.2026): at the top, none of them required; what is missing
@@ -598,7 +626,7 @@ function dropDraft() {
   toast('הטיוטה בוטלה. מוצג מה שנשמר.');
 }
 
-const vaultNotes = (v) => [v.saved ? `${v.saved === 1 ? 'גישה אחת נשמרה' : `${v.saved} גישות נשמרו`} בכספת` : null, v.failed.length ? `לא נשמרו בכספת: ${v.failed.join(', ')}` : null].filter(Boolean);
+const vaultNotes = (v) => [v.saved ? `${v.saved === 1 ? 'גישה אחת נשמרה' : `${v.saved} גישות נשמרו`} בכספת` : null, v.opened ? (v.opened === 1 ? 'נפתחה משימה אחת על גישה' : `נפתחו ${v.opened} משימות על גישות`) : null, v.failed.length ? `לא נשמרו בכספת: ${v.failed.join(', ')}` : null].filter(Boolean);
 async function submitForm() {
   if (busy) return;
   const f = { ...formV };
@@ -608,7 +636,7 @@ async function submitForm() {
   if (vaultV) {
     vaultV.err = vaultProblems();
     const bad = Object.keys(vaultV.err)[0];
-    if (bad) { render(`vault-${bad}-user`); toast('בכספת: יש סיסמה בלי שם משתמש.'); return; }
+    if (bad) { render(`vault-${bad}-user`); toast(`בכספת: ${vaultV.err[bad]}`); return; }
   }
   const complete = isComplete(f);
   busy = true;
@@ -656,7 +684,7 @@ async function submitCharOnly() {
   if (vaultV) {
     vaultV.err = vaultProblems();
     const bad = Object.keys(vaultV.err)[0];
-    if (bad) { render(`vault-${bad}-user`); toast('בכספת: יש סיסמה בלי שם משתמש.'); return; }
+    if (bad) { render(`vault-${bad}-user`); toast(`בכספת: ${vaultV.err[bad]}`); return; }
   }
   busy = true;
   render();
