@@ -6,7 +6,6 @@
 .ik-app > *, .pp-app > * { min-width: 0; }
 .ik-head h1 { margin: 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
 .ik-head p { margin: 4px 0 0; }
-.ik-head .ik-vault { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ik-round { display: flex; align-items: center; gap: 8px; margin-top: 10px; max-inline-size: 320px; }
 .ik-round .input { min-height: 44px; }
 
@@ -334,3 +333,15 @@ details.pp-sub[open] > summary.pp-sum::after { transform: rotate(-135deg); }
 .doc-actions .btn { flex: 1 1 150px; max-width: 280px; }
 .doc-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
 .doc-sheet .ik-read dd.doc-val { color: var(--text); }
+
+/* "כספת: גישות לרשתות" inside the form (23.12.2026) */
+#form-vault .ik-vrow { display: grid; gap: 6px; padding-block: 10px; border-top: 1px solid var(--line, #e3e6ef); }
+#form-vault .ik-vrow:first-of-type { border-top: 0; }
+#form-vault .ik-vhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+#form-vault .ik-vault-shown { overflow-wrap: anywhere; }
+#form-vault .ik-vfields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+#form-vault .ik-vfields > * { min-width: 0; }
+@media (max-width: 560px) { #form-vault .ik-vfields { grid-template-columns: 1fr; } }
+#form-vault .ik-vmore { display: flex; align-items: center; gap: 8px; margin-top: 8px; max-inline-size: 320px; }
+#form-vault .ik-vmore > span { flex: none; white-space: nowrap; }
+#form-vault .ik-vmore .input { min-height: 44px; }

@@ -24,8 +24,9 @@ import { PEOPLE, NETWORKS, shootTypeName, characterizerOf } from './protocol.js'
 import { clientState, blockers, roundsOf, CHAR_ENDED } from './protocol-logic.js';
 import {
   loadClient, loadChecks, loadTasks, setCheck, clearCheck, updateClient, addTask, loadDirectory,
-  loadAccess, saveAccess, canUseVault,
+  loadAccess, saveAccess, canUseVault, revealAccess, setPasswordGate, GATE_CANCELLED,
 } from './protocol-data.js';
+import { askVaultCode } from './vault-gate.js';
 import {
   $, fill, h, toast, errorText, mountSession, viewerOf, VIEWER_UNKNOWN, directory, who, formatStamp, formatWhen, store,
 } from './protocol-ui.js';
@@ -84,6 +85,7 @@ let formDraftAt = null;      // a draft restored from the phone (its time)
 let briefV = null;
 let briefDraftAt = null;
 let formErrors = {};         // what the last save found wrong in the form
+let vaultV = null;           // the vault rows in the form: typed logins, never in the phone's draft
 let scV = null;              // the scripts link, the Zoom time and its recording, as typed
 let saveTimer = null;
 let readMode = false;        // the read-only view (no tabs, nothing to save)
@@ -154,23 +156,10 @@ function renderHead() {
     h('h1', {}, c.name),
     h('p', { class: 'muted' }, [c.business, c.char_at ? `אפיון ${formatStamp(c.char_at)}${charBy ? ` · ${charBy}` : ''}` : null,
       shootTypeName(c) || null].filter(Boolean).join(' · ')),
-    vaultLink(),
     roundsOf(c).length && (section === 'focus' || section === 'scripts') ? h('label', { class: 'ik-round' }, h('span', {}, 'סבב צילום:'),
       h('select', { class: 'input', id: 'ik-round', onchange: (e) => { round = Number(e.currentTarget.value); briefV = null; initBrief(); render('ik-round'); } },
         h('option', { value: '1', selected: round === 1 }, 'הצילום הראשון'),
         ...roundsOf(c).map((r) => h('option', { value: String(r.n), selected: round === r.n }, `סבב ${r.n}`)))) : null);
-}
-
-// "פתיחת הכספת" (the owner, 23.12.2026): whoever fills the form opens the client's vault, the
-// card's "גישות וכספת" tab, in a new tab: the logins and the networks are filled there (the same
-// code, the same log), and the form stays as it was. Without the vault flag: a word why.
-function vaultLink() {
-  if (vaultOk) {
-    return h('p', { class: 'ik-vault' },
-      h('a', { class: 'btn btn-sm', id: 'ik-vault', href: `client.html?id=${encodeURIComponent(id)}#tab-access`, target: '_blank', rel: 'noopener' }, 'פתיחת הכספת'),
-      h('span', { class: 'hint' }, ' נפתח בלשונית חדשה. הטופס נשאר פתוח כאן.'));
-  }
-  return h('p', { class: 'hint ik-vault', id: 'ik-vault-no' }, 'אין לך גישה לכספת. בעל המשרד מפעיל אותה בעמוד הצוות.');
 }
 
 // Shiel (MEETING_PEOPLE) is not the office: the meeting's end and its form only.
@@ -477,6 +466,7 @@ function renderForm() {
     charRow ? h('p', { class: 'doc-go' }, h('a', { class: 'btn btn-sm', id: 'form-doc', href: charDocHref(id) }, 'מסמך האפיון'), h('span', { class: 'hint' }, ' להעתקה ולהורדה של כל מה שנשמר')) : null,
     h('p', { class: 'ik-progress', id: 'form-progress', 'aria-live': 'polite' }, progressText()),
     clientGroup(onField, problems),
+    vaultGroup(),
     ...FORM_FIELDS.flatMap((f) => [field({
       fid: `form-${f.key}`, label: f.label, hint: f.hint || null, error: problems[f.key],
       control: f.short ? textInput(formV[f.key], onField(f.key), f.tel ? { type: 'tel', inputmode: 'tel', dir: 'ltr' } : {}) : textArea(formV[f.key], onField(f.key)),
@@ -499,6 +489,78 @@ function renderForm() {
     h('div', { class: 'ik-actions ik-sticky' },
       h('span', { class: 'hint', id: 'form-draft', 'aria-live': 'off' }),
       h('button', { type: 'submit', class: 'btn btn-primary ik-big', id: 'form-save', disabled: busy }, busy ? 'שומר…' : saveLabel())));
+}
+// "כספת: גישות לרשתות" (the owner, 23.12.2026): the client's vault inside the form. A row for
+// each main network and each one already in the vault; what is typed is saved to the vault
+// (access_save, encrypted, logged) with the form's "שמירה", and never goes into the phone's
+// draft or into the characterization. An empty password keeps the one in the vault.
+function initVault() {
+  const ex = new Map(access.filter((a) => a.network !== 'other').map((a) => [a.network, a]));
+  const nets = [...new Set([...MAIN_NETWORKS, ...ex.keys()])];
+  vaultV = { rows: nets.map((n) => ({ network: n, existing: ex.get(n) || null, username: ex.get(n)?.username || '', password: '' })), err: {} };
+}
+const vaultChanged = (r) => !!r.password || clean(r.username) !== clean(r.existing?.username || '');
+function vaultProblems() {
+  const out = {};
+  for (const r of vaultV?.rows || []) if (vaultChanged(r) && !clean(r.username) && r.password) out[r.network] = 'צריך גם שם משתמש.';
+  return out;
+}
+async function saveVault() {
+  if (!vaultOk || !vaultV) return { saved: 0, failed: [] };
+  const failed = [];
+  let saved = 0;
+  for (const r of vaultV.rows.filter(vaultChanged)) {
+    if (!clean(r.username) && !r.existing) continue;
+    const ex = r.existing;
+    try {
+      await saveAccess(id, { id: ex?.id || null, network: r.network, label: ex?.label || null, username: clean(r.username), password: r.password || null,
+        status: r.password || !ex ? 'ok' : (ex.status === 'linked' ? 'linked' : ex.status || 'ok'), note: ex?.note || null });
+      saved += 1;
+    } catch { failed.push(`הגישה ל־${networkName(r.network)}`); }
+  }
+  if (saved) access = await loadAccess(id).catch(() => access);
+  initVault();
+  return { saved, failed };
+}
+setPasswordGate(askVaultCode);
+async function showVaultPassword(r) {
+  const box = document.getElementById(`vault-${r.network}-shown`);
+  try {
+    const pw = await revealAccess(r.existing.id);
+    if (box) { box.hidden = false; box.textContent = pw || '—'; }
+    setTimeout(() => { const b = document.getElementById(`vault-${r.network}-shown`); if (b) { b.textContent = ''; b.hidden = true; } }, 30e3);
+  } catch (err) {
+    if (err?.message === GATE_CANCELLED) return;
+    toast(`לא ניתן להציג את הסיסמה. ${errorText(err)}`);
+  }
+}
+window.addEventListener('pagehide', () => { for (const r of vaultV?.rows || []) r.password = ''; for (const b of document.querySelectorAll('.ik-vault-shown')) { b.textContent = ''; b.hidden = true; } });
+function vaultGroup() {
+  if (!vaultOk) return h('fieldset', { class: 'ik-group', id: 'form-vault' }, h('legend', {}, 'כספת: גישות לרשתות'), h('p', { class: 'hint', id: 'ik-vault-no' }, 'אין לך גישה לכספת. בעל המשרד מפעיל אותה בעמוד הצוות.'));
+  if (!vaultV) initVault();
+  const errs = vaultV.err || {};
+  const row = (r) => {
+    const fid = `vault-${r.network}`;
+    const has = !!r.existing;
+    return h('div', { class: 'ik-vrow', id: `${fid}-row` },
+      h('div', { class: 'ik-vhead' }, h('strong', {}, networkName(r.network)),
+        has ? h('span', { class: 'tag' }, 'כבר בכספת') : null,
+        has && r.existing.has_secret ? h('button', { type: 'button', class: 'btn-text', id: `${fid}-show`, onclick: () => showVaultPassword(r) }, 'הצגת סיסמה') : null,
+        h('span', { class: 'num ik-vault-shown', dir: 'ltr', id: `${fid}-shown`, hidden: true })),
+      h('div', { class: 'ik-vfields' },
+        field({ fid: `${fid}-user`, label: 'שם משתמש', error: errs[r.network] || null,
+          control: textInput(r.username, (x) => { r.username = x; }, { dir: 'ltr', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'next' }) }),
+        field({ fid: `${fid}-pass`, label: 'סיסמה', hint: has && r.existing.has_secret ? 'ריק: נשארת הסיסמה שבכספת.' : null,
+          control: textInput(r.password, (x) => { r.password = x; }, { type: 'text', dir: 'ltr', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'data-lpignore': 'true', enterkeyhint: 'next' }) })));
+  };
+  const others = NETWORKS.map(([k]) => k).filter((k) => k !== 'other' && !vaultV.rows.some((r) => r.network === k));
+  return h('fieldset', { class: 'ik-group', id: 'form-vault' },
+    h('legend', {}, 'כספת: גישות לרשתות'),
+    h('p', { class: 'muted' }, 'נשמר בכספת של הלקוח, מוצפן, כשלוחצים על ״שמירה״ למטה. לא נכנס למסמך האפיון.'),
+    ...vaultV.rows.map(row),
+    others.length ? h('label', { class: 'ik-vmore' }, h('span', {}, 'רשת נוספת:'),
+      h('select', { class: 'input', id: 'vault-more', onchange: (e) => { const k = e.currentTarget.value; if (!k) return; vaultV.rows.push({ network: k, existing: null, username: '', password: '' }); render(`vault-${k}-user`); } },
+        h('option', { value: '' }, 'בחירה'), ...others.map((k) => h('option', { value: k }, networkName(k))))) : null);
 }
 // "פרטי הלקוח" (Irit and the owner, 26.11.2026): at the top, none of them required; what is missing
 // in the client's card is filled from them when the form is saved (the database does it).
@@ -536,21 +598,28 @@ function dropDraft() {
   toast('הטיוטה בוטלה. מוצג מה שנשמר.');
 }
 
+const vaultNotes = (v) => [v.saved ? `${v.saved === 1 ? 'גישה אחת נשמרה' : `${v.saved} גישות נשמרו`} בכספת` : null, v.failed.length ? `לא נשמרו בכספת: ${v.failed.join(', ')}` : null].filter(Boolean);
 async function submitForm() {
   if (busy) return;
   const f = { ...formV };
   const problems = formProblems(f);
   formErrors = problems;
   if (Object.keys(problems).length) { render(); showProblems(problems, ['contact_phone', 'email', 'company_id', 'phone', 'logo_url'], 'form-'); return; }
+  if (vaultV) {
+    vaultV.err = vaultProblems();
+    const bad = Object.keys(vaultV.err)[0];
+    if (bad) { render(`vault-${bad}-user`); toast('בכספת: יש סיסמה בלי שם משתמש.'); return; }
+  }
   const complete = isComplete(f);
   busy = true;
   render();
+  const vault = await saveVault();
   try {
     charRow = await saveCharacterization(id, f, complete);
   } catch (err) {
     busy = false;
     render();
-    toast(missingTable(err) ? 'טבלת האפיון עוד לא הוקמה במסד הנתונים. הטיוטה נשמרת בטלפון.' : `לא נשמר. ${errorText(err)} הטיוטה נשמרת בטלפון.`);
+    toast([missingTable(err) ? 'טבלת האפיון עוד לא הוקמה במסד הנתונים. הטיוטה נשמרת בטלפון.' : `לא נשמר. ${errorText(err)} הטיוטה נשמרת בטלפון.`, ...vaultNotes(vault)].join(' · '));
     return;
   }
   const notes = [];
@@ -571,7 +640,7 @@ async function submitForm() {
   busy = false;
   render();
   const head = complete ? 'טופס האפיון נשמר במלואו. המעקב של עירית נסגר.' : `נשמר. חסרים עוד ${missingFields(f).length} שדות.`;
-  toast([head, ...notes].join(' · '));
+  toast([head, ...vaultNotes(vault), ...notes].join(' · '));
   document.getElementById(complete ? 'form-h' : firstEmptyId())?.focus();
 }
 
@@ -584,14 +653,20 @@ async function submitCharOnly() {
   const problems = formProblems(f);
   formErrors = problems;
   if (Object.keys(problems).length) { render(); showProblems(problems, ['contact_phone', 'email', 'company_id', 'phone', 'logo_url'], 'form-'); return; }
+  if (vaultV) {
+    vaultV.err = vaultProblems();
+    const bad = Object.keys(vaultV.err)[0];
+    if (bad) { render(`vault-${bad}-user`); toast('בכספת: יש סיסמה בלי שם משתמש.'); return; }
+  }
   busy = true;
   render();
+  const vault = await saveVault();
   try {
     charRow = await saveCharacterization(id, f, isComplete(f));
   } catch (err) {
     busy = false;
     render();
-    toast(missingTable(err) ? 'טבלת האפיון עוד לא הוקמה במסד הנתונים. הטיוטה נשמרת בטלפון.' : `לא נשמר. ${errorText(err)} הטיוטה נשמרת בטלפון.`);
+    toast([missingTable(err) ? 'טבלת האפיון עוד לא הוקמה במסד הנתונים. הטיוטה נשמרת בטלפון.' : `לא נשמר. ${errorText(err)} הטיוטה נשמרת בטלפון.`, ...vaultNotes(vault)].join(' · '));
     return;
   }
   store.set(DRAFT_KEY(id), '');
@@ -599,7 +674,7 @@ async function submitCharOnly() {
   busy = false;
   render();
   const left = missingFields(f).length;
-  toast(left ? `האפיון נשמר בתיק הלקוח. חסרים עוד ${left} שדות.` : 'האפיון נשמר בתיק הלקוח.');
+  toast([left ? `האפיון נשמר בתיק הלקוח. חסרים עוד ${left} שדות.` : 'האפיון נשמר בתיק הלקוח.', ...vaultNotes(vault)].join(' · '));
   document.getElementById('form-h')?.focus();
 }
 
