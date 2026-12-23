@@ -154,10 +154,23 @@ function renderHead() {
     h('h1', {}, c.name),
     h('p', { class: 'muted' }, [c.business, c.char_at ? `אפיון ${formatStamp(c.char_at)}${charBy ? ` · ${charBy}` : ''}` : null,
       shootTypeName(c) || null].filter(Boolean).join(' · ')),
+    vaultLink(),
     roundsOf(c).length && (section === 'focus' || section === 'scripts') ? h('label', { class: 'ik-round' }, h('span', {}, 'סבב צילום:'),
       h('select', { class: 'input', id: 'ik-round', onchange: (e) => { round = Number(e.currentTarget.value); briefV = null; initBrief(); render('ik-round'); } },
         h('option', { value: '1', selected: round === 1 }, 'הצילום הראשון'),
         ...roundsOf(c).map((r) => h('option', { value: String(r.n), selected: round === r.n }, `סבב ${r.n}`)))) : null);
+}
+
+// "פתיחת הכספת" (the owner, 23.12.2026): whoever fills the form opens the client's vault, the
+// card's "גישות וכספת" tab, in a new tab: the logins and the networks are filled there (the same
+// code, the same log), and the form stays as it was. Without the vault flag: a word why.
+function vaultLink() {
+  if (vaultOk) {
+    return h('p', { class: 'ik-vault' },
+      h('a', { class: 'btn btn-sm', id: 'ik-vault', href: `client.html?id=${encodeURIComponent(id)}#tab-access`, target: '_blank', rel: 'noopener' }, 'פתיחת הכספת'),
+      h('span', { class: 'hint' }, ' נפתח בלשונית חדשה. הטופס נשאר פתוח כאן.'));
+  }
+  return h('p', { class: 'hint ik-vault', id: 'ik-vault-no' }, 'אין לך גישה לכספת. בעל המשרד מפעיל אותה בעמוד הצוות.');
 }
 
 // Shiel (MEETING_PEOPLE) is not the office: the meeting's end and its form only.

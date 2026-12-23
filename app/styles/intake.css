@@ -6,6 +6,7 @@
 .ik-app > *, .pp-app > * { min-width: 0; }
 .ik-head h1 { margin: 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
 .ik-head p { margin: 4px 0 0; }
+.ik-head .ik-vault { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ik-round { display: flex; align-items: center; gap: 8px; margin-top: 10px; max-inline-size: 320px; }
 .ik-round .input { min-height: 44px; }
 
