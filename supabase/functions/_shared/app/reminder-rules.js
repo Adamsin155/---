@@ -49,7 +49,7 @@
 //       overdue   true: a digest lists it with what is late
 //       title / body (inst, env) → text (plain Hebrew; the title is also the digest line)
 //       url       (inst, env) → where this step opens, when not the case's own page
-import { PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
+import { ELI_ABSENT, PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
 import { editingDaysOf } from './protocol-versions.js';
 import {
   isBusinessDay, addWorkingMinutes, parseDate, IMPORT_NOTE, isImported, pauseOf, workFloor,
@@ -651,34 +651,8 @@ export const RULES = [
     ],
   },
 
-  // 16: the photographer's briefing, 17:00 the business day before. Lior fills the
-  // drive label in his shoot-day screen (p16.brief); Eli gets it at 17:00, or when it
-  // is sent if later, and taps "קיבלתי" (p16.photographer); 20:00 to Lior if Eli did
-  // not. All may go out after the sending hours (a shoot-day event). The gear list is
-  // on Eli's page only. Only the days Eli films (25.10.2026: a day without influencers
-  // with Eliel, who has no account, is briefed by Lior outside the system).
-  {
-    id: 'briefing', event: 'תדריך לצלם (16)', procs: ['p16'],
-    instances(env) {
-      return casesOf(env, 'p16', (i) => shootAt(i) && shootAt(i) > env.now && eliFilms(i.ctx) && !halted(i, { wait: false }))
-        .map((i) => {
-          const b = briefingOf(i.checks, i.pre);
-          const at17 = atIL(businessDayFrom(shootAt(i), -1), '17:00');
-          return { ...i, id: `${i.proc.id}@${shootAt(i).toISOString()}`, brief: b, url: SHOOT_URL(i.cid), anchors: { event: shootAt(i), shoot: shootAt(i), brief: b ? new Date(Math.max(at17, b.at)) : null } };
-        });
-    },
-    steps: [
-      { id: 'lior', prevBusinessDays: 1, at: '17:00', to: 'lior', level: 'ring', exempt: 'shoot', shoot: true, expires: 'shoot', when: (i) => !i.brief, title: (i) => `תדריך לאלי: ${i.name}`, body: () => 'לשלוח לאלי את התדריך ואת תווית הכונן, במסך יום הצילום.' },
-      { id: 'eli', from: 'brief', to: 'eli', level: 'ring', exempt: 'shoot', shoot: true, expires: 'shoot', title: (i, env) => `תדריך לצילום ${whenText(i.anchors.shoot, env.now)}: ${i.name}`, body: (i) => `${arrivalText(i.anchors.shoot, isSolo(i.ctx))}${i.client.address ? ` · ${i.client.address}` : ''}${i.brief?.label ? ` · ${driveName(i.brief.label)}` : ''}. ללחוץ "קיבלתי", לקרוא את התסריטים ולסמן "קראתי את התסריטים".` },
-      // v10: the same line says so when Eli did not tick "קראתי את התסריטים" (the mark p16.read) by then.
-      {
-        id: '2000', prevBusinessDays: 1, at: '20:00', to: 'lior', level: 'ring', exempt: 'shoot', shoot: true, expires: 'shoot',
-        when: (i) => !i.resolved('p16.photographer') || !i.resolved('p16.read'),
-        title: (i) => (i.resolved('p16.photographer') ? `אלי עוד לא סימן שקרא את התסריטים: ${i.name}` : `אלי עוד לא אישר את התדריך: ${i.name}`),
-        body: (i) => (!i.brief ? 'התדריך עוד לא נשלח.' : i.resolved('p16.photographer') ? 'אלי אישר את התדריך, ועוד לא סימן "קראתי את התסריטים".' : `אלי עוד לא לחץ "קיבלתי"${i.resolved('p16.read') ? '' : ', וגם לא סימן שקרא את התסריטים'}.`),
-      },
-    ],
-  },
+  // 16: the photographer's briefing (Lior at 17:00, Eli's "קיבלתי", Lior at 20:00) left in v15
+  // (the owner, 27.12.2026: "תוריד את התדריך").
 
   // 17–21: the shoot day. Eli an hour before his own arrival (two hours before the
   // influencers: he arrives an hour before them, and every text that tells him a time
@@ -690,10 +664,11 @@ export const RULES = [
   // "הבי־רול גמור?" and no influencers' window, only the expected end (SOLO.minutes). With
   // Eliel (no account) the case is the day's closing (19) and only Lior's end is left.
   {
-    id: 'shoot', event: 'יום הצילום (17–21)', procs: ['p17b', 'p19'],
+    id: 'shoot', event: 'יום הצילום (17–21)', procs: ['p19b', 'p19'],
     instances(env) {
       const today = (i) => !!shootAt(i) && dayKeyIL(shootAt(i)) === dayKeyIL(env.now);
-      return [...casesOf(env, 'p17b', today), ...casesOf(env, 'p19', (i) => today(i) && !eliFilms(i.ctx))]
+      // v15: Eli's day is 19ב (his two marks); a day he said he is not at tells him nothing.
+      return [...casesOf(env, 'p19b', (i) => today(i) && !i.resolved(ELI_ABSENT)), ...casesOf(env, 'p19', (i) => today(i) && !eliFilms(i.ctx))]
         .map((i) => {
           const at = shootAt(i);
           return { ...i, id: `${i.proc.id}@${at.toISOString()}`, star: starShort(i.ctx.shoot_type), solo: isSolo(i.ctx), eli: eliFilms(i.ctx), url: SHOOT_URL(i.cid), anchors: { event: at, shoot: at, endOfDay: atTimeIL(at, 23, 59) } };
@@ -710,12 +685,11 @@ export const RULES = [
         return [
           { ...s, id: 'eli2h', minutes: -60, to: 'eli', expires: 'shoot', title: (_, env) => (sentOnTime(i.anchors.shoot, env.now, 60) ? `בעוד שעה ההגעה שלך לצילום: ${i.name}` : env.now < arrive ? `ההגעה שלך לצילום ${inTimeWords(arrive, env.now)}: ${i.name}` : `שעת ההגעה שלך לצילום עברה: ${i.name}`), body: () => `${arrivalText(i.anchors.shoot, true)}${i.client.address ? ` · ${i.client.address}` : ''}.` },
           endLior,
-          { ...s, id: 'endEli', minutes: endMin, to: 'eli', when: () => dayOpen('p19b'), title: () => `סיום יום הצילום: ${i.name}`, body: () => 'לסדר את הכונן ולמסור לליאור.' },
+          { ...s, id: 'endEli', minutes: endMin, to: 'eli', when: () => dayOpen('p19b'), title: () => `סיום יום הצילום: ${i.name}`, body: () => 'לסמן ״בוצע יום צילום״ ולהעלות את החומרים לדרייב.' },
         ];
       }
       return [
         { ...s, id: 'eli2h', minutes: -120, to: 'eli', expires: 'shoot', title: (_, env) => (sentOnTime(i.anchors.shoot, env.now, 120) ? `בעוד שעה ההגעה שלך לצילום: ${i.name}` : env.now < arrivalOf(i.anchors.shoot) ? `ההגעה שלך לצילום ${inTimeWords(arrivalOf(i.anchors.shoot), env.now)}: ${i.name}` : `שעת ההגעה שלך לצילום עברה: ${i.name}`), body: () => `${arrivalText(i.anchors.shoot)}${i.client.address ? ` · ${i.client.address}` : ''}.` },
-        { ...s, id: 'eli15', minutes: -15, to: 'eli', expires: 'shoot', when: () => !i.check('p17b.brollq'), title: () => `הבי־רול גמור? ${i.name}`, body: (_, env) => `המשפיענים מגיעים ${sentOnTime(i.anchors.shoot, env.now, 15) ? 'בעוד 15 דקות' : inTimeWords(i.anchors.shoot, env.now)}. לענות כן או לא במסך יום הצילום.` },
         ...(i.star
           ? [{ ...s, id: 'hourLeft', minutes: 120, to: 'lior', when: () => dayOpen('p19'), title: () => `נותרה שעה: ${i.name}`, body: () => `צילום עם ${i.star}: עד 3 שעות.` }]
           : [
@@ -723,7 +697,7 @@ export const RULES = [
             { ...s, id: 'progress', minutes: 240, to: 'lior', when: () => dayOpen('p19'), title: () => `בדיקת התקדמות: ${i.name}`, body: () => 'עברו 4 שעות. כמה סרטונים צולמו?' },
           ]),
         endLior,
-        { ...s, id: 'endEli', minutes: endMin, to: 'eli', when: () => dayOpen('p19b'), title: () => `סיום יום הצילום: ${i.name}`, body: () => 'לסדר את הכונן ולמסור לליאור.' },
+        { ...s, id: 'endEli', minutes: endMin, to: 'eli', when: () => dayOpen('p19b'), title: () => `סיום יום הצילום: ${i.name}`, body: () => 'לסמן ״בוצע יום צילום״ ולהעלות את החומרים לדרייב.' },
       ];
     },
   },
@@ -1171,30 +1145,19 @@ export const RULES = [
     ],
   },
 
-  // 19ב: Eli may format the cards once his list is done (quiet). Until v12 it also waited for Lior's
-  // confirmation that the drive came back (p19.took), which left the protocol with the rest of 19.
-  {
-    id: 'cards', event: 'אפשר לפרמט כרטיסים', procs: ['p19b'],
-    instances(env) {
-      // Not a monthly editing round (app/monthly-rounds.js): it had no shoot day and no cards.
-      return casesOf(env, 'p19b', (i) => i.s.complete && !i.ctx.monthly && !!i.finishedAt('p19b'))
-        .map((i) => ({ ...i, id: i.proc.id, label: briefingOf(i.checks, i.pre)?.label || noteOf(i.check('p17b.drive')), url: SHOOT_URL(i.cid), anchors: { event: i.finishedAt('p19b') } }));
-    },
-    steps: [
-      { id: 'eli', to: 'eli', level: 'quiet', title: (i) => `אפשר לפרמט את הכרטיסים של ${i.name}${i.label ? `, ${driveName(i.label)}` : ''}`, body: () => 'הכונן אצל ליאור והחומר נבדק.' },
-    ],
-  },
+  // 19ב: "אפשר לפרמט את הכרטיסים" and 17ב's "הבי־רול לא גמור" left in v15 (the owner, 27.12.2026):
+  // Eli uploads the material to the Drive himself, and his day is two marks.
 
-  // 17ב: Eli answered "לא" to "הבי־רול גמור?" 15 minutes before the influencers: Lior at once.
+  // 19ב: Eli said he is not at a shoot day ("אני לא ביום הצילום הזה", the owner, 27.12.2026): Irit
+  // at once, so the day gets a photographer or is moved. Once per mark (its moment is in the id).
   {
-    id: 'broll', event: 'בי־רול לא גמור (17ב)', procs: ['p17b'],
+    id: 'eliAway', event: 'אלי לא ביום הצילום (19ב)', procs: ['p19b'],
     instances(env) {
-      return casesOf(env, 'p17b', (i) => i.check('p17b.brollq')?.state === 'done' && i.check('p17b.brollq').note === 'no'
-        && !!shootAt(i) && dayKeyIL(shootAt(i)) === dayKeyIL(env.now))
-        .map((i) => ({ ...i, id: `${i.proc.id}@${shootAt(i).toISOString()}`, url: SHOOT_URL(i.cid), anchors: { event: new Date(i.check('p17b.brollq').at), endOfDay: atTimeIL(shootAt(i), 23, 59) } }));
+      return casesOf(env, 'p19b', (i) => i.check(ELI_ABSENT)?.state === 'done' && !!shootAt(i) && dayKeyIL(shootAt(i)) >= dayKeyIL(env.now))
+        .map((i) => { const at = new Date(i.check(ELI_ABSENT).at); return { ...i, id: `${i.proc.id}@${at.toISOString()}`, url: SHOOT_URL(i.cid), anchors: { event: at } }; });
     },
     steps: [
-      { id: 'lior', to: 'lior', level: 'ring', exempt: 'shoot', shoot: true, expires: 'endOfDay', title: (i) => `הבי־רול לא גמור: ${i.name}`, body: () => 'אלי ענה "לא" לפני הגעת המשפיענים.' },
+      { id: 'irit', to: 'irit', level: 'ring', exempt: 'shoot', title: (i, env) => `אלי לא ביום הצילום ${whenText(shootAt(i), env.now)}: ${i.name}`, body: () => 'צריך צלם אחר או להזיז את יום הצילום.' },
     ],
   },
 
@@ -2012,7 +1975,7 @@ export function toldOf(row) {
 }
 const roundWords = (n) => (n > 1 ? ` (סבב ${n})` : '');
 const SHOOT_SET_RULE = {
-  id: SHOOT_SET, event: 'יום צילום נקבע, זז או בוטל: לצלם', procs: ['p11', 'p17b'],
+  id: SHOOT_SET, event: 'יום צילום נקבע, זז או בוטל: לצלם', procs: ['p11', 'p19b'],
   instances(env) {
     const out = [];
     const soon = (d) => daysBetweenIL(env.now, d) <= 2;
@@ -2033,6 +1996,8 @@ const SHOOT_SET_RULE = {
           // his either: one he had been told of is then told as off.
           if (sc.shootAt <= env.now || sc.crew !== who) continue;
           seen.add(`${c.id}:${proc}`);
+          // v15: a day he said he is not at ("אני לא ביום הצילום הזה") is not told again, moved or off.
+          if (env.checksOf(c)[`${sc.pre}${ELI_ABSENT}`]?.state === 'done') continue;
           const L = last.get(`${c.id}:${proc}`);
           const inst = { cid: c.id, client: c, name: clientLabel(c), who, n: sc.n, at: sc.shootAt, solo: sc.solo, url: SHOOT_URL(c.id), anchors: { event: env.now } };
           if (L && L.step !== 'cancelled' && +L.at === +sc.shootAt) {

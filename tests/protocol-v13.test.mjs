@@ -24,7 +24,7 @@ const done = (at, note = null) => ({ state: 'done', at: at.toISOString(), note }
 const keysOf = (c) => applicableProcesses(c).flatMap((p) => [p.id, ...p.items.map((i) => i.key)]);
 
 test('version 13: every retired key is in protocol.js as retired: 13, and applies to no client (rounds too)', () => {
-  assert.equal(PROTOCOL_VERSION, 14); // 14 since 10.11.2026 (the editors' marks, tests/protocol-v14.test.mjs)
+  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, tests/protocol-v14.test.mjs)
   const all = new Map(PROCESSES.flatMap((p) => [[p.id, p], ...p.items.map((i) => [i.key, i])]));
   for (const k of RETIRED) {
     assert.ok(all.has(k), k);
@@ -34,7 +34,7 @@ test('version 13: every retired key is in protocol.js as retired: 13, and applie
   const have = new Set(keysOf(c).map((k) => k.replace(/^r\d+[.-]/, '')));
   for (const k of RETIRED) assert.ok(!have.has(k), `${k} still applies`);
   // Kept: the signature, the two topics of 14, Ilai's four final points, Eli's merged check.
-  for (const k of ['p01.signed', 'p14.scripts', 'p14.shootday', 'p29b.c.vsched', 'p29b.c.gsched', 'p29b.c.ganttok', 'p29b.c.updated', 'p29b.done', 'p19b.checked', 'p09.file', GANTT_READY, 'p29.sent']) assert.ok(have.has(k), k);
+  for (const k of ['p01.signed', 'p14.scripts', 'p14.shootday', 'p29b.c.vsched', 'p29b.c.gsched', 'p29b.c.ganttok', 'p29b.c.updated', 'p29b.done', 'p09.file', GANTT_READY, 'p29.sent']) assert.ok(have.has(k), k); // (v15: Eli's merged check, p19b.checked, left)
   assert.deepEqual(FINAL_CHECK.filter((x) => !x[2]).map(([k]) => k), ['vsched', 'gsched', 'ganttok', 'updated']);
   assert.deepEqual(PROCESSES.find((p) => p.id === 'p29b').items.find((i) => i.key === 'p29b.done').requires, ['p29b.c.vsched', 'p29b.c.gsched', 'p29b.c.ganttok', 'p29b.c.updated']);
 });
@@ -163,13 +163,10 @@ test('Irit is told once to send the Gantt when the system closed the scheduling;
   assert.equal(irit(computeReminders({ ...w(after), now: IL(2026, 11, 2, 12, 5), log: new Set(got.map((r) => r.key)) })).length, 0, 'once');
 });
 
-test('Eli: one drive check (either old mark answers it), no "הגעתי"; the finish is two items', () => {
-  assert.deepEqual(FINISH.map(([k]) => k), ['p19b.folders', 'p19b.checked']);
+test('Eli: one drive check (either old mark answers it), no "הגעתי" (v15: all of it left, the day is two marks)', () => {
+  assert.deepEqual(FINISH.map(([k]) => k), ['p19b.folders', 'p19b.checked']); // the old words, for the history
   assert.deepEqual(finishOpen({ 'p19b.folders': { state: 'done' }, 'p19b.opens': { state: 'done' } }), []);
-  assert.deepEqual(finishOpen({ 'p19b.folders': { state: 'done' } }), ['p19b.checked']);
   const c = { ...base, shoot_at: IL(2026, 11, 20, 10).toISOString() };
-  const items = applicableProcesses(c).find((p) => p.id === 'p17b').items.map((i) => i.key);
-  assert.deepEqual(items, ['p17b.drive', 'p17b.gear', 'p17b.broll']);
-  const s = clientState(c, { 'p19b.complete': done(IL(2026, 11, 20, 18)) }, IL(2026, 11, 20, 19));
-  assert.equal(s.states.find((x) => x.proc.id === 'p19b').proc.items.find((i) => i.key === 'p19b.checked').optional, true, 'history');
+  // A day before 27.12.2026: nothing of Eli's applies any more.
+  for (const id of ['p17b', 'p18b', 'p19b']) assert.equal(applicableProcesses(c).find((p) => p.id === id), undefined, id);
 });

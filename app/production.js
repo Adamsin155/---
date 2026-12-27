@@ -642,7 +642,8 @@ export const finishOpen = (checks, pre = '') => FINISH.filter(([k, , old = []]) 
 // The drive going back to Lior: recorded once, confirmed by both.
 // `eli: false`: a day Eli does not film (Eliel, who has no account): Lior's "הכונן אצלי" alone.
 export function handoffOf(checks, pre = '', { eli: byEli = true } = {}) {
-  const eli = atOf(checks, `${pre}p19b.handed`);
+  // v15: Eli's "חומרים הועלו לדרייב" is his handing over (until v15: "מסרתי לליאור").
+  const eli = atOf(checks, `${pre}p19b.handed`) || atOf(checks, `${pre}p19b.drive`);
   const lior = atOf(checks, `${pre}p19.took`);
   if (!byEli) return { eli: null, lior, done: !!lior, at: lior, solo: true };
   return { eli, lior, done: !!(eli && lior), at: eli && lior ? new Date(Math.max(eli, lior)) : null };

@@ -149,7 +149,7 @@
 
 import { INFLUENCERS, STARS } from './catalog.js';
 
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 // The version that retired a process or an item (`retired`): what is retired applies to nobody.
 export const isRetired = (entry) => Number.isInteger(entry?.retired) && entry.retired <= PROTOCOL_VERSION;
 
@@ -541,6 +541,14 @@ const isDms = (c) => c.shoot_type === 'dms';
 // has no crew, so nothing changes for a day with influencers.
 const withInfluencers = (c) => !isSolo(c);
 const eliOnDay = (c) => eliFilms(c);
+// v15 (the owner, 27.12.2026): Eli's day is two marks, "בוצע יום צילום" and "חומרים הועלו לדרייב",
+// and "אני לא ביום הצילום הזה" when he is not there. Only shoot days from ELI_SIMPLE.from on: the old
+// steps he never marked left with 17ב, 18ב and the old 19ב, and are counted nowhere.
+// An object, so the tests of a day in October 2026 can open it (ELI_SIMPLE.from = an earlier date).
+export const ELI_SIMPLE = { from: '2026-12-27T00:00:00+02:00' };
+// A day with no date yet will be set ahead of today, so it is a new one (and stands for the shoot day in the plan).
+export const eliNewDay = (c) => eliFilms(c) && (!c?.shoot_at || new Date(c.shoot_at) >= new Date(ELI_SIMPLE.from));
+export const ELI_ABSENT = 'p19b.absent';
 
 // Anchors for due dates. `start` is when a process can begin; `due` is its deadline.
 //   { from: 'deal' | 'group' | 'char' | 'charEnd' | 'shoot' | 'contractEnd' | 'p05' … , minutes|hours|days|businessDays|at }
@@ -1031,7 +1039,7 @@ export const PROCESSES = [
     ],
   },
   {
-    id: 'p17b', round: true, num: '17ב', phase: 'shoot', title: 'הצלם: הגעה, ציוד ובי־רול לפני המשפיענים', owners: ['eli'],
+    id: 'p17b', round: true, num: '17ב', phase: 'shoot', title: 'הצלם: הגעה, ציוד ובי־רול לפני המשפיענים', owners: ['eli'], retired: 15,
     sla: 'שעה לפני הגעת המשפיענים',
     // Eli's steps only when he films the day (a day without influencers with Eliel: none).
     when: eliOnDay,
@@ -1059,7 +1067,7 @@ export const PROCESSES = [
     ],
   },
   {
-    id: 'p18b', round: true, num: '18ב', phase: 'shoot', title: 'הצלם: צילום הסרטונים לפי הסדר', owners: ['eli'],
+    id: 'p18b', round: true, num: '18ב', phase: 'shoot', title: 'הצלם: צילום הסרטונים לפי הסדר', owners: ['eli'], retired: 15,
     sla: 'לאורך כל יום הצילום',
     when: eliOnDay,
     start: { from: 'shoot' }, due: { from: 'shoot', days: 0, at: '23:59' },
@@ -1086,20 +1094,24 @@ export const PROCESSES = [
     ],
   },
   {
-    id: 'p19b', round: true, num: '19ב', phase: 'shoot', title: 'הצלם: סידור הכונן ומסירה לליאור', owners: ['eli'],
-    sla: 'מיד בסיום הצילום ולפני עזיבת המקום',
-    when: eliOnDay,
-    start: { from: 'shoot' }, due: { from: 'shoot', days: 0, at: '23:59' },
-    what: 'בכונן שתי תיקיות: בי־רול, וסרטונים לפי סדר התסריטים (סרטון 01, סרטון 02 וכן הלאה). העורך לא אמור לפתוח עשרות קבצים ולנחש מה שייך לאיזה סרטון.',
-    rule: 'הצלם לא עוזב לפני שכל החומרים בכונן, מסודרים בתיקיות, והכונן בידיים של ליאור. אסור לפרמט או למחוק כרטיס זיכרון לפני שנבדק שכל החומר בכונן תקין.',
+    id: 'p19b', round: true, num: '19ב', phase: 'shoot', title: 'הצלם: יום הצילום', owners: ['eli'],
+    sla: 'עד יום העסקים שאחרי הצילום',
+    // v15 (the owner, 27.12.2026): two marks, and only the days from ELI_SIMPLE.from on.
+    when: eliNewDay,
+    start: { from: 'shoot' }, due: { from: 'shoot', businessDays: 1 },
+    what: 'אלי מצלם את יום הצילום ומעלה את כל החומרים לתיקיית הדרייב של הלקוח. יום צילום שהוא לא נמצא בו: מסמן ״אני לא ביום הצילום הזה״, ועירית מקבלת הודעה.',
     items: [
-      { key: 'p19b.folders', label: 'בכונן תיקיית בי־רול ותיקיית סרטונים, וכל סרטון במספר שלו לפי התסריטים' },
+      { key: 'p19b.shot', label: 'בוצע יום צילום', passedIf: [ELI_ABSENT] },
+      { key: 'p19b.drive', label: 'חומרים הועלו לדרייב', passedIf: [ELI_ABSENT] },
+      // Not a step: it says the day is not his, and the two above are then not asked (`passedIf`).
+      { key: ELI_ABSENT, label: 'אלי לא ביום הצילום הזה', optional: true },
+      // Until v15: the drive, sorted and handed to Lior on the spot. Their marks stay in the history.
+      { key: 'p19b.folders', label: 'בכונן תיקיית בי־רול ותיקיית סרטונים, וכל סרטון במספר שלו לפי התסריטים', retired: 15 },
       { key: 'p19b.complete', label: 'כל הסרטונים וכל הבי־רול בכונן, בלי קבצים חסרים', retired: 13 },
       { key: 'p19b.opens', label: 'הקבצים נפתחים תקין והמספור תואם לסדר התסריטים', retired: 13 },
       { key: 'p19b.cards', label: 'לא נשאר חומר רק על כרטיסי הזיכרון; שום כרטיס לא פורמט לפני הבדיקה', retired: 13 },
-      // v13: the two above, one item (either old mark is history that answers it: `passedIf`).
-      { key: 'p19b.checked', label: 'כל הסרטונים והבי־רול בכונן, נפתחים תקין, והמספור תואם לתסריטים', passedIf: ['p19b.complete', 'p19b.opens'] },
-      { key: 'p19b.handed', label: 'מסרתי את הכונן לליאור, והוא אישר שקיבל', noBulk: true },
+      { key: 'p19b.checked', label: 'כל הסרטונים והבי־רול בכונן, נפתחים תקין, והמספור תואם לתסריטים', passedIf: ['p19b.complete', 'p19b.opens'], retired: 15 },
+      { key: 'p19b.handed', label: 'מסרתי את הכונן לליאור, והוא אישר שקיבל', noBulk: true, retired: 15 },
       { key: 'p19b.notes', label: 'עדכנתי את ליאור על בעיה בסרטון או על גרסה או חומר שהעורך צריך לדעת עליהם', optional: true, retired: 13 },
     ],
   },

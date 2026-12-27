@@ -15,6 +15,9 @@ import {
 } from '../app/lior-four.js';
 import { crewOf, photographerOf } from '../app/protocol.js';
 import { dateIL, inputValueIL } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const done = (at, note = null) => ({ state: 'done', at: at.toISOString(), note, by_email: 'lior@x' });
@@ -25,7 +28,7 @@ const base = (o = {}) => ({
 const byId = (c) => new Map(applicableProcesses(c).map((p) => [p.id, p]));
 
 test('the protocol: version 12, Lior\'s four things and nothing else of his but 34 and 35', () => {
-  assert.equal(PROTOCOL_VERSION, 14); // 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); v13 (9.11.2026) left Lior's four things as they were
+  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); v13 (9.11.2026) left Lior's four things as they were
   const c = base({ shoot_type: 'natali', shoot_at: IL(2026, 11, 20, 11).toISOString(), status: 'ending' });
   const mine = [...byId(c).values()].filter((p) => p.items.some((i) => i.owners.includes('lior'))).map((p) => p.id);
   assert.deepEqual(mine.sort(), ['p12', 'p13', 'p30', 'p34', 'p35', 'p36']);
@@ -39,14 +42,14 @@ test('the protocol: version 12, Lior\'s four things and nothing else of his but 
   assert.equal(guardOf(SCRIPTS_KEY), null);
   // Irit's own processes did not change (11, 14); Eli's are there. (v13: the group and its intro, 2, left the protocol.)
   assert.equal(p.has('p02'), false);
-  assert.ok(['p11', 'p14', 'p17b', 'p18b', 'p19b'].every((id) => p.has(id)));
+  assert.ok(['p11', 'p14', 'p19b'].every((id) => p.has(id))); // (v15: 17ב and 18ב left; Eli's day is 19ב)
   // The pre-shoot form sits in "תוכן ואישור", after the daily follow-up.
   assert.deepEqual(STATIONS.find((s) => s.key === 'content').procs, ['p12a', 'p12', 'p13', 'p14', 'p36']);
   // The database's item keys take no letter past ב (protocol_checks_item_key_check): 36, not 11ג.
   for (const pr of PROCESSES) for (const i of pr.items) assert.match(i.key, /^p[0-9]+[ab]?\.[a-z0-9.]+$/, i.key);
   // What left is marked so, and kept for the history's words.
   const retired = PROCESSES.filter(isRetired).map((x) => x.id);
-  assert.deepEqual(retired, ['p02', 'p11b', 'p07a', 'p08b' /* v14: one mark in 8 */, 'p10', 'p12a', 'p15', 'p16', 'p17', 'p18', 'p19', 'p20', 'p21', 'p31']);
+  assert.deepEqual(retired, ['p02', 'p11b', 'p07a', 'p08b' /* v14: one mark in 8 */, 'p10', 'p12a', 'p15', 'p16', 'p17', 'p17b' /* v15 */, 'p18', 'p18b' /* v15 */, 'p19', 'p20', 'p21', 'p31']);
   // The link field: a Google Docs address, refused otherwise.
   assert.deepEqual(LINKS.find((l) => l.key === SCRIPTS_DOC), { key: SCRIPTS_DOC, label: 'קובץ התסריטים (Google Docs)', after: null, hint: 'docs.google.com', strict: true });
 });

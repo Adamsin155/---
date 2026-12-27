@@ -6,6 +6,9 @@ import { PROCESSES, PHASES, STATIONS } from '../app/protocol.js';
 import { PACKAGES, SPECS } from '../app/catalog.js';
 import { clientState } from '../app/protocol-logic.js';
 import { IMPORT_NOTE, PACKAGE_OPTIONS, packageName, shootTypeOf, dealDeliverables, importKeys, isImportedClient, openedBySigning } from '../app/client-open.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 test('the 8 stations cover every process once, in protocol order', () => {
   assert.deepEqual(STATIONS.map((s) => s.title), ['הצטרפות', 'אפיון', 'תוכן ואישור', 'יום צילום', 'עריכה ובקרה', 'פרסום', 'שוטף', 'חידוש']);
@@ -56,7 +59,7 @@ test('import marks every item before the station, and nothing from it on', () =>
   assert.ok(keys.length > 40); // (v13: no item a protocol version retired, so about 60; v14: one mark for 5, 6 and 8, about 45)
   assert.equal(new Set(keys).size, keys.length);
   for (const k of keys) assert.ok(before.has(k.split('.')[0]), k);
-  for (const k of ['p01.signed', 'p05.got', 'p06.ok', 'p08.ok', 'p03.date', 'p11.date', 'p17b.drive', 'p19b.checked', 'p19b.handed']) assert.ok(keys.includes(k), k);
+  for (const k of ['p01.signed', 'p05.got', 'p06.ok', 'p08.ok', 'p03.date', 'p11.date', 'p19b.shot', 'p19b.drive']) assert.ok(keys.includes(k), k);
   // Items that do not apply yet are marked too: a new logo.
   for (const k of ['p05.newlogo']) assert.ok(keys.includes(k), k);
   // Never an item a protocol version retired (it applies to nobody): v12's shoot-day processes, v13's group and approvals.

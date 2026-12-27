@@ -39,7 +39,9 @@ test('the lists copied from browser modules are the same as there', () => {
 // (p13.left, protocol v10: Lior says that fixes remained after the Zoom.)
 // (p18.count, 25.10.2026: Lior's number of videos for a day without influencers.)
 // (p04.ended left this list on 17.11.2026: whoever runs the meeting writes it, docs/ops.md, section 139.)
-const OFFICE_ONLY = new Set(['p07.moved', 'p13.left', 'p13.zoomat', 'p14.seen', 'p16.brief', 'p18.count', 'p18.quiet', 'p18.shot', 'p22.decision', 'p22a.reason', 'p22a.shift', 'p22a.todo', 'p35.opened']);
+// (v15: Eli's "קראתי את התסריטים" (p16.read) and "הבי־רול גמור?" (p17b.brollq): no page writes them any more;
+// only the history's words read them. The office may still write any key.)
+const OFFICE_ONLY = new Set(['p16.read', 'p17b.brollq', 'p07.moved', 'p13.left', 'p13.zoomat', 'p14.seen', 'p16.brief', 'p18.count', 'p18.quiet', 'p18.shot', 'p22.decision', 'p22a.reason', 'p22a.shift', 'p22a.todo', 'p35.opened']);
 test('every mark an app page writes is an item, a known rule, a listed extra mark, or the office\'s', () => {
   const items = new Set(PROCESSES.flatMap((p) => p.items.map((i) => i.key)));
   const unknown = [];
@@ -83,8 +85,8 @@ const cases = [
   ['yariv', 'r2.p22.check.footage', dana, null, true],
   ['yariv', 'r3.p22.pause', dana, null, true], // round 3 has no editor: any editor may pause
   ['yariv', 'r3.p22.check.footage', dana, null, false],
-  ['eli', 'r2.p19b.checked', dana, null, true], ['eli', 'r2.p17b.arrived', dana, null, false],
-  ['eli', 'p17b.brollq', dana, null, true],
+  ['eli', 'r2.p19b.shot', dana, null, true], ['eli', 'r2.p19b.absent', dana, null, true], ['eli', 'r2.p19b.checked', dana, null, false], ['eli', 'r2.p17b.arrived', dana, null, false],
+  ['eli', 'p17b.brollq', dana, null, false],
   ['eli', 'p18.quiet', dana, null, false],
   ['ilai', 'p27.toilai', dana, null, true],
   ['ilai', 'p28.auto', dana, null, true], ['ilai', 'p29.claim', dana, null, false],

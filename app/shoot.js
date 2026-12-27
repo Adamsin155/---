@@ -3,11 +3,9 @@
 //  - Eli, "ימי הצילום שלי": per day the date, the client, the address with Waze and
 //    Google Maps, his arrival (an hour before the influencers), the number of
 //    scripts (and the scripts themselves, read-only, behind one button: his own
-//    shoot days only, public.shoot_scripts) and the drive label from Lior's briefing. The evening before: the
-//    briefing with "קיבלתי" and the gear list (the only place it appears). On the
-//    day: "הגעתי" and "קיבלתי כונן", "הבי־רול גמור?" (a "לא" reaches Lior), the
-//    shooting guidance as fixed text, the finish list and "מסרתי לליאור" (locked
-//    until the list is done), and the notes for the editor.
+//    shoot days only, public.shoot_scripts), the client's Drive folder, and his two
+//    marks, "בוצע יום צילום" and "חומרים הועלו לדרייב", or "אני לא ביום הצילום הזה"
+//    (protocol v15, the owner, 27.12.2026: no briefing, no gear list, no handing over).
 //  - Lior (the owner too; the rest of the office sees it without buttons): the day's
 //    timeline, the counter "צולמו X מתוך Y" with +1 per numbered video (decision 13),
 //    the quiet mode (decision 8; the reminder engine reads the same marks), the
@@ -20,15 +18,14 @@
 // required, and when Eliel films it (he has no account) the day is not on Eli's page, there is
 // no briefing to Eli, and the drive is Lior's "הכונן אצלי" alone.
 // Every mark is a protocol check; the keys are in app/production.js.
-import { shootTypeName, crewWords } from './protocol.js';
+import { shootTypeName, crewWords, eliNewDay, ELI_ABSENT } from './protocol.js';
 import { clientState, clientLabel } from './protocol-logic.js';
-import { loadChecks, loadCheck, setCheck, clearCheck, setChecksBulk, loadDirectory, loadStaffPhones } from './protocol-data.js';
+import { loadChecks, loadCheck, setCheck, clearCheck, setChecksBulk, loadDirectory } from './protocol-data.js';
 import { loadWorkClients, loadShootScripts } from './production-data.js';
 import { STATUS, scriptLabel, linkName } from './scripts-logic.js';
 import {
-  $, fill, h, toast, errorText, mountSession, viewerOf, directory, formatWhen, leafOf, progressBar, store, VIEWER_UNKNOWN,
+  $, fill, h, toast, errorText, mountSession, viewerOf, directory, formatWhen, leafOf, progressBar, VIEWER_UNKNOWN,
 } from './protocol-ui.js';
-import { whatsappLink } from './quote-doc.js';
 import { mountPush } from './push.js';
 import { offerHandoff } from './handoff-ui.js';
 import { dayKeyIL, daysBetweenIL } from './tz.js';
@@ -41,7 +38,6 @@ let mode = null; // 'eli' | 'lior'
 let canAct = false;
 let clients = [];
 let checks = {};
-let phones = {};
 let lastLoad = 0;
 const cs = (c) => (checks[c.id] ||= {});
 const busy = () => !!document.querySelector('dialog[open]');
@@ -201,13 +197,17 @@ async function saveFileNow(sc, n) {
 }
 
 // ── Eli ─────────────────────────────────────
-// The days to show: from yesterday (while the drive is not handed back) to 30 days ahead.
-// Only the days he films (a day without influencers with Eliel is not his).
+// v15 (the owner, 27.12.2026): Eli's day is two marks, "בוצע יום צילום" and "חומרים הועלו
+// לדרייב", the client's Drive folder a tap away, and "אני לא ביום הצילום הזה" (Irit hears of it,
+// and the day tells him nothing more). Only the days he films, from ELI_SIMPLE.from on (19ב).
+// The days to show: up to 30 days ahead, and a day behind him while its two marks are not done.
+const ELI_MARKS = [['p19b.shot', 'בוצע יום צילום'], ['p19b.drive', 'חומרים הועלו לדרייב']];
+const eliAway = (sc) => isDone(sc, ELI_ABSENT);
 function eliDays(now = new Date()) {
   return clients.flatMap((c) => P.shootCases(c)).filter((sc) => {
-    if (!sc.eli) return false;
+    if (!sc.eli || !eliNewDay(sc.ctx)) return false;
     const d = daysBetweenIL(now, sc.shootAt);
-    if (d < 0) return d >= -1 && !P.handoffOf(cs(sc.client), sc.pre).done;
+    if (d < 0) return d >= -30 && !eliAway(sc) && ELI_MARKS.some(([k]) => !isDone(sc, k));
     return d <= 30;
   }).sort((a, b) => a.shootAt - b.shootAt);
 }
@@ -215,149 +215,53 @@ function eliDays(now = new Date()) {
 function renderEli() {
   const now = new Date();
   const days = eliDays(now);
-  const next = days[0];
+  const next = days.find((sc) => !eliAway(sc) && dayKeyIL(sc.shootAt) >= dayKeyIL(now));
   say(next ? `הקרוב: ${P.dayWords(next.shootAt, now)} · ${scName(next)} · הגעה ${P.clockText(P.arrivalOf(next.shootAt, next.solo))}` : '', 'info', 'clock');
   fill($('sh-list'), days.length ? days.map((sc) => eliCard(sc, now))
     : emptyState({ icon: 'calendar', tone: 'blue', text: 'אין ימי צילום בחודש הקרוב. כשיום צילום ייסגר, הוא יופיע כאן.' }));
 }
 
+// The client's Drive folder (the card's link, filled by the Drive auto-link or by the office).
+function driveBlock(sc, id) {
+  const url = String(sc.client.links?.drive || '').trim();
+  return url
+    ? h('a', { class: 'btn k-btn-navy sh-drive', id: `${id}-folder`, href: url, target: '_blank', rel: 'noopener noreferrer' },
+      'תיקיית הדרייב של הלקוח', h('span', { class: 'sr-only' }, ' (נפתח בחלון חדש)'))
+    : h('p', { class: 'muted', id: `${id}-folder-none` }, 'עוד אין קישור לתיקיית הדרייב בכרטיס הלקוח. לבקש מעירית.');
+}
+
 function eliCard(sc, now) {
   const id = cardId(sc);
   const today = dayKeyIL(sc.shootAt) === dayKeyIL(now);
-  const b = P.briefingOf(cs(sc.client), sc.pre);
-  const label = b?.label || P.noteOf(cs(sc.client)[`${sc.pre}p17b.drive`]);
+  const away = eliAway(sc);
   const n = scriptsCount(sc);
-  const eveOrDay = now >= P.briefingDay(sc.shootAt) || today || !!b;
-  return h('article', { class: `sh-card${today ? ' is-today' : ''}`, id, 'aria-labelledby': `${id}-h` },
+  return h('article', { class: `sh-card${today && !away ? ' is-today' : ''}${away ? ' is-away' : ''}`, id, 'aria-labelledby': `${id}-h` },
     h('header', { class: 'ed-head sh-leafhead' },
       leafHead(id, `${P.dayWords(sc.shootAt, now) === 'היום' ? 'היום' : P.dateWords(sc.shootAt)} · ${scName(sc)}`, sc.shootAt, now),
-      today ? h('span', { class: 'ed-state s-editing' }, 'יום צילום היום') : null),
-    h('dl', { class: 'sh-facts' },
+      away ? h('span', { class: 'ed-state' }, 'לא אצלך') : today ? h('span', { class: 'ed-state s-editing' }, 'יום צילום היום') : null),
+    away ? null : h('dl', { class: 'sh-facts' },
       h('dt', {}, 'ההגעה שלך'), h('dd', { class: 'num' }, arrivalWords(sc)),
       h('dt', {}, 'תסריטים'), h('dd', {}, n ? `${n} סרטונים` : 'לפי מה שליאור יביא',
-        h('button', { type: 'button', class: 'btn btn-sm sh-scripts-btn', id: `${id}-scripts`, 'aria-haspopup': 'dialog', onclick: () => openScripts(sc) }, 'לקרוא את התסריטים')),
-      // From the briefing's hour on (and on the day itself) "will fill it in" is no longer true.
-      h('dt', {}, 'תווית הכונן'), h('dd', {}, label || (eveOrDay ? 'ליאור עוד לא מילא' : 'ליאור ימלא בתדריך'))),
-    placeBlock(sc),
-    readLine(sc, now),
-    b ? briefingForEli(sc, b) : h('p', { class: 'muted' }, eveOrDay ? 'התדריך: ליאור עוד לא מילא.' : 'התדריך של ליאור יגיע בערב שלפני, ב־17:00.'),
-    // v13: no "הגעתי" any more: the day starts on the day itself, or with the drive in his hands.
-    eveOrDay && !isDone(sc, 'p17b.drive') ? gearBlock(sc) : null,
-    today || isDone(sc, 'p17b.drive') || isDone(sc, 'p17b.arrived') ? eliDay(sc, now) : null);
+        h('button', { type: 'button', class: 'btn btn-sm sh-scripts-btn', id: `${id}-scripts`, 'aria-haspopup': 'dialog', onclick: () => openScripts(sc) }, 'לקרוא את התסריטים'))),
+    away ? null : placeBlock(sc),
+    away ? null : driveBlock(sc, id),
+    away
+      ? h('div', { class: 'sh-away' },
+        h('p', { class: 'note-ok', id: `${id}-away-ok` }, 'סימנת שאתה לא ביום הצילום הזה. עירית קיבלה הודעה, ולא יגיעו אליך התראות על היום הזה.'),
+        btn(`${id}-back`, 'טעות, אני כן ביום הזה', () => unmark(sc, ELI_ABSENT, `${id}-away`), 'btn btn-sm'))
+      : h('fieldset', { class: 'prod-checks sh-finish' },
+        h('legend', {}, 'הסימונים שלך'),
+        ...ELI_MARKS.map(([k, l]) => h('label', { class: 'prod-check', for: `${id}-${k.slice(5)}` },
+          h('input', {
+            type: 'checkbox', id: `${id}-${k.slice(5)}`, class: 'cbx', checked: isDone(sc, k), disabled: !canAct,
+            onchange: (e) => (e.currentTarget.checked ? mark(sc, k, null, `${id}-${k.slice(5)}`) : unmark(sc, k, `${id}-${k.slice(5)}`)),
+          }), h('span', {}, l)))),
+    // "אני לא ביום הצילום הזה": only while nothing says he was there.
+    away || isDone(sc, 'p19b.shot') ? null : h('div', { class: 'ed-act sh-away-act' },
+      btn(`${id}-away`, 'אני לא ביום הצילום הזה', () => markAway(sc), 'btn btn-ghost btn-sm')));
 }
-
-// "קראתי את התסריטים" (protocol v10; the photographer's protocol, step 2): one tick per shoot
-// day. Not ticked by 20:00 the evening before, Lior's evening line says so (the rule `briefing`).
-function readLine(sc, now) {
-  const id = cardId(sc);
-  const at = atOf(sc, 'p16.read');
-  return h('div', { class: 'sh-read' }, at
-    ? h('p', { class: 'note-ok', id: `${id}-read-ok` }, `קראת את התסריטים ${formatWhen(at, now)}. ליאור רואה.`)
-    : btn(`${id}-read`, 'קראתי את התסריטים', () => mark(sc, 'p16.read', 'אלי קרא את התסריטים', `${id}-h`), 'btn btn-sm'));
-}
-
-function briefingForEli(sc, b) {
-  const id = cardId(sc);
-  return h('section', { class: 'sh-brief', 'aria-labelledby': `${id}-bh` },
-    headIcon(h('h3', { id: `${id}-bh` }, 'התדריך מליאור'), 'megaphone', 'orange'),
-    b.label ? h('p', {}, P.driveName(b.label)) : null,
-    b.notes ? h('p', { class: 'ed-note' }, b.notes) : null,
-    b.ack ? h('p', { class: 'note-ok' }, `אישרת ${formatWhen(b.ack)}. ליאור רואה.`)
-      : btn(`${id}-ack`, 'קיבלתי', () => mark(sc, 'p16.photographer', 'אלי אישר את התדריך', `${id}-h`), 'btn k-btn-navy'));
-}
-
-// The gear list: ticks kept on this phone until all four are done (then one mark).
-function gearBlock(sc) {
-  const id = cardId(sc);
-  if (isDone(sc, 'p17b.gear')) return h('p', { class: 'note-ok' }, 'הציוד מוכן: סוללות, כרטיסים, מיקרופונים ותאורה.');
-  const key = (g) => `gear.${sc.client.id}.${sc.n}.${g}`;
-  return h('fieldset', { class: 'prod-checks sh-gear' },
-    leadIcon(h('legend', {}, 'ציוד לערב שלפני'), 'box'),
-    ...P.GEAR.map(([g, l]) => h('label', { class: 'prod-check', for: `${id}-gear-${g}` },
-      h('input', {
-        type: 'checkbox', id: `${id}-gear-${g}`, class: 'cbx', checked: store.get(key(g)) === '1', disabled: !canAct,
-        onchange: async (e) => {
-          store.set(key(g), e.currentTarget.checked ? '1' : '');
-          if (P.GEAR.every(([x]) => store.get(key(x)) === '1')) {
-            if (await mark(sc, 'p17b.gear', 'סוללות, כרטיסים ריקים, מיקרופונים ותאורה', `${id}-h`)) toast('הציוד מוכן.');
-          }
-        },
-      }), h('span', {}, l))));
-}
-
-function eliDay(sc, now) {
-  const id = cardId(sc);
-  const c = cs(sc.client);
-  // v13 (9.11.2026): "הגעתי" left the protocol. The day is open from the day itself (eliDay is drawn
-  // then), and its first tap is "קיבלתי את הכונן". An old "הגעתי" still opens it.
-  const arrived = true;
-  const drive = isDone(sc, 'p17b.drive');
-  const label = P.briefingOf(c, sc.pre)?.label || '';
-  const q = c[`${sc.pre}p17b.brollq`];
-  const h2 = P.handoffOf(c, sc.pre);
-  const open = P.finishOpen(c, sc.pre);
-  const notes = c[`${sc.pre}p19b.notes`];
-  // Arrival: two taps.
-  const arrival = !drive
-    ? h('div', { class: 'ed-act' },
-      btn(`${id}-drive`, label ? `קיבלתי ${P.driveName(label)}` : 'קיבלתי את הכונן', () => mark(sc, 'p17b.drive', label || null, `${id}-yes`), 'btn btn-primary btn-big'))
-    : h('p', { class: 'note-ok' }, `${P.driveName(label) || 'הכונן'} אצלך.`);
-  // "הבי־רול גמור?" (15 minutes before the influencers; a "לא" reaches Lior). Not on a day
-  // without influencers: nobody arrives after the B-roll.
-  const broll = !arrived || sc.solo ? null : !q
-    ? h('div', { class: 'sh-q', role: 'group', 'aria-labelledby': `${id}-q` },
-      h('p', { id: `${id}-q` }, h('strong', {}, 'הבי־רול גמור?'), ` המשפיענים מגיעים ב־${P.clockText(sc.shootAt)}.`),
-      btn(`${id}-yes`, 'כן', () => mark(sc, ['p17b.brollq', ...notYet(sc, ['p17b.broll'])], null, `${id}-h`), 'btn k-btn-navy'),
-      btn(`${id}-no`, 'לא', () => answerNo(sc), 'btn'))
-    : q.note === 'no' && !isDone(sc, 'p17b.broll')
-      ? h('div', { class: 'sh-q' }, h('p', {}, 'ענית שהבי־רול לא גמור. ליאור קיבל הודעה.'),
-        btn(`${id}-brolldone`, 'הבי־רול הושלם עכשיו', () => mark(sc, 'p17b.broll', 'הושלם אחרי הגעת המשפיענים', `${id}-h`), 'btn btn-sm'))
-      : h('p', { class: 'note-ok' }, 'הבי־רול גמור.');
-  // Finish: four items, then the handoff (locked until they are done).
-  const finish = arrived ? h('fieldset', { class: 'prod-checks sh-finish' },
-    h('legend', {}, 'לפני שעוזבים'),
-    ...P.FINISH.map(([k, l], i) => h('label', { class: 'prod-check', for: `${id}-fin-${i}` },
-      h('input', {
-        type: 'checkbox', id: `${id}-fin-${i}`, class: 'cbx', checked: !open.includes(k), disabled: !canAct || h2.eli,
-        onchange: (e) => (e.currentTarget.checked ? mark(sc, k, null, `${id}-fin-${i}`) : unmark(sc, k, `${id}-fin-${i}`)),
-      }), h('span', {}, l))),
-    h2.eli
-      ? h('p', { class: h2.lior ? 'note-ok' : 'ed-wait' }, h2.lior
-        ? `המסירה אושרה. אפשר לפרמט את הכרטיסים של ${clientLabel(sc.client)}${label ? `, ${P.driveName(label)}` : ''}.`
-        : `מסרת ${P.clockText(h2.eli)}. ממתין שליאור יאשר שקיבל.`)
-      : h('div', { class: 'ed-act' },
-        // The shooting guidance was followed: its items close with the handoff (fixed text, not a checklist).
-        btn(`${id}-handed`, 'מסרתי לליאור', () => mark(sc, ['p19b.handed', ...notYet(sc, ['p18b.order', 'p18b.quality', 'p18b.numbered'])], null, `${id}-h`), 'btn btn-primary', { disabled: !canAct || open.length > 0, 'aria-describedby': `${id}-lock` }),
-        h('p', { class: 'hint', id: `${id}-lock` }, open.length ? `נפתח אחרי ${open.length === 1 ? 'הפריט שנשאר' : `${open.length} הפריטים שנשארו`} ברשימה.` : 'ליאור מאשר מצדו, והמסירה נרשמת פעם אחת.'),
-        // "לכל חומר ברור לאיזה מספר סרטון הוא שייך" (p18b.numbered) closes with the handoff: how many scripts have a file by now.
-        h('p', { class: 'hint sh-numbered', id: `${id}-numbered` }, `${P.filesHint(P.filesOf(c, sc.pre), scriptsCount(sc))}.`))) : null;
-  return h('div', { class: 'sh-day' },
-    arrival,
-    broll,
-    arrived ? filesBlock(sc) : null,
-    h('details', { class: 'ed-more' }, leadIcon(h('summary', {}, 'הנחיות הצילום'), 'list'),
-      h('ul', { class: 'sh-guide' },
-        h('li', {}, 'עוברים עם ליאור על אזורי הצילום: זוויות, תאורה, סאונד ורקע נקי.'),
-        h('li', {}, `בי־רול מגוון${sc.solo ? ' של העסק' : ' לפני המשפיענים'}: המקום, חזית ופנים, מוצרים, שירותים, עובדים, שילוט ואווירה; תקריבים וצילומים רחבים.`),
-        h('li', {}, 'מצלמים לפי סדר התסריטים של ליאור. בכל סרטון: חדות, פריים, תאורה, סאונד ומיקרופון.'),
-        h('li', {}, 'לכל חומר ברור לאיזה מספר סרטון הוא שייך. תקלה: פותרים לפני שממשיכים.'))),
-    finish,
-    arrived ? h('div', { class: 'field sh-notes' },
-      h('label', { for: `${id}-notes` }, 'הערות לעורך'),
-      h('textarea', { class: 'input', id: `${id}-notes`, rows: 3, maxlength: 2000, disabled: !canAct, placeholder: 'למשל: בסרטון 4 יש שתי גרסאות; הסאונד בסרטון 7 מהמיקרופון השני' }, P.noteOf(notes)),
-      h('div', { class: 'ed-act' }, btn(`${id}-notes-save`, 'שמירה', () => saveNotes(sc), 'btn btn-sm'),
-        h('span', { class: 'hint' }, 'מופיע בעמוד של העורך שישויך.'))) : null);
-}
-// "לא": the answer (its note) rings Lior.
-async function answerNo(sc) {
-  const id = cardId(sc);
-  if (!await mark(sc, 'p17b.brollq', 'no', `${id}-brolldone`)) return;
-  toast('ליאור קיבל הודעה שהבי־רול לא גמור.');
-}
-async function saveNotes(sc) {
-  const text = $(`${cardId(sc)}-notes`).value.trim();
-  if (!text) { if (await unmark(sc, 'p19b.notes', `${cardId(sc)}-notes`)) toast('ההערות נמחקו.'); return; }
-  if (await mark(sc, 'p19b.notes', text.slice(0, 2000), `${cardId(sc)}-notes`)) toast('ההערות נשמרו לעורך.');
+async function markAway(sc) {
+  if (await mark(sc, ELI_ABSENT, 'אלי סימן שהוא לא ביום הצילום', `${cardId(sc)}-back`)) toast('נרשם. עירית קיבלה הודעה.');
 }
 
 // The scripts of this shoot day, to read (title, text, order, inspiration links).
@@ -399,18 +303,14 @@ function renderLior() {
   const now = new Date();
   const all = clients.flatMap((c) => P.shootCases(c));
   const today = all.filter((sc) => dayKeyIL(sc.shootAt) === dayKeyIL(now)).sort((a, b) => a.shootAt - b.shootAt);
-  // The briefing to Eli: from its day (17:00 of the business day before) until the shoot.
-  // Only the days he films (with Eliel, who has no account, Lior briefs him outside the system).
-  const briefs = all.filter((sc) => sc.eli && sc.shootAt > now && dayKeyIL(P.briefingDay(sc.shootAt)) <= dayKeyIL(now) && dayKeyIL(sc.shootAt) !== dayKeyIL(now))
-    .sort((a, b) => a.shootAt - b.shootAt);
+  // (The briefing to Eli, the evening before, left in v15: the owner, 27.12.2026.)
   // The shoot days after those, one short row a day (the owner's page review, 20.10.2026: the
   // calendar and the shoot table hold the rest; this is only what comes next).
-  const later = byDay(all.filter((sc) => sc.shootAt > now && !today.includes(sc) && !briefs.includes(sc))).sort((a, b) => a.scs[0].shootAt - b.scs[0].shootAt).slice(0, 6);
+  const later = byDay(all.filter((sc) => sc.shootAt > now && !today.includes(sc))).sort((a, b) => a.scs[0].shootAt - b.scs[0].shootAt).slice(0, 6);
   // No banner when there is no shoot today (the owner's page review, 20.10.2026).
   say(today.length ? `יום צילום היום: ${today.map(scName).join(', ')}` : '', today.length ? 'late' : 'info', 'video');
   fill($('sh-list'),
     ...today.map((sc) => shootMode(sc, now)),
-    ...byDay(briefs).map((d) => briefingForm(d, now)),
     later.length ? h('section', { class: 'prod-sec k-sec sh-later-sec', 'aria-labelledby': 'later-h' },
       sectionHead({ icon: 'calendar', tone: 'blue', id: 'later-h', title: 'ימי הצילום הבאים', count: later.length }),
       // Each day is a leaf of the calendar (the day, the hour), then whose it is.
@@ -419,7 +319,7 @@ function renderLior() {
         h('span', { class: 'k-row-sub num' }, [`הגעה ${P.clockText(P.arrivalOf(scs[0].shootAt, scs[0].solo))}`, ...scs.filter((sc) => sc.solo).map((sc) => shootTypeName(sc.ctx))].join(' · ')),
       ], { tag: 'li' }))),
       h('a', { class: 'btn btn-sm btn-ghost sh-later-all', href: 'calendar.html' }, 'הכול ביומן')) : null,
-    !today.length && !briefs.length && !later.length ? emptyState({ icon: 'calendar', tone: 'blue', text: 'אין ימי צילום קרובים.' }) : null);
+    !today.length && !later.length ? emptyState({ icon: 'calendar', tone: 'blue', text: 'אין ימי צילום קרובים.' }) : null);
 }
 
 // ── A day without influencers: "כמה סרטונים מצלמים היום" (25.10.2026) ──
@@ -478,8 +378,6 @@ function shootMode(sc, now) {
   const lock = P.caseLock(sc, c, now);
   const h2 = P.handoffOf(c, sc.pre, { eli: sc.eli });
   const who = P.photographerName(sc);
-  const arrived = atOf(sc, 'p17b.arrived');
-  const brollq = c[`${sc.pre}p17b.brollq`];
   const tl = P.timeline(sc);
   const nextPoint = tl.find((x) => x.at > now);
   return h('article', { class: 'sh-card sh-mode is-today', id, 'aria-labelledby': `${id}-h` },
@@ -507,10 +405,10 @@ function shootMode(sc, now) {
       h('span', { class: 'num sh-t' }, P.clockText(x.at)), h('span', { class: x.prompt ? 'sh-prompt' : null }, x.prompt ? icon('clock', { size: 16 }) : null, x.label), x === nextPoint ? h('span', { class: 'sr-only' }, ' (הבא)') : null))),
     h('p', { class: 'sh-fixed' }, 'להחזיק את הראיונות על המסר.'),
     // The photographer, at a glance (Eliel has no account: only where the drive is).
+    // v15: Eli's two marks, or that he is not at this day.
     sc.eli ? h('dl', { class: 'sh-facts' },
-      h('dt', {}, 'אלי'), h('dd', {}, arrived ? `הגיע ${P.clockText(arrived)}${h2.lior || closed ? ' · הכונן אצל ליאור' : isDone(sc, 'p17b.drive') ? ' · הכונן אצלו' : ''}` : h2.lior || closed ? 'הכונן אצל ליאור' : `עוד לא סימן הגעה (הגעה ${P.clockText(P.arrivalOf(sc.shootAt, sc.solo))})`),
-      sc.solo ? null : h('dt', {}, 'בי־רול'), sc.solo ? null : h('dd', {}, !brollq ? '—' : brollq.note === 'no' ? (isDone(sc, 'p17b.broll') ? 'הושלם באיחור' : 'לא גמור') : 'גמור'),
-      h('dt', {}, 'סיום'), h('dd', {}, h2.eli ? `מסר את הכונן ${P.clockText(h2.eli)}` : `${P.FINISH.length - P.finishOpen(c, sc.pre).length} מתוך ${P.FINISH.length} ברשימה`))
+      h('dt', {}, 'אלי'), h('dd', {}, isDone(sc, ELI_ABSENT) ? 'סימן שהוא לא ביום הזה' : isDone(sc, 'p19b.shot') ? 'סימן ״בוצע יום צילום״' : '—'),
+      h('dt', {}, 'דרייב'), h('dd', {}, isDone(sc, 'p19b.drive') ? 'החומרים הועלו לדרייב' : 'עוד לא סומן'))
       : h('dl', { class: 'sh-facts' },
         h('dt', {}, who), h('dd', { id: `${id}-who` }, h2.lior || closed ? 'הכונן אצל ליאור' : 'אין לו חשבון במערכת: ליאור מסמן כשהכונן אצלו')),
     // Closing: the lock (testimonial, the full quantity, the drive back and confirmed by both).
@@ -549,72 +447,12 @@ async function closeDay(sc) {
   offerHandoff({ client: sc.client, keys: keys.map((k) => sc.pre + k), checks: () => cs(sc.client), me });
 }
 
-// The briefing to Eli, the evening before: one per SHOOT DAY with every client of that day
-// (the owner's page review, 20.10.2026; it was one form per client). Each client keeps its
-// own facts and its own drive label (one label fills the rest); the note to Eli is the
-// day's, and one button sends it all. Each client still gets its own mark (p16.brief).
+// The shoot days by day (the days after today, one row a day).
 const byDay = (list) => {
   const days = new Map();
   for (const sc of list) { const k = dayKeyIL(sc.shootAt); if (!days.has(k)) days.set(k, []); days.get(k).push(sc); }
   return [...days.entries()].map(([day, scs]) => ({ day, scs: scs.sort((a, b) => a.shootAt - b.shootAt) }));
 };
-const briefId = (sc) => `b-${sc.client.id}${sc.n > 1 ? `-r${sc.n}` : ''}`;
-function briefingForm({ day, scs }, now) {
-  const id = `bd-${day}`;
-  const bs = scs.map((sc) => P.briefingOf(cs(sc.client), sc.pre));
-  const sent = bs.filter(Boolean).length;
-  const acked = bs.filter((b) => b?.ack).length;
-  const many = scs.length > 1;
-  const notes = [...new Set(bs.map((b) => b?.notes).filter(Boolean))].join('\n');
-  const arrive = (sc) => (sc.solo ? `הגעה ${P.clockText(sc.shootAt)} (שעת הצילום, בלי משפיענים)` : `הגעה ${P.clockText(P.arrivalOf(sc.shootAt))} (המשפיענים ${P.clockText(sc.shootAt)})`);
-  const line = (sc) => [`${scName(sc)} · ${arrive(sc)}`,
-    sc.client.address || null, scriptsCount(sc) ? `${scriptsCount(sc)} תסריטים` : null].filter(Boolean).join(' · ');
-  const waText = (labels, text) => [`תדריך ליום צילום · ${P.dateWords(scs[0].shootAt)}`,
-    ...scs.map((sc, i) => `${line(sc)}${labels[i] ? ` · ${P.driveName(labels[i])}` : ''}`), text || null, `ללחוץ "קיבלתי" בעמוד ימי הצילום.`].filter(Boolean).join('\n');
-  const state = acked === scs.length ? ['s-done', 'אלי אישר'] : sent === scs.length ? ['s-qa', 'נשלח'] : sent ? ['s-qa', `נשלח ל־${sent} מתוך ${scs.length}`] : ['s-waiting', 'עוד לא נשלח'];
-  const client = (sc, i) => {
-    const b = bs[i];
-    const cid = briefId(sc);
-    const n = scriptsCount(sc);
-    const read = atOf(sc, 'p16.read');
-    return h('li', { class: 'sh-bclient', id: cid },
-      h('p', { class: 'sh-bname' }, h('strong', {}, scName(sc))),
-      facts([['clock', arrive(sc)], sc.client.address ? ['pin', sc.client.address] : null, n ? ['file', `${n} תסריטים`] : null]),
-      b ? h('p', { class: b.ack ? 'note-ok' : 'ed-wait' }, `נשלח ${formatWhen(b.at, now)}${b.label ? ` · ${P.driveName(b.label)}` : ''}. ${b.ack ? `אלי אישר ${formatWhen(b.ack, now)}.` : 'אלי עוד לא אישר (ב־20:00 תקבל תזכורת).'}`) : null,
-      // v10: whether he read the scripts of this day (his own tick).
-      h('p', { class: read ? 'note-ok' : 'ed-wait', id: `${cid}-read` }, read ? `אלי קרא את התסריטים ${formatWhen(read, now)}.` : 'אלי עוד לא סימן שקרא את התסריטים.'),
-      canAct ? h('div', { class: 'field sh-blabel' }, h('label', { for: `${cid}-label` }, many ? `תווית הכונן · ${clientLabel(sc.client)}` : 'תווית הכונן'),
-        h('input', { class: 'input', id: `${cid}-label`, maxlength: 60, autocomplete: 'off', value: b?.label || '', 'aria-describedby': `${id}-err${many && i === 0 ? ` ${id}-same` : ''}` }),
-        many && i === 0 ? h('p', { class: 'hint', id: `${id}-same` }, 'אותו כונן לכל היום? מספיק למלא כאן.') : null) : null);
-  };
-  const send = async (e) => {
-    e.preventDefault();
-    const typed = scs.map((sc) => $(`${briefId(sc)}-label`).value.trim());
-    const first = typed.find(Boolean);
-    const err = $(`${id}-err`);
-    if (!first) { err.textContent = 'כתבו את תווית הכונן.'; err.hidden = false; const el = $(`${briefId(scs[0])}-label`); el.setAttribute('aria-invalid', 'true'); el.focus(); return; }
-    const labels = typed.map((x) => x || first);
-    const text = $(`${id}-notes`).value.trim();
-    for (const [i, sc] of scs.entries()) {
-      const keys = notYet(sc, ['p16.drive', 'p16.early']);
-      if (keys.length && !await mark(sc, keys, 'בתדריך לאלי')) return;
-      if (!await mark(sc, 'p16.brief', P.briefNote(labels[i], text), i === scs.length - 1 ? `${id}-h` : null)) return;
-    }
-    toast(`התדריך נשלח לאלי${many ? ` (${scs.length} לקוחות)` : ''}. הוא יקבל אותו ב־17:00, ותראה כאן כשיאשר.`);
-  };
-  return h('article', { class: 'sh-card sh-briefing', id, 'aria-labelledby': `${id}-h` },
-    h('header', { class: 'ed-head' },
-      cardHead(id, `תדריך לאלי · ${P.dateWords(scs[0].shootAt)}${many ? ` · ${scs.length} לקוחות` : ''}`, 'megaphone', 'orange'),
-      h('span', { class: `ed-state ${state[0]}` }, state[1])),
-    h(canAct ? 'form' : 'div', canAct ? { class: 'sh-brief-form', novalidate: true, onsubmit: send } : { class: 'sh-brief-form' },
-      h('ol', { class: 'sh-bclients' }, ...scs.map(client)),
-      canAct ? h('div', { class: 'field' }, h('label', { for: `${id}-notes` }, 'עוד לאלי (לא חובה)'),
-        h('textarea', { class: 'input', id: `${id}-notes`, rows: 2, maxlength: 1000 }, notes)) : null,
-      canAct ? h('p', { class: 'err', id: `${id}-err`, role: 'alert', hidden: true }) : null,
-      canAct ? h('div', { class: 'ed-act' },
-        h('button', { type: 'submit', class: 'btn k-btn-navy', id: `${id}-send` }, sent ? 'עדכון התדריך' : 'שליחת התדריך לאלי'),
-        phones.eli ? h('a', { class: 'btn btn-sm btn-ghost', id: `${id}-wa`, href: whatsappLink(phones.eli, waText(bs.map((b) => b?.label), notes)), target: '_blank', rel: 'noopener noreferrer' }, 'גם בוואטסאפ') : null) : null));
-}
 
 // ── Start ───────────────────────────────────
 $('btn-refresh').addEventListener('click', () => load());
@@ -647,9 +485,8 @@ mountSession(async (staff) => {
   }
   $('sh-h1').textContent = mode === 'eli' ? 'ימי הצילום שלי' : 'מצב יום צילום';
   $('sh-sub').textContent = mode === 'eli'
-    ? 'לכל יום צילום: לאן, מתי להגיע, והכונן. ביום עצמו: הגעה, בי־רול, וסיום עם מסירה לליאור.'
-    : `ציר הזמן, מונה הסרטונים ונעילת הסיום${canAct ? '' : ' (לצפייה: ליאור מנהל את היום)'}, והתדריך לאלי לפני כל יום צילום.`;
-  if (mode === 'lior') phones = await loadStaffPhones().catch(() => ({}));
+    ? 'לכל יום צילום: לאן ומתי להגיע, תיקיית הדרייב של הלקוח, ושני סימונים: בוצע יום צילום, וחומרים הועלו לדרייב.'
+    : `ציר הזמן, מונה הסרטונים ונעילת הסיום${canAct ? '' : ' (לצפייה: ליאור מנהל את היום)'}.`;
   mountPush({ who: me || 'owner', card: $('push-card'), button: $('btn-inbox'), dialog: $('dlg-inbox'), changed: () => {} });
   // The photographer's monthly availability (docs/ops.md, section 39): its own mount point, above the shoot days.
   mountAvailability($('availability'), { me, compact: mode === 'lior' });

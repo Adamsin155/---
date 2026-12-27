@@ -27,6 +27,9 @@ import { uploadKinds } from '../app/files-logic.js';
 import { validateTask, needsBrief, NAG_BRIEF, briefLines } from '../app/staff-tasks-logic.js';
 import { mayWrite } from '../scripts/protocol-writers.mjs';
 import { dateIL, partsIL } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 export const IL = (y, m, d, h = 0, mi = 0, s = 0) => dateIL(y, m, d, h, mi, s);
 // v13: the points of Ilai's final check still asked (the third field of FINAL_CHECK is the version that retired one).
@@ -764,9 +767,9 @@ test('9. a task on the spot ("נודניק") for Nirel carries the four fields o
 });
 
 // ── 10. Eli read the scripts ────────────────────────────────────────────────
-test('10. "קראתי את התסריטים" is Eli\'s own mark (the database lets him write it, and his "קיבלתי"); it holds nothing open', () => {
+test('10. "קראתי את התסריטים" left with the briefing in v15 (the owner, 27.12.2026): Eli writes it no more; it holds nothing open', () => {
   const dana = { editor: 'nadia', rounds: [{ n: 2 }] };
-  assert.deepEqual(['p16.read', 'r2.p16.read', 'p16.photographer'].map((k) => mayWrite({ person: 'eli', client: dana, key: k, note: 'x' })), [true, true, true]);
+  assert.deepEqual(['p16.read', 'r2.p16.read', 'p16.photographer'].map((k) => mayWrite({ person: 'eli', client: dana, key: k, note: 'x' })), [false, false, false]);
   // Nadia writes every key as a manager since 8.12.2026 (SCOPE 'office'); an editor only (Yariv) and Ilai do not.
   assert.deepEqual(['nadia', 'yariv', 'ilai'].map((p) => mayWrite({ person: p, client: dana, key: 'p16.read', note: 'x' })), [true, false, false]);
   assert.ok(!PROCESSES.some((p) => p.items.some((i) => i.key === 'p16.read')), 'a mark, not an item');
@@ -812,7 +815,7 @@ test('12. sending the Gantt (29): Irit\'s 30 office minutes start when Ilai mark
 
 // ── Version 10 as data ──────────────────────────────────────────────────────
 test('version 10: the history records every new item, the deadlines it changed, and nothing of it is asked of a client in landing', () => {
-  assert.equal(PROTOCOL_VERSION, 14); // 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026; 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (tests/protocol-2110.test.mjs)
+  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026; 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (tests/protocol-2110.test.mjs)
   const v10 = PROTOCOL_HISTORY.find((v) => v.version === 10);
   assert.equal(v10.version, 10);
   assert.equal(v10.items.length, 24);

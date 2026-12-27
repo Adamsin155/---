@@ -1821,7 +1821,7 @@ function procCard(x, now, s) {
         own() ? null : h('button', { type: 'button', class: 'btn btn-sm', onclick: () => (p.ctx ? openRound(p.ctx.round) : openEdit(FIELD_INPUT[missing[0]])) }, 'השלמת פרטים')) : null,
       p.what ? h('p', { class: 'proc-what' }, p.what) : null,
       printing ? null : liorBox(x),
-      pid === 'p18b' ? rawFilesNote(p) : null,
+      pid === 'p18b' || pid === 'p19b' ? rawFilesNote(p) : null,
       link ? h('a', { class: 'plink', href: link, target: '_blank', rel: 'noopener' }, `פתיחת ${linkDef.label}`) : null,
       printing ? null : intakeShortcut(p.id, client.id, { checks, scope, complete: x.complete, me }),
       ...guidance.map((g) => h('p', { class: 'proc-guide' }, g)),

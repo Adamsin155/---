@@ -15,6 +15,9 @@ import { COVERAGE, coverageDaysLeft } from '../app/holidays.js';
 import {
   partsIL, dateIL, dayKeyIL, addDaysIL, weekdayIL, startOfDayIL, daysBetweenIL, inputValueIL, fromInputIL,
 } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const at = (s) => new Date(s);
 const iso = (d) => (d ? d.toISOString() : null);
@@ -69,8 +72,8 @@ test('identical deadlines under UTC, New York and Jerusalem', () => {
   const procs = applicableProcesses(c);
   const due = (id) => iso(resolveTime(procs.find((p) => p.id === id).due, c, procs, checks, at(nows[0])));
   assert.equal(due('p01'), iso(at('2026-10-25T09:08:00+02:00'))); // Thursday 17:58 + 10 office minutes (the contract)
-  // (15, Lior's reminders the day before, left in v12: Eli's arrival, an hour before the shoot, instead.)
-  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p17b').start, c, procs, checks, at(nows[0]))), iso(new Date(at(c.shoot_at).getTime() - 36e5)));
+  // (15, Lior's reminders the day before, left in v12; v15: Eli's day, 19ב, starts at the shoot.)
+  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p19b').start, c, procs, checks, at(nows[0]))), iso(at(c.shoot_at)));
   assert.equal(due('p12'), iso(at('2026-10-27T18:00:00+02:00'))); // 2 business days from Sunday night (decision 14)
   assert.deepEqual(runs[0].weeks, ['2026-10-18', '2026-10-25', '2026-10-25', '2026-11-01']);
   assert.equal(runs[0].late, 6); // Thursday night to the Sunday a week later: 6 business days
@@ -87,14 +90,14 @@ test('winter time (Sunday 25.10.2026): business days, office minutes and "at 11:
   const procs = applicableProcesses(c);
   // 22א opens at 18:00 of the shoot day, winter time.
   assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p22a').start, c, procs, {})), '2026-10-27T16:00:00.000Z');
-  // A Monday 26.10 shoot (the day after the change): Eli arrives an hour before.
+  // A Monday 26.10 shoot (the day after the change): Eli's day starts at the shoot, winter time.
   const m = { ...c, shoot_at: '2026-10-26T10:00:00+02:00' };
   const mp = applicableProcesses(m);
-  assert.equal(iso(resolveTime(mp.find((p) => p.id === 'p17b').start, m, mp, {})), '2026-10-26T07:00:00.000Z');
-  // Shoot-day processes on the real clock: due "by the end of the shoot day" in winter time (Eli's 19ב).
-  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p19b').due, c, procs, {})), iso(at('2026-10-27T23:59:59+02:00')));
-  // "Today" at 00:30 on the 27th in Israel is the 27th, although it is the 26th in UTC.
-  const s = clientState(c, {}, at('2026-10-27T00:30:00+02:00'));
+  assert.equal(iso(resolveTime(mp.find((p) => p.id === 'p19b').start, m, mp, {})), '2026-10-26T08:00:00.000Z');
+  // v15: Eli's 19ב is due the business day after the shoot, at the office's close (winter time).
+  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p19b').due, c, procs, {})), iso(at('2026-10-28T18:00:00+02:00')));
+  // "Today" at 00:30 on the 28th in Israel is the 28th, although it is the 27th in UTC.
+  const s = clientState(c, {}, at('2026-10-28T00:30:00+02:00'));
   assert.equal(s.states.find((x) => x.proc.id === 'p19b').status, 'today');
 });
 

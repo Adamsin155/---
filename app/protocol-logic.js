@@ -725,7 +725,8 @@ const ANCHOR_PROC = { deal: 'p01', group: 'p02', signed: 'p01', char: 'p04', cha
 // The shoot day is behind the client (or that round) by its marks, without a date to say so:
 // Lior's closing of the day (19, retired in v12: its old marks still say it), Eli's handing over
 // of the drive (19ב), or an editor already assigned (22א). `round`: 'r2-' or ''.
-const SHOOT_BEHIND = ['p19.all', 'p19.drive', 'p19.took', 'p19b.handed', 'p22a.assigned'];
+// v15: Eli's "בוצע יום צילום" and "חומרים הועלו לדרייב" say it too.
+const SHOOT_BEHIND = ['p19.all', 'p19.drive', 'p19.took', 'p19b.handed', 'p19b.shot', 'p19b.drive', 'p22a.assigned'];
 function shootBehind(round, checks) {
   const pre = round ? round.replace(/-$/, '.') : '';
   return SHOOT_BEHIND.some((k) => ['done', 'na'].includes(checks[`${pre}${k}`]?.state));

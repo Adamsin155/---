@@ -22,6 +22,9 @@ import { templateFor } from '../app/wa-templates.js';
 import { importKeys } from '../app/client-open.js';
 import { IMPORT_NOTE } from '../app/protocol-logic.js';
 import { dateIL } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const MIN = 6e4;
@@ -265,14 +268,14 @@ test('one shoot day, from the day it is set to its end: the list of what Eli get
   at(IL(2026, 10, 20, 10, 45)); // 15 minutes before the influencers
   at(IL(2026, 10, 20, 16, 30)); // the expected end (5.5 hours)
   assert.deepEqual(got.map((g) => g.slice(0, 2)), [
-    ['shootSet.set', 'push'], ['shoot.eli2h', 'push'], ['shoot.eli15', 'push'], ['shoot.endEli', 'push'],
+    ['shootSet.set', 'push'], ['shoot.eli2h', 'push'], ['shoot.endEli', 'push'],
   ]);
   const text = Object.fromEntries(got.map((g) => [g[0], `${g[2]} | ${g[3]}`]));
   assert.equal(text['shootSet.set'], 'נקבע יום צילום: מאפיית שי · ג׳ 20.10.2026 | ההגעה שלך ב־10:00, שעה לפני הצילום (11:00) · הנביאים 5, חיפה.');
   assert.equal(text['briefing.eli'], undefined); // Lior's briefing (16) left the protocol in v12
   assert.equal(text['shoot.eli2h'], 'בעוד שעה ההגעה שלך לצילום: מאפיית שי | ההגעה שלך ב־10:00, שעה לפני הצילום (11:00) · הנביאים 5, חיפה.');
-  assert.equal(text['shoot.eli15'], 'הבי־רול גמור? מאפיית שי | המשפיענים מגיעים בעוד 15 דקות. לענות כן או לא במסך יום הצילום.');
-  assert.equal(text['shoot.endEli'], 'סיום יום הצילום: מאפיית שי | לסדר את הכונן ולמסור לליאור.');
+  assert.equal(text['shoot.eli15'], undefined); // v15: "הבי־רול גמור?" left
+  assert.equal(text['shoot.endEli'], 'סיום יום הצילום: מאפיית שי | לסמן ״בוצע יום צילום״ ולהעלות את החומרים לדרייב.');
   // Every message of his that states an hour of the shoot day states his arrival.
   for (const [id, , title, body] of got) {
     if (/\d{2}:\d{2}/.test(`${title} ${body}`)) assert.match(body, /ההגעה שלך ב־10:00, שעה לפני הצילום \(11:00\)/, id);

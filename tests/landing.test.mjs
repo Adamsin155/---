@@ -27,6 +27,9 @@ import { cycleFrom, openMonthItems, monthStart, termOf, monthOf, yearOf, renewal
 import { contractSummary, renewalWindow } from '../app/contract-summary.js';
 import { monthRange, contractEndKey, calendarMonths, generatePlan } from '../app/gantt-logic.js';
 import { dayKeyIL, partsIL } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IMPORTED = '2026-10-06T10:00:00Z';
 const NOW = new Date('2026-10-20T08:00:00Z'); // Tuesday, 11:00 in Israel
@@ -42,8 +45,8 @@ const TEAM = Object.keys(PEOPLE).filter((p) => p !== 'editor' && !PEOPLE[p].sale
 test('before landing existed, an imported client was weeks late on the day it arrived', () => {
   const c = base();
   const s = clientState(c, imported('shoot'), NOW);
-  // (Lior's shoot day left the protocol in v12: Eli's 17ב–19ב and Ilai's graphics are what is late.)
-  assert.ok(s.overdue >= 4, `overdue ${s.overdue}`);
+  // (Lior's shoot day left the protocol in v12: Eli's 19ב (v15: his two marks) and Ilai's graphics are what is late.)
+  assert.ok(s.overdue >= 2, `overdue ${s.overdue}`);
   assert.ok(openItemsFor('eli', c, imported('shoot'), s, NOW).some((x) => x.status === 'overdue'));
 });
 

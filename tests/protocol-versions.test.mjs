@@ -121,25 +121,24 @@ test('v4 client, v5 change: the scripts are due on business day 3 as it started,
   assert.equal(r5.status, 'overdue');
 });
 
-test('v3 client, v4 items: the photographer\'s processes are never late for it, still open work for Eli', () => {
-  const shoot = IL(2026, 10, 20, 10);
+test('v15: the photographer\'s old steps left; his day is two marks, only from ELI_SIMPLE.from on', () => {
+  // An old shoot day (before 27.12.2026), never marked: nothing of Eli's is there, nothing is late.
+  const old = IL(2026, 10, 20, 10);
   const checks = imported('shoot', IL(2026, 10, 19, 12));
-  const now = IL(2026, 10, 21, 12); // the day after the shoot
-  const s3 = stateOf(client({ protocol_version: 3, shoot_at: shoot.toISOString() }), checks, now);
-  const s4 = stateOf(client({ protocol_version: 4, shoot_at: shoot.toISOString() }), checks, now);
-  for (const id of ['p17b', 'p18b', 'p19b']) {
-    assert.equal(proc(s4, id).status, 'overdue', `v4 ${id}`);
-    assert.notEqual(proc(s3, id).status, 'overdue', `v3 ${id}`);
-    assert.equal(proc(s3, id).complete, false, `v3 ${id} is still work`);
-    assert.ok(proc(s3, id).proc.items.every((i) => i.fresh === 4), id);
-  }
-  // Eli still sees them (as work, without "late").
-  const c3 = client({ protocol_version: 3, shoot_at: shoot.toISOString() });
-  const open = openItemsFor('eli', c3, checks, s3, now);
-  assert.ok(open.some((e) => e.item.key === 'p19b.handed'));
-  assert.ok(open.every((e) => e.status !== 'overdue'));
-  // Lior's own process of the same day (19, from version 1) left the protocol in v12, for every version.
-  assert.equal(proc(s3, 'p19'), undefined);
+  const sOld = stateOf(client({ protocol_version: 3, shoot_at: old.toISOString() }), checks, IL(2026, 10, 21, 12));
+  for (const id of ['p17b', 'p18b', 'p19b']) assert.equal(proc(sOld, id), undefined, `old day: no ${id}`);
+  assert.equal(proc(sOld, 'p19'), undefined);
+  // A new day: 19ב with "בוצע יום צילום" and "חומרים הועלו לדרייב", late after a business day, for any version.
+  const shoot = IL(2027, 1, 4, 10);
+  const c = client({ protocol_version: 3, shoot_at: shoot.toISOString() });
+  const s = stateOf(c, {}, IL(2027, 1, 6, 12));
+  const p = proc(s, 'p19b');
+  assert.deepEqual(p.proc.items.filter((i) => !i.optional).map((i) => i.item?.key || i.key), ['p19b.shot', 'p19b.drive']);
+  assert.equal(p.status, 'overdue');
+  // "אני לא ביום הצילום הזה": the two are not asked, nothing is late or open.
+  const away = stateOf(c, { 'p19b.absent': { state: 'done', at: IL(2027, 1, 3, 9).toISOString() } }, IL(2027, 1, 6, 12));
+  assert.equal(proc(away, 'p19b').complete, true);
+  assert.equal(openItemsFor('eli', c, { 'p19b.absent': { state: 'done', at: IL(2027, 1, 3, 9).toISOString() } }, away, IL(2027, 1, 6, 12)).length, 0);
 });
 
 test('a process late on items the client started with stays late, whatever was added later', () => {

@@ -585,7 +585,7 @@ const PROMISES = [
 ];
 
 // The marks that say a shoot took place (shootHeld), and the closing of the day before v12.
-const SHOT_MARKS = ['p19.all', 'p19.testimonial', 'p19.drive', 'p19.took', 'p19b.handed', 'p22a.assigned'];
+const SHOT_MARKS = ['p19.all', 'p19.testimonial', 'p19.drive', 'p19.took', 'p19b.handed', 'p19b.shot', 'p19b.drive', 'p22a.assigned'];
 // The client and each extra shoot round, with helpers over its checks and states.
 function contextsOf(client, checks, state) {
   const byId = new Map(state.states.map((s) => [s.proc.id, s]));

@@ -13,6 +13,9 @@ import { importKeys } from '../app/client-open.js';
 import { IMPORT_NOTE } from '../app/protocol-logic.js';
 import { dateIL, partsIL, endOfDayIL } from '../app/tz.js';
 import { returnNote, returnKey, fixedKey, fixedItemKey } from '../app/office-marks.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -581,18 +584,15 @@ test('client notes ring the editor; the final versions (p27.final) reach Ilai qu
   none(due(w, IL(2026, 10, 22, 18)), 'finalReady');
 });
 
-test('shoot day: "הבי־רול לא גמור" rings Lior at once (a shoot event); "cards" names the drive label; no B-roll question once answered', () => {
+test('v15: "הבי־רול לא גמור" and "אפשר לפרמט את הכרטיסים" left (the owner, 27.12.2026: Eli\'s day is two marks)', () => {
   const w = world({ editor: null, shoot_at: IL(2026, 10, 15, 11).toISOString() });
   for (const k of importKeys('shoot')) w.cs[k] = { state: 'done', at: IL(2026, 9, 1).toISOString(), note: IMPORT_NOTE };
   for (const id of ['p16', 'p17', 'p17b', 'p18', 'p18b', 'p19', 'p19b']) for (const i of PROCESSES.find((p) => p.id === id).items) delete w.cs[i.key];
   w.cs['p17b.brollq'] = done(IL(2026, 10, 15, 10, 45), 'no');
-  const r = one(due(w, IL(2026, 10, 15, 10, 45)), 'broll', 'lior');
-  assert.deepEqual([r.person, r.shoot, r.exempt, r.url], ['lior', true, 'shoot', 'shoot.html?id=c1']);
+  none(due(w, IL(2026, 10, 15, 10, 45)), 'broll');
   none(due(w, IL(2026, 10, 15, 10, 45)), 'shoot', 'eli15');
-  w.cs['p16.brief'] = done(IL(2026, 10, 14, 16), P.briefNote('כונן 7'));
-  for (const i of PROCESSES.find((p) => p.id === 'p19b').items) if (!i.optional) w.cs[i.key] = done(IL(2026, 10, 15, 16));
-  w.cs['p19.took'] = done(IL(2026, 10, 15, 16, 5));
-  assert.equal(one(due(w, IL(2026, 10, 15, 16, 5)), 'cards', 'eli').title, 'אפשר לפרמט את הכרטיסים של מספרת רון, כונן 7');
+  for (const i of PROCESSES.find((p) => p.id === 'p19b').items) if (!i.optional && !i.retired) w.cs[i.key] = done(IL(2026, 10, 15, 16));
+  none(due(w, IL(2026, 10, 15, 16, 5)), 'cards');
 });
 
 test('a paused edit for someone else\'s urgent task says so; a finished brief reaches whoever asked (a ring only when urgent)', () => {

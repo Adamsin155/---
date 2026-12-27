@@ -19,6 +19,9 @@ import { importKeys } from '../app/client-open.js';
 import { dateIL } from '../app/tz.js';
 import { stationChange, suggestFor, thursdayVars } from '../app/messages-logic.js';
 import { runTick } from '../supabase/functions/reminders/tick.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const NOV4 = IL(2026, 11, 4, 10); // Wednesday
@@ -51,7 +54,7 @@ test('the not-relevant list is every round process before the editing, from app/
   assert.deepEqual(NA_KEYS, want.flatMap((p) => p.items.filter((i) => !isRetired(i)).map((i) => i.key)).filter((k) => k !== 'p22a.assigned'));
   // The shoot day and its preparation, and the assignment's other lines (Irit's check, Ofir's load).
   // (v13: the shoot day is one line, p11.date; the approvals, the calendar, 14's daily answer and Eli's "הגעתי" left.)
-  for (const k of ['p11.date', 'p12.link', 'p13.zoom', 'p14.scripts', 'p36.form', 'p17b.drive', 'p18b.order', 'p19b.checked', 'p19b.handed', 'p22a.load', 'p22a.irit']) assert.ok(NA_KEYS.includes(k), k);
+  for (const k of ['p11.date', 'p12.link', 'p13.zoom', 'p14.scripts', 'p36.form', 'p19b.shot', 'p19b.drive', 'p22a.load', 'p22a.irit']) assert.ok(NA_KEYS.includes(k), k);
   // Nothing of the editing or after it; nothing a version retired (p13.approved may never be 'na' in the database).
   for (const k of ['p22a.assigned', 'p22.received', 'p22.edited', 'p24.notify', 'p25.approved', 'p13.approved', 'p15.client', 'p19.all',
     'p11.calendar', 'p11.ok.client', 'p14.day', 'p17b.arrived', 'p19b.complete']) assert.ok(!NA_KEYS.includes(k), k);

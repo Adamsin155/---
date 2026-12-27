@@ -13,6 +13,9 @@ import {
   unknownVars, messageText, waLink, groupLink, canSendMessages, DEFAULT_TEMPLATES, templateVars, listText,
   materialsOf, thursdayVars, protocolCheckOf,
 } from '../app/messages-logic.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const at = (s) => new Date(s);
 const iso = (d) => (d ? d.toISOString() : null);

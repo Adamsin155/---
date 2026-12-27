@@ -41,14 +41,12 @@ export const CLIENT_PROCS = ['p05', 'p07', 'p11', 'p13', 'p23', 'p26', 'p27'];
 export const PAUSE_PROCS = ['p22', 'p27'];
 // Marks that are not items, written by someone outside the office on their own page.
 export const EXTRA_MARKS = {
-  'p17b.brollq': 'p17b', // Eli: "הבי־רול גמור?" (app/shoot.js)
   'p22.missing': 'p22', // the editor: something is missing (app/editor.js)
   'p27.fixed': 'p27', // the editor: the client's notes fixed (app/editor.js)
   // Protocol v10 (docs/ops.md, section 58). A mark of a process that is somebody else's names its writers:
-  'p16.photographer': { proc: 'p16', persons: ['eli'] }, // Eli: "קיבלתי" on Lior's briefing (app/shoot.js). The app always let him; the database did not.
-  'p16.read': { proc: 'p16', persons: ['eli'] }, // Eli: "קראתי את התסריטים" (app/shoot.js)
+  // (v15: Eli's "הבי־רול גמור?" (p17b.brollq), "קיבלתי" and "קראתי את התסריטים" on the briefing (p16.photographer,
+  // p16.read) and his notes for the editor (p19b.notes) left with his old steps: his page writes them no more.)
   'p18b.files': 'p18b', // Eli (and Lior, who is the office): the raw material and the chosen take per script (app/shoot.js)
-  'p19b.notes': 'p19b', // Eli: his notes for the editor (app/shoot.js). An item until v13, the field stays.
   // Protocol v14 (Ofir: "לאחד"): 5 is one item, p05.got. The characterizer's pages still write these old
   // marks (the end of the characterization, the form's logo, colors and materials: app/characterization.js,
   // app/intake.js); when all of them are resolved they pass p05.got.

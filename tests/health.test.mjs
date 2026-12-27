@@ -13,6 +13,9 @@ import {
   canSeeOwnerScreen, canSeeAllClients, seesWholeTeam, responsibleOf, doneEvents, thursdayDue, EDITOR_CAP, isAutoCheck,
   lateWords, reworkCounts, historyKeys, withHistory, STATION_NORM,
 } from '../app/health.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const at = (s) => new Date(s);
 // Sunday 11.10.2026: the deal. Monday 12.10 10:00: the characterization. Israel is on summer time until 25.10.
@@ -316,10 +319,10 @@ test('the timeline: done with who and when (automatic marked), now, and planned 
   assert.ok(isAutoCheck({ by_email: 'system' }) && !isAutoCheck({ by_email: 'lior@x.test', note: null }));
   // Only the setter's own deadline is claimed: with no meeting date yet, the shoot day
   // is "not set" without a date (it does not have to be set on the deal's day).
-  // (19, the closing of the day, left with v12: Eli's 17ב stands for the shoot day here.)
-  const p17b = tl.planned.find((x) => x.procId === 'p17b');
-  assert.deepEqual([p17b.when, p17b.mustSetBy], [null, null]);
-  for (const id of ['p17b', 'p22', 'p27', 'p30']) assert.equal(tl.planned.find((x) => x.procId === id)?.mustSetBy ?? null, null, id);
+  // (19, the closing of the day, left with v12; v15: Eli's 19ב stands for the shoot day here.)
+  const p19b = tl.planned.find((x) => x.procId === 'p19b');
+  assert.deepEqual([p19b.when, p19b.mustSetBy], [null, null]);
+  for (const id of ['p19b', 'p22', 'p27', 'p30']) assert.equal(tl.planned.find((x) => x.procId === id)?.mustSetBy ?? null, null, id);
 });
 
 test('stuck in a station longer than its norm (not while waiting for a date that is set, nor on the client)', () => {
@@ -446,7 +449,7 @@ test('screen 4: open, late, this week, on time, median vs norm, editor load vs c
 
 test('the weekly call (31) left the protocol in v12: nothing is due or late; the board of the week', () => {
   const c = { ...base, shoot_at: '2026-10-14T10:00:00+03:00' };
-  const all = ['p04', 'p05', 'p05b', 'p06', 'p07', 'p07a', 'p07b', 'p08', 'p08b', 'p09', 'p11', 'p12', 'p13', 'p14', 'p36', 'p17b', 'p18b', 'p19b', 'p22a', 'p22', 'p23', 'p24', 'p25', 'p26', 'p27', 'p28', 'p29', 'p30'];
+  const all = ['p04', 'p05', 'p05b', 'p06', 'p07', 'p07a', 'p07b', 'p08', 'p08b', 'p09', 'p11', 'p12', 'p13', 'p14', 'p36', 'p19b', 'p22a', 'p22', 'p23', 'p24', 'p25', 'p26', 'p27', 'p28', 'p29', 'p30'];
   const checks = { ...done(c, JOIN, '2026-10-11T09:03:00+03:00'), ...done(c, all, '2026-10-20T10:00:00+03:00') };
   const s = clientState(c, checks, at('2026-10-21T10:00:00+03:00')).states.find((x) => x.proc.id === 'p31');
   assert.equal(s, undefined);
@@ -518,7 +521,7 @@ test('27: the editor\'s time ends at the final versions (p27.final), not at Ilai
 // editor is Ofir's alone; while the drive is not back the next step is Lior's, named as his.
 test('the next step at 22א: Ofir assigns the editor, from the evening of the shoot day (v12: no drive of Lior\'s before it)', () => {
   const c = { ...base, shoot_at: '2026-10-14T10:00:00+03:00' };
-  const upTo = ['p04', 'p05', 'p05b', 'p06', 'p07', 'p07a', 'p07b', 'p08', 'p08b', 'p09', 'p11', 'p12', 'p13', 'p14', 'p36', 'p17b', 'p18b', 'p19b'];
+  const upTo = ['p04', 'p05', 'p05b', 'p06', 'p07', 'p07a', 'p07b', 'p08', 'p08b', 'p09', 'p11', 'p12', 'p13', 'p14', 'p36', 'p19b'];
   const checks = { ...done(c, JOIN, '2026-10-11T09:03:00+03:00'), ...done(c, upTo, '2026-10-14T16:00:00+03:00') };
   const now = at('2026-10-15T10:00:00+03:00');
   const next = (ch) => station(c, clientState(c, ch, now), { checks: ch, now }).next;

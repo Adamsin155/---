@@ -8,6 +8,9 @@ import {
   blockers, bucketOf, businessDaysBetween, addWorkingMinutes, phasesFor, WAIT, upcomingFor, involves, itemsOf, isResolved,
 } from '../app/protocol-logic.js';
 import { dayKeyIL as day, weekdayIL } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const doc = readFileSync(new URL('../docs/protocols/general.md', import.meta.url), 'utf8');
 const base = { deal_at: '2026-10-01T09:00:00+03:00', status: 'active' };
@@ -116,7 +119,8 @@ test('shoot type decides which shoot-day processes apply (v12: none of Lior\'s, 
   for (const type of ['natali', 'niro', 'hatzel', 'arik', 'dms', undefined]) {
     const list = ids({ ...base, shoot_type: type });
     for (const gone of ['p11b', 'p15', 'p16', 'p17', 'p18', 'p19', 'p20', 'p21']) assert.ok(!list.includes(gone), `${type} ${gone}`);
-    for (const eli of ['p17b', 'p18b', 'p19b']) assert.ok(list.includes(eli), `${type} ${eli}`);
+    for (const eli of ['p19b']) assert.ok(list.includes(eli), `${type} ${eli}`);
+    for (const gone of ['p17b', 'p18b']) assert.ok(!list.includes(gone), `${type} ${gone} (v15)`);
     assert.ok(list.includes('p36'), 'the pre-shoot form, for every shoot');
   }
   for (const v of [1, 5, 11, 12]) assert.ok(!ids({ ...base, shoot_type: 'natali', protocol_version: v }).includes('p11b'), `version ${v}`);
@@ -168,8 +172,8 @@ test('due dates follow the protocol anchors', () => {
   // v12: 15 and 16 (the eve of the shoot) left with Lior's shoot day; 22א opens at 18:00 of the shoot day.
   assert.equal(procs.find((p) => p.id === 'p15'), undefined);
   assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p22a').start, c, procs, {})), iso(at('2026-10-07T18:00:00+03:00')));
-  // Eli's day keeps its hour before the influencers.
-  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p17b').start, c, procs, {})), iso(at('2026-10-07T09:00:00+03:00')));
+  // Eli's day (v15: 19ב, his two marks) starts at the shoot.
+  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p19b').start, c, procs, {})), iso(at(c.shoot_at)));
   assert.equal(due('p22'), null); // editing counts from the editor assignment, not the shoot
   // Assigned on Wednesday: videos with Ofir by Sunday (2 business days, protocol v11), client closed by Tuesday (4).
   const assigned = { 'p22a.assigned': { state: 'done', at: '2026-10-07T15:00:00+03:00' } };
@@ -219,7 +223,7 @@ test('status: overdue only for unfinished work past its due date', () => {
   const fin = clientState(c, done(p1, '2026-10-01T11:00:00+03:00'), at('2026-10-01T12:00:00+03:00'));
   assert.equal(fin.states.find((x) => x.proc.id === 'p01').status, 'done');
   // Shoot not scheduled: shoot-day processes (Eli's, since v12) wait instead of showing late.
-  assert.equal(late.states.find((x) => x.proc.id === 'p17b').status, 'waiting');
+  assert.equal(late.states.find((x) => x.proc.id === 'p19b').status, 'waiting');
 });
 
 test('not relevant resolves a required item; optional items never block', () => {
@@ -286,7 +290,7 @@ test('an extra shoot round repeats the shoot processes with their own keys and d
   const r2 = procs.filter((p) => p.phase === 'round-2');
   // v12: Lior's shoot day left (11ב, 21, …): a Natali round has Eli's steps and the pre-shoot form.
   assert.ok(!r2.some((p) => p.id === 'r2-p11b' || p.id === 'r2-p21' || p.id === 'r2-p19'));
-  assert.ok(r2.some((p) => p.id === 'r2-p17b') && r2.some((p) => p.id === 'r2-p36'));
+  assert.ok(r2.some((p) => p.id === 'r2-p19b') && r2.some((p) => p.id === 'r2-p36'));
   assert.deepEqual(r2.find((p) => p.id === 'r2-p36').items.map((i) => i.key), ['r2.p36.form']);
   assert.ok(!r2.some((p) => p.id === 'r2-p04' || p.id === 'r2-p23'));
   assert.ok(r2.every((p) => p.items.every((i) => i.key.startsWith('r2.'))));
@@ -440,19 +444,16 @@ test('employee protocol details: who assigns the editor, Irit checks, Nirel brie
 test('photographer: his own shoot-day processes, due around the shoot, in every round', () => {
   const c = { ...base, id: 'c', shoot_type: 'natali', shoot_at: '2026-10-05T10:00:00+03:00' };
   const mine = applicableProcesses(c).filter((p) => p.owners.includes('eli')).map((p) => p.id);
-  assert.deepEqual(mine, ['p17b', 'p18b', 'p19b']);
-  const p19b = PROCESSES.find((p) => p.id === 'p19b');
-  assert.equal(p19b.items.find((i) => i.key === 'p19b.handed').noBulk, true); // handing the drive is confirmed one by one
-  // Arrival is due when the influencers arrive; he starts an hour earlier.
-  const now = at('2026-10-05T09:30:00+03:00');
-  const s = clientState(c, {}, now).states.find((x) => x.proc.id === 'p17b');
-  assert.equal(s.dueAt.toISOString(), new Date('2026-10-05T10:00:00+03:00').toISOString());
-  assert.equal(s.startAt.toISOString(), new Date('2026-10-05T09:00:00+03:00').toISOString());
-  assert.ok(openItemsFor('eli', c, {}, clientState(c, {}, now), now).some((x) => x.item.key === 'p17b.broll'));
-  assert.ok(!openItemsFor('eli', c, {}, clientState(c, {}, now), now).some((x) => x.item.key.startsWith('p17.')));
+  assert.deepEqual(mine, ['p19b']); // v15: his day is two marks (17ב and 18ב left)
+  // Due the business day after the shoot (Monday 5.10 → Tuesday 6.10 at the office's close); it starts at the shoot.
+  const now = at('2026-10-05T12:30:00+03:00');
+  const s = clientState(c, {}, now).states.find((x) => x.proc.id === 'p19b');
+  assert.equal(s.dueAt.toISOString(), new Date('2026-10-06T18:00:00+03:00').toISOString());
+  assert.equal(s.startAt.toISOString(), new Date('2026-10-05T10:00:00+03:00').toISOString());
+  assert.deepEqual(openItemsFor('eli', c, {}, clientState(c, {}, now), now).map((x) => x.item.key), ['p19b.shot', 'p19b.drive']);
   assert.equal(PEOPLE.eli.name, 'אלי');
   const r2 = { ...c, rounds: [{ n: 2, shoot_type: 'dms', shoot_at: '2026-11-05T10:00:00+02:00' }] };
-  assert.deepEqual(applicableProcesses(r2).filter((p) => p.owners.includes('eli')).map((p) => p.id), ['p17b', 'p18b', 'p19b', 'r2-p17b', 'r2-p18b', 'r2-p19b']);
+  assert.deepEqual(applicableProcesses(r2).filter((p) => p.owners.includes('eli')).map((p) => p.id), ['p19b', 'r2-p19b']);
 });
 
 test('role views: coming shoot days, "my clients", items of a taken shared process', async () => {
@@ -467,9 +468,9 @@ test('role views: coming shoot days, "my clients", items of a taken shared proce
   const c = { ...base, id: 'c', shoot_type: 'dms', characterizer: 'ofir', char_at: '2026-10-01T12:00:00+03:00', shoot_at: '2026-10-12T10:00:00+03:00' };
   const now = at('2026-10-05T12:00:00+03:00');
   const st = clientState(c, {}, now);
-  // The photographer: nothing to check yet, but the shoot day is coming, with the three processes of that day.
+  // The photographer: nothing to check yet, but the shoot day is coming (v15: his one process of that day).
   assert.deepEqual(openItemsFor('eli', c, {}, st, now), []);
-  assert.deepEqual(upcomingFor('eli', c, st, now).map((s) => s.proc.id), ['p17b', 'p18b', 'p19b']);
+  assert.deepEqual(upcomingFor('eli', c, st, now).map((s) => s.proc.id), ['p19b']);
   assert.deepEqual(upcomingFor('eli', c, st, now, 5), []); // beyond the window
   assert.equal(involves('eli', c, {}, st, now), true);
   // No shoot date: not his client yet.

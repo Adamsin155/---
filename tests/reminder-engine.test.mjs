@@ -12,6 +12,9 @@ import { IMPORT_NOTE } from '../app/protocol-logic.js';
 import { importKeys } from '../app/client-open.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { returnNote, returnKey, fixedKey } from '../app/office-marks.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const STAFF = [
@@ -412,7 +415,7 @@ test('shoot day: Eli 2 hours and 15 minutes before, his end of the day; Lior if 
   importTo(w, c, 'shoot');
   none(due(w, IL(2026, 10, 14, 20)), 'shoot');
   one(due(w, IL(2026, 10, 15, 9)), 'shoot', 'eli2h', 'eli');
-  one(due(w, IL(2026, 10, 15, 10, 45)), 'shoot', 'eli15', 'eli');
+  none(due(w, IL(2026, 10, 15, 10, 45)), 'shoot', 'eli15'); // v15: "הבי־רול גמור?" left
   // (v13: Eli's "הגעתי", p17b.arrived, left the protocol, and with it Lior's "אלי עוד לא סימן הגעה".)
   none(due(w, IL(2026, 10, 15, 10, 15)), 'shoot', 'arrived');
   // Lior's managing of the day (18–21) left the protocol in v12: no "begin", "progress" or end of his.
@@ -857,9 +860,9 @@ test('after the shoot: the rest of the graphics; the cards once Eli handed the d
   const sun = due(w, IL(2026, 10, 18, 8, 30));
   none(sun, 'shootOpen');
   one(sun, 'graphicsRestStart', 'next', 'ilai');
-  // Eli's list done: he may format the cards (until v12 it waited for Lior's "הכונן חזר", p19.took).
+  // v15: "אפשר לפרמט את הכרטיסים" left (Eli uploads the material to the Drive himself).
   marks(w, c, itemsOf('p19b'), IL(2026, 10, 15, 17));
-  assert.equal(one(due(w, IL(2026, 10, 15, 17)), 'cards', 'eli', 'eli').level, 'quiet');
+  none(due(w, IL(2026, 10, 15, 17)), 'cards');
 });
 
 test('an old editing pause rings nobody (5.11.2026: nothing stops the editing)', () => {
@@ -950,10 +953,27 @@ test('a reminder "X before" that goes out late is worded by the time really left
   assert.equal(eli(9, 30).title, 'ההגעה שלך לצילום בעוד 30 דקות: מאפיית שי');
   assert.equal(eli(10, 11).title, 'שעת ההגעה שלך לצילום עברה: מאפיית שי');
   assert.equal(eli(10, 11).body, 'ההגעה שלך ב־10:00, שעה לפני הצילום (11:00) · הנביאים 5.');
-  assert.match(eli(10, 45, 'eli15').body, /^המשפיענים מגיעים בעוד 15 דקות\./);
-  assert.match(eli(10, 56, 'eli15').body, /^המשפיענים מגיעים בעוד 4 דקות\./);
+  // (v15: "הבי־רול גמור?" left.)
+  none(due(w2, IL(2026, 10, 15, 10, 45)), 'shoot', 'eli15');
   // (v13: Lior's "אלי עוד לא סימן הגעה" left with p17b.arrived.)
   for (const m of [15, 50]) none(due(w2, IL(2026, 10, 15, 10, m)), 'shoot', 'arrived');
   none(due(w2, IL(2026, 10, 15, 11, 0)), 'shoot', 'eli2h');
   none(due(w2, IL(2026, 10, 15, 11, 0)), 'shoot', 'eli15');
+});
+
+test('v15: "אני לא ביום הצילום הזה": nothing more to Eli of that day, and Irit hears at once', () => {
+  const w = world();
+  const c = client(w, { shoot_at: IL(2026, 10, 15, 11).toISOString(), shoot_type: 'dms' });
+  importTo(w, c, 'shoot');
+  marks(w, c, ['p19b.absent'], IL(2026, 10, 13, 10));
+  const r = one(due(w, IL(2026, 10, 13, 10)), 'eliAway', 'irit', 'irit');
+  assert.match(r.title, /^אלי לא ביום הצילום/);
+  none(due(w, IL(2026, 10, 15, 9)), 'shoot', 'eli2h');
+  none(due(w, IL(2026, 10, 15, 16, 30)), 'shoot', 'endEli');
+  // Without the mark the same day rings him as before.
+  const w2 = world();
+  const c2 = client(w2, { shoot_at: IL(2026, 10, 15, 11).toISOString(), shoot_type: 'dms' });
+  importTo(w2, c2, 'shoot');
+  one(due(w2, IL(2026, 10, 15, 9)), 'shoot', 'eli2h', 'eli');
+  none(due(w2, IL(2026, 10, 13, 10)), 'eliAway');
 });

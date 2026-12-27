@@ -38,7 +38,7 @@ const base = {
 const done = (at, note = null, by = 'nadia@x') => ({ state: 'done', at: at.toISOString(), note, by_email: by });
 
 test('version 14: each line of the owner\'s list is one item, retired: 14, and applies to no client (rounds, any version)', () => {
-  assert.equal(PROTOCOL_VERSION, 14);
+  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs);
   const items = new Map(PROCESSES.flatMap((p) => p.items.map((i) => [i.key, i])));
   assert.deepEqual(MAPPING.map(([, k]) => k).sort(), RETIRED.filter((k) => /^p2[24]\./.test(k)).sort()); // the editors' list
   for (const [label, key] of MAPPING) {

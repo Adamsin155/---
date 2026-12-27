@@ -22,6 +22,9 @@ import { takenFrom } from '../app/availability-logic.js';
 import * as A from '../app/availability-logic.js';
 import { flowLines } from '../app/mine-flow.js';
 import { dateIL } from '../app/tz.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const done = (at, note = null) => ({ state: 'done', at: at.toISOString(), note, by_email: 'x@x' });
@@ -40,7 +43,7 @@ const idsOf = (c) => new Set(applicableProcesses(c).map((p) => p.id));
 const itemOf = (c, key) => applicableProcesses(c).flatMap((p) => p.items).find((i) => i.key === key);
 // (p15.influencers, p16.early and p17.broll were Lior's, and left with his shoot day in v12;
 // v13: p11.influencers and p11.ok.influencers left with the shoot day's approvals.)
-const INFLUENCER_ONLY = ['p17b.broll'];
+const INFLUENCER_ONLY = []; // v15: Eli's B-roll before the influencers (p17b.broll) left with 17ב
 
 // ── What the choice means ─────────────────
 test('the crew: a solo shoot has a photographer and no shoot type; a shoot type always wins', () => {
@@ -67,9 +70,10 @@ test('a day without influencers: the influencers\' items do not apply, and nothi
   assert.deepEqual([...inf].filter((k) => !eli.has(k)).sort(), [...INFLUENCER_ONLY].sort());
   assert.deepEqual([...eli].filter((k) => !inf.has(k)), []);
   // Eli films: his processes are there; Eliel films: they are not, and nothing else goes.
-  for (const id of ['p17b', 'p18b', 'p19b']) assert.ok(idsOf(soloEli).has(id) && idsOf(withInf).has(id), id);
+  for (const id of ['p19b']) assert.ok(idsOf(soloEli).has(id) && idsOf(withInf).has(id), id);
+  for (const id of ['p17b', 'p18b']) assert.ok(!idsOf(soloEli).has(id) && !idsOf(withInf).has(id), `${id} left in v15`);
   const eliel = keysOf(soloEliel);
-  for (const id of ['p17b', 'p18b', 'p19b']) assert.ok(!idsOf(soloEliel).has(id), id);
+  for (const id of ['p19b']) assert.ok(!idsOf(soloEliel).has(id), id);
   assert.deepEqual([...eli].filter((k) => !eliel.has(k)).every((k) => /^p1[789]b\./.test(k)), true);
   // Natali's own processes (11ב, 20) were Lior's and left with his shoot day in v12.
   assert.ok(!idsOf(base({ shoot_type: 'natali' })).has('p11b') && !idsOf(base({ shoot_type: 'natali' })).has('p20'));
@@ -120,11 +124,11 @@ test('rounds: a round without influencers keeps its own crew; a round with a typ
   assert.deepEqual([r2.shoot_type, crewOf(r2)], [null, 'eliel']);
   assert.deepEqual([r3.shoot_type, crewOf(r3)], ['dms', null]);
   const ids = idsOf(c);
-  assert.ok(!ids.has('p11b') && ids.has('p17b'), 'the client\'s own Natali day (11ב left in v12)');
-  assert.ok(!ids.has('r2-p17b') && !ids.has('r2-p11b') && ids.has('r3-p17b'));
+  assert.ok(!ids.has('p11b') && ids.has('p19b'), 'the client\'s own Natali day (11ב left in v12)');
+  assert.ok(!ids.has('r2-p19b') && !ids.has('r2-p11b') && ids.has('r3-p19b'));
   const keys = keysOf(c);
   // (v13: the influencers' approval left; the influencers' own item is Eli's B-roll before them.)
-  assert.ok(!keys.has('r2.p17b.broll') && keys.has('r3.p17b.broll') && keys.has('p17b.broll'));
+  assert.ok(!keys.has('r2.p19b.shot') && keys.has('r3.p19b.shot') && keys.has('p19b.shot'));
   assert.ok(!keys.has('p11.ok.influencers') && !keys.has('r3.p11.ok.influencers'));
   // A client whose own shoot has no influencers: an old round with no type of its own takes the client's (none) and asks.
   const s = base({ shoot_type: null, deliverables: { shoot_crew: 'eliel' }, rounds: [{ n: 2, shoot_at: null, start_at: IL(2026, 11, 1).toISOString() }] });
@@ -325,7 +329,7 @@ test('the shoot day\'s reminders: Eliel\'s day rings nobody (v12: Lior\'s end of
   one(due(eli, IL(2026, 10, 15, 14)), 'shoot', 'endEli');
   // A day with influencers, as before: two hours before them.
   one(due(world(withInf), IL(2026, 10, 15, 9)), 'shoot', 'eli2h');
-  one(due(world(withInf), IL(2026, 10, 15, 10, 45)), 'shoot', 'eli15');
+  none(due(world(withInf), IL(2026, 10, 15, 10, 45)), 'shoot', 'eli15'); // v15: left
 });
 
 test('the briefing to Eli (16) and the day before (15) left with Lior\'s shoot day in v12: on no day', () => {

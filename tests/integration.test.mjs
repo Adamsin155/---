@@ -11,6 +11,9 @@ import { applicableProcesses, clientState } from '../app/protocol-logic.js';
 import { computeReminders, freshCase } from '../app/reminder-engine.js';
 import { RULES } from '../app/reminder-rules.js';
 import { itemSince, versionOf, LATEST } from '../app/protocol-versions.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const STAFF = [
@@ -79,7 +82,8 @@ test('a case is fresh when its rule says so, or when its whole process is newer 
   // items replace items of versions 4 and 10.)
   // (v14: 22 keeps only items of versions 2 and 10, so for a client of version 1 it is wholly newer too.)
   // (v14: 8ב left, one mark in 8.)
-  assert.deepEqual(whole, ['p05b', 'p07b', 'p17b', 'p18b', 'p19b', 'p22a', 'p22', 'p23b', 'p29b']);
+  // (v15: 17ב and 18ב left; 19ב's two marks are asked of every client (\`always\`), so it is not newer.)
+  assert.deepEqual(whole, ['p05b', 'p07b', 'p22a', 'p22', 'p23b', 'p29b']);
   const v5 = applicableProcesses({ id: 'x', shoot_type: 'dms', rounds: [], protocol_version: 5 });
   assert.deepEqual(v5.filter((p) => freshCase({}, { proc: p })).map((p) => p.id), ['p05b', 'p07b', 'p23b', 'p29b']);
   // Only finalReady names its item; the rule list has no other `fresh`.

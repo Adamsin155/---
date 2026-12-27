@@ -31,6 +31,9 @@ import { freeAhead } from '../app/availability-logic.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { stationOf } from '../app/messages-logic.js';
 import { intakeItems } from '../app/landing-logic.js';
+import { ELI_SIMPLE } from '../app/protocol.js';
+// v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
+ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
