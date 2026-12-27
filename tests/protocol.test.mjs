@@ -445,10 +445,11 @@ test('photographer: his own shoot-day processes, due around the shoot, in every 
   const c = { ...base, id: 'c', shoot_type: 'natali', shoot_at: '2026-10-05T10:00:00+03:00' };
   const mine = applicableProcesses(c).filter((p) => p.owners.includes('eli')).map((p) => p.id);
   assert.deepEqual(mine, ['p19b']); // v15: his day is two marks (17ב and 18ב left)
-  // Due the business day after the shoot (Monday 5.10 → Tuesday 6.10 at the office's close); it starts at the shoot.
+  // No time limit (the owner 27.12): it starts at the shoot and is never late.
   const now = at('2026-10-05T12:30:00+03:00');
   const s = clientState(c, {}, now).states.find((x) => x.proc.id === 'p19b');
-  assert.equal(s.dueAt.toISOString(), new Date('2026-10-06T18:00:00+03:00').toISOString());
+  assert.equal(s.dueAt, null);
+  assert.notEqual(clientState(c, {}, at('2026-12-01T12:00:00+02:00')).states.find((x) => x.proc.id === 'p19b').status, 'overdue');
   assert.equal(s.startAt.toISOString(), new Date('2026-10-05T10:00:00+03:00').toISOString());
   assert.deepEqual(openItemsFor('eli', c, {}, clientState(c, {}, now), now).map((x) => x.item.key), ['p19b.shot', 'p19b.drive']);
   assert.equal(PEOPLE.eli.name, 'אלי');

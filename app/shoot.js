@@ -200,14 +200,14 @@ async function saveFileNow(sc, n) {
 // v15 (the owner, 27.12.2026): Eli's day is two marks, "בוצע יום צילום" and "חומרים הועלו
 // לדרייב", the client's Drive folder a tap away, and "אני לא ביום הצילום הזה" (Irit hears of it,
 // and the day tells him nothing more). Only the days he films, from ELI_SIMPLE.from on (19ב).
-// The days to show: up to 30 days ahead, and a day behind him while its two marks are not done.
+// The days to show: up to 30 days ahead, and any day behind him while its two marks are not done (no time limit, the owner 27.12).
 const ELI_MARKS = [['p19b.shot', 'בוצע יום צילום'], ['p19b.drive', 'חומרים הועלו לדרייב']];
 const eliAway = (sc) => isDone(sc, ELI_ABSENT);
 function eliDays(now = new Date()) {
   return clients.flatMap((c) => P.shootCases(c)).filter((sc) => {
     if (!sc.eli || !eliNewDay(sc.ctx)) return false;
     const d = daysBetweenIL(now, sc.shootAt);
-    if (d < 0) return d >= -30 && !eliAway(sc) && ELI_MARKS.some(([k]) => !isDone(sc, k));
+    if (d < 0) return !eliAway(sc) && ELI_MARKS.some(([k]) => !isDone(sc, k));
     return d <= 30;
   }).sort((a, b) => a.shootAt - b.shootAt);
 }

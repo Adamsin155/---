@@ -128,13 +128,15 @@ test('v15: the photographer\'s old steps left; his day is two marks, only from E
   const sOld = stateOf(client({ protocol_version: 3, shoot_at: old.toISOString() }), checks, IL(2026, 10, 21, 12));
   for (const id of ['p17b', 'p18b', 'p19b']) assert.equal(proc(sOld, id), undefined, `old day: no ${id}`);
   assert.equal(proc(sOld, 'p19'), undefined);
-  // A new day: 19ב with "בוצע יום צילום" and "חומרים הועלו לדרייב", late after a business day, for any version.
+  // A new day: 19ב with "בוצע יום צילום" and "חומרים הועלו לדרייב", never late (no time limit, the owner 27.12), for any version.
   const shoot = IL(2027, 1, 4, 10);
   const c = client({ protocol_version: 3, shoot_at: shoot.toISOString() });
   const s = stateOf(c, {}, IL(2027, 1, 6, 12));
   const p = proc(s, 'p19b');
   assert.deepEqual(p.proc.items.filter((i) => !i.optional).map((i) => i.item?.key || i.key), ['p19b.shot', 'p19b.drive']);
-  assert.equal(p.status, 'overdue');
+  assert.notEqual(p.status, 'overdue');
+  assert.equal(p.dueAt, null);
+  assert.equal(proc(stateOf(c, {}, IL(2027, 3, 1, 12)), 'p19b').status === 'overdue', false); // weeks later, still not late
   // "אני לא ביום הצילום הזה": the two are not asked, nothing is late or open.
   const away = stateOf(c, { 'p19b.absent': { state: 'done', at: IL(2027, 1, 3, 9).toISOString() } }, IL(2027, 1, 6, 12));
   assert.equal(proc(away, 'p19b').complete, true);

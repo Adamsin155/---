@@ -1094,10 +1094,11 @@ export const PROCESSES = [
   },
   {
     id: 'p19b', round: true, num: '19ב', phase: 'shoot', title: 'הצלם: יום הצילום', owners: ['eli'],
-    sla: 'עד יום העסקים שאחרי הצילום',
+    sla: 'בלי זמן קצוב: אלי מסמן מתי שנוח לו',
     // v15 (the owner, 27.12.2026): two marks, and only the days from ELI_SIMPLE.from on.
+    // No due (the owner, 27.12): the marks stay open, never late.
     when: eliNewDay,
-    start: { from: 'shoot' }, due: { from: 'shoot', businessDays: 1 },
+    start: { from: 'shoot' },
     what: 'אלי מצלם את יום הצילום ומעלה את כל החומרים לתיקיית הדרייב של הלקוח. יום צילום שהוא לא נמצא בו: מסמן ״אני לא ביום הצילום הזה״, ועירית מקבלת הודעה.',
     items: [
       { key: 'p19b.shot', label: 'בוצע יום צילום', passedIf: [ELI_ABSENT] },

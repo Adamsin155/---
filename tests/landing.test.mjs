@@ -45,9 +45,9 @@ const TEAM = Object.keys(PEOPLE).filter((p) => p !== 'editor' && !PEOPLE[p].sale
 test('before landing existed, an imported client was weeks late on the day it arrived', () => {
   const c = base();
   const s = clientState(c, imported('shoot'), NOW);
-  // (Lior's shoot day left the protocol in v12: Eli's 19ב (v15: his two marks) and Ilai's graphics are what is late.)
-  assert.ok(s.overdue >= 2, `overdue ${s.overdue}`);
-  assert.ok(openItemsFor('eli', c, imported('shoot'), s, NOW).some((x) => x.status === 'overdue'));
+  // (Lior's shoot day left the protocol in v12; Eli's 19ב has no time limit since 27.12: Ilai's graphics are what is late.)
+  assert.ok(s.overdue >= 1, `overdue ${s.overdue}`);
+  assert.ok(!openItemsFor('eli', c, imported('shoot'), s, NOW).some((x) => x.status === 'overdue'));
 });
 
 test('in landing: no deadline, nothing late, nobody has it in a list, a clock or a count', () => {

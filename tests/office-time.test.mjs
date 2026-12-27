@@ -94,11 +94,12 @@ test('winter time (Sunday 25.10.2026): business days, office minutes and "at 11:
   const m = { ...c, shoot_at: '2026-10-26T10:00:00+02:00' };
   const mp = applicableProcesses(m);
   assert.equal(iso(resolveTime(mp.find((p) => p.id === 'p19b').start, m, mp, {})), '2026-10-26T08:00:00.000Z');
-  // v15: Eli's 19ב is due the business day after the shoot, at the office's close (winter time).
-  assert.equal(iso(resolveTime(procs.find((p) => p.id === 'p19b').due, c, procs, {})), iso(at('2026-10-28T18:00:00+02:00')));
+  // A step due the business day after the shoot is due at the office's close (winter time). (Eli's 19ב had it; no time limit since 27.12.)
+  assert.equal(iso(resolveTime({ from: 'shoot', businessDays: 1 }, c, procs, {})), iso(at('2026-10-28T18:00:00+02:00')));
   // "Today" at 00:30 on the 28th in Israel is the 28th, although it is the 27th in UTC.
   const s = clientState(c, {}, at('2026-10-28T00:30:00+02:00'));
-  assert.equal(s.states.find((x) => x.proc.id === 'p19b').status, 'today');
+  const due28 = s.states.filter((x) => x.dueAt && iso(x.dueAt).startsWith('2026-10-28')); // steps due on the 28th
+  assert.ok(due28.length && due28.every((x) => x.status === 'today'), due28.map((x) => `${x.proc.id}:${x.status}`).join());
 });
 
 test('erev chag: a business day until 13:00; Chol HaMoed is a normal day', () => {
