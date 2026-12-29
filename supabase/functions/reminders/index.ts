@@ -286,7 +286,10 @@ async function loadStaffTasks(now: Date): Promise<Row[]> {
 // the four content rules tell nothing.
 async function loadContentMonths(now: Date): Promise<{ contentMonths: Row[] | null; ganttSync: Row[] }> {
   const { from, to } = rangeOf(now);
-  const { data, error } = await admin.rpc('content_months', { p_from: from, p_to: to });
+  // Videos and graphics apart (30.12.2026, 20261230300000_content_months_kinds.sql): the alerts count
+  // the videos only; until that migration runs, the old combined count.
+  const kinds = await admin.rpc('content_months_kinds', { p_from: from, p_to: to });
+  const { data, error } = kinds.error ? await admin.rpc('content_months', { p_from: from, p_to: to }) : kinds;
   if (error) {
     const code = (error as { code?: string })?.code;
     if (code === '42883' || code === 'PGRST202' || code === '42P01' || code === 'PGRST205') return { contentMonths: null, ganttSync: [] };

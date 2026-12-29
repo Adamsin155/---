@@ -88,6 +88,10 @@ export function mountTabs({ bar, panels, root = document, tabs, storeKey, first 
     show(b.dataset.tab, { focus: true });
   });
 
+  // A node of the place a part is taken from that is not a part itself: while it is still there,
+  // that place was not drawn again.
+  const stayer = (n) => [...(n.parentNode?.children || [])].find((x) => x !== n && !x.dataset.part && !tabs.some((t) => t.parts.some((sel) => x.matches(sel)))) || null;
+  const redrawn = (n) => !n._from?.sib || !n._from.parent.contains(n._from.sib);
   function arrange() {
     visible.clear();
     for (const t of tabs) {
@@ -100,9 +104,13 @@ export function mountTabs({ bar, panels, root = document, tabs, storeKey, first 
         // is always the same node (#tasks, a fold in the page) still matches where it was moved.
         const moved = [...p.querySelectorAll(':scope > [data-part]')].filter((n) => n.dataset.part === sel);
         const all = [...root.querySelectorAll(sel)];
-        const fresh = all.find((n) => !p.contains(n)) || all[0] || null;
+        // A part named by its place ('#cc-head > .cm') no longer matches once moved: with nothing
+        // new drawn, it stays while the place it came from was not drawn again (30.12.2026: an
+        // arrange() of a "hidden" change took the card's Metricool line and "תכנים מול החוזה" away).
+        const fresh = all.find((n) => !p.contains(n)) || all[0] || moved.find((n) => !redrawn(n)) || null;
         for (const n of moved) if (n !== fresh) n.remove();
         if (!fresh) continue;
+        if (fresh.parentNode !== p) fresh._from = { parent: fresh.parentNode, sib: stayer(fresh) };
         fresh.dataset.part = sel;
         keep.push(fresh);
       }

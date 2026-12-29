@@ -1307,12 +1307,20 @@ function contentMonthsBlock() {
   const note = lines.length ? null : contentNote(client, data, { mapped: !!mcLine.brand?.blogId });
   if (!lines.length && !note) return null;
   const total = contentTotal(client);
-  const basis = hasContents(client) && total ? `${total} תכנים בחוזה על ${contractMonths(client)} חודשים` : null;
+  const d = client.deliverables || {};
+  // Videos and graphics apart (30.12.2026): the basis names each.
+  const basis = !hasContents(client) || !total ? null : data?.split
+    ? [Number(d.videos) > 0 ? `${d.videos} סרטונים` : null, Number(d.graphics) > 0 ? `${d.graphics} גרפיקות` : null].filter(Boolean).join(' ו-') + ` בחוזה על ${contractMonths(client)} חודשים`
+    : `${total} תכנים בחוזה על ${contractMonths(client)} חודשים`;
+  const row = (l) => (l.parts ? h('li', { class: 'cm-row cm-split' },
+    h('span', { class: 'cm-month' }, l.label),
+    ...l.parts.map((p) => h('span', { class: `cm-part is-${p.tone}` },
+      h('span', { class: 'cm-dot', 'aria-hidden': 'true' }), h('b', {}, `${p.what}: `), p.text)))
+    : h('li', { class: `cm-row is-${l.tone}` }, h('span', { class: 'cm-dot', 'aria-hidden': 'true' }), h('span', {}, l.text)));
   return h('section', { class: 'cm', id: 'content-months', 'aria-labelledby': 'cm-h', tabindex: '-1' },
     h('h3', { class: 'cm-h', id: 'cm-h' }, 'תכנים מול החוזה'),
-    lines.length ? h('ul', { class: 'cm-list' }, ...lines.map((l) => h('li', { class: `cm-row is-${l.tone}` },
-      h('span', { class: 'cm-dot', 'aria-hidden': 'true' }), h('span', {}, l.text)))) : h('p', { class: 'cm-note' }, note),
-    basis ? h('p', { class: 'cm-basis' }, `לפי Metricool · ${basis}`) : null);
+    lines.length ? h('ul', { class: 'cm-list' }, ...lines.map(row)) : h('p', { class: 'cm-note' }, note),
+    basis ? h('p', { class: 'cm-basis' }, `${basis} · לפי Metricool`) : null);
 }
 
 // ── Archive (the owner and Ofir; the database checks) ──

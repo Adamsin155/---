@@ -434,6 +434,13 @@ dialog .dlg-foot .btn { min-height: 46px; }
 .cm-row.is-warn { color: var(--ds-amber); font-weight: 600; }
 .cm-row.is-warn .cm-dot { background: var(--ds-amber); }
 .cm-note, .cm-basis { margin: 0; font-size: 13px; color: var(--ds-ink-2); }
+/* Videos and graphics apart (30.12.2026): the month, then one part per kind, each with its own tone. */
+.cm-row.cm-split { flex-wrap: wrap; gap: 2px 12px; padding-block: 3px; }
+.cm-month { font-weight: 700; color: var(--ds-ink); min-inline-size: 64px; }
+.cm-part { display: inline-flex; align-items: center; gap: 6px; }
+.cm-part b { font-weight: 600; }
+.cm-part.is-warn { color: var(--ds-amber); font-weight: 600; }
+.cm-part.is-warn .cm-dot { background: var(--ds-amber); }
 
 /* "נספח או הסכם סיום" (app/side-doc-ui.js, 6.12.2026). */
 #dlg-side { max-width: min(760px, calc(100vw - 24px)); width: 100%; }
