@@ -28,6 +28,8 @@ export const CONSENT_CAN = [
   // The content Gantt (3.12.2026, docs/ops.md, section 156): whoever edits it in the app; Ilai's own marks and tasks.
   'למי שעורך את הגאנט: לבנות ולעדכן את גאנט התוכן של לקוח ולמשוך אליו קישורים מהדרייב, רק אחרי שאישרת',
   'לעילאי: לסמן פריטים שלו בפרוטוקול ולסגור משימות שלו, רק אחרי שאישרת',
+  // The management table (30.12.2026, docs/ops.md, section 164; supabase/functions/mcp/process-tools.js).
+  'לבעלים ולמנהלים: לעדכן את טבלת הניהול - סימון שלב, נתונים מהסריקות, הצעות ותלונות לקוח. בלי למחוק ובלי לאשר הצעות',
 ];
 export const CONSENT_CANNOT = [
   'לא רואה טלפונים, מיילים, כתובות, הערות, סיסמאות או שכר',
