@@ -30,7 +30,7 @@
 //   node scripts/protocol-writers.mjs --check  exit 1 when the latest migration's block differs
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PROCESSES, EDITORS, SCOPE, isRetired } from '../app/protocol.js';
+import { PROCESSES, EDITORS, SCOPE, CHARACTERIZERS, isRetired } from '../app/protocol.js';
 import { QA_KINDS } from '../app/office-marks.js';
 import { BLOCKS } from '../app/production.js';
 
@@ -40,6 +40,7 @@ export const CLIENT_PROCS = ['p05', 'p07', 'p11', 'p13', 'p23', 'p26', 'p27'];
 // The processes with an editing pause line (app/client-card.js pauseLine, app/editor.js).
 export const PAUSE_PROCS = ['p22', 'p27'];
 // Marks that are not items, written by someone outside the office on their own page.
+const CHAR_MARK = { proc: 'p05', persons: [...CHARACTERIZERS] };
 export const EXTRA_MARKS = {
   'p22.missing': 'p22', // the editor: something is missing (app/editor.js)
   'p27.fixed': 'p27', // the editor: the client's notes fixed (app/editor.js)
@@ -50,11 +51,13 @@ export const EXTRA_MARKS = {
   // Protocol v14 (Ofir: "לאחד"): 5 is one item, p05.got. The characterizer's pages still write these old
   // marks (the end of the characterization, the form's logo, colors and materials: app/characterization.js,
   // app/intake.js); when all of them are resolved they pass p05.got.
-  'p05.access': 'p05', 'p05.logo': 'p05', 'p05.colors': 'p05', 'p05.photos': 'p05', 'p05.videos': 'p05', 'p05.menu': 'p05',
+  // v16 (30.12.2026): 5 is Anna's and Nadia's, but these marks are still written in the meeting, by whoever
+  // characterizes (Shiel too): they name them (CHAR_MARK) instead of 5's owners.
+  'p05.access': CHAR_MARK, 'p05.logo': CHAR_MARK, 'p05.colors': CHAR_MARK, 'p05.photos': CHAR_MARK, 'p05.videos': CHAR_MARK, 'p05.menu': CHAR_MARK,
   // 17.11.2026 (docs/ops.md, section 139): "האפיון הסתיים" (p04.ended, intake.html#end) and the vault mark the
   // same tap writes when the logins went into the vault (p05.vault, app/characterization.js endedChecks), by
   // whoever runs the meeting. Until now only the office could (Amit's and Shiel's tap was refused).
-  'p04.ended': 'p04', 'p05.vault': 'p05',
+  'p04.ended': 'p04', 'p05.vault': CHAR_MARK,
 };
 
 export const EDITOR = '@editor'; // the editor of that shoot

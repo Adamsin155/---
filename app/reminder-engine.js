@@ -30,6 +30,8 @@ import { STAFF_PEOPLE, TEAM_PEOPLE, isSilent } from './protocol.js';
 import { ofirMeetings as meetingsOf } from './office-marks.js';
 import { dayKeyIL, atTimeIL, dayFromKeyIL, weekdayIL, addDaysIL, endOfDayIL } from './tz.js';
 import { shootCases, quietWindow } from './production.js';
+// The morning reminder: what is late and what is for today, one message (docs/ops.md, section 166).
+import { morningLines, morningTitle, lateOfEnv } from './morning-digest.js';
 
 const MIN = 6e4;
 const live = (c) => c.status === 'active' || c.status === 'ending';
@@ -382,10 +384,14 @@ export function planDigests({ env, now = env.now, log = [], active = new Set(), 
     for (const person of staffPeople) {
       const { keep, drop } = split(queuedFor(person));
       const fold = lookahead.filter((r) => r.person === person && r.level === 'ring' && !r.shoot && !r.batch && !r.noFold && r.at >= foldFrom && r.at <= foldTo && !known.has(r.key));
-      const work = personWork(env, person);
-      const lines = digestLines({ work, rows: [...keep, ...fold], max: 5, clientName });
+      // Section 166: late first (the "באיחור" tab's items, in business days), then today, then what a
+      // manager or a watcher answers for at others', then the other topics that waited for the morning.
+      const { today } = personWork(env, person);
+      const items = lateOfEnv(env);
+      const topics = digestLines({ rows: [...keep, ...fold], max: 4, clientName });
+      const lines = morningLines(person, { items, today, topics, now });
       if (!lines.length) { if (drop.length) out.push({ key: null, person, drop }); continue; }
-      out.push({ key: `digest:morning:${person}:${day}`, kind: 'morning', person, title: 'תקציר בוקר', lines, url: MINE_URL, include: keep, drop, fold });
+      out.push({ key: `digest:morning:${person}:${day}`, kind: 'morning', person, title: morningTitle(person, { items, today, now }), lines, url: MINE_URL, include: keep, drop, fold });
     }
   }
   if (business) {

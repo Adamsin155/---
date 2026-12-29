@@ -36,6 +36,8 @@ import { TZ, dayKeyIL, dayFromKeyIL, daysBetweenIL } from './tz.js';
 // The manager profile (app/manager-rules.js): the table and the archive.
 import { canArchive, canPurge, canSeeTable, canSeeShootTable, seesFinance, sameName, isManager } from './manager-rules.js';
 import { mountContentList } from './content-month-ui.js';
+// "הגדרות שלבים" (docs/ops.md, section 166): the owners and the managers.
+import { mountProcessSettings } from './process-settings-ui.js';
 import {
   tableRow, columnsFor, filterRows, sortRows, filterOptions, toCsv, csvName, DEFAULT_FILTERS, dayText as dmy, moneyText,
 } from './manager-table.js';
@@ -209,7 +211,7 @@ function renderKeepingFocus() {
 }
 
 // ── Tabs ────────────────────────────────────
-const TABS = ['now', 'all', 'eod', 'work', 'table', 'shoots', 'content', 'archive'];
+const TABS = ['now', 'all', 'eod', 'work', 'table', 'shoots', 'content', 'settings', 'archive'];
 const tabsShown = () => TABS.filter((t) => !$(`tab-${t}`).hidden);
 // The page's heading follows the tab.
 const VIEW_TITLES = {
@@ -220,6 +222,7 @@ const VIEW_TITLES = {
   table: ['כל הלקוחות בטבלה', 'שורה לכל לקוח: מה בחוזה, איפה הוא עומד, מה הבא ומה בוצע. מיון, סינון וייצוא.'],
   shoots: ['טבלת ימי צילום', 'כל הלקוחות הפעילים לפי יום הצילום האחרון שהתקיים: מי שצולם הכי מזמן למעלה, ומתחתם מי שטרם צולם.'],
   content: ['תכנים מול החוזה', 'לכל לקוח: כמה תכנים עלו ומתוזמנים ב־Metricool החודש, מול מה שמגיע לו לפי החוזה. החסרים למעלה.'],
+  settings: ['הגדרות שלבים', 'מי אחראי על כל שלב, תוך כמה ימי עבודה, ואיך הוא נקרא. בלי מתכנת.'],
   archive: ['ארכיון', 'לקוחות שהועברו לארכיון: שחזור, או מחיקה לצמיתות.'],
 };
 // The chosen tab is brought whole into its row, which scrolls sideways on a phone when
@@ -271,6 +274,7 @@ function render() {
   else if (view === 'table') renderTable();
   else if (view === 'shoots') renderShoots();
   else if (view === 'content') renderContent();
+  else if (view === 'settings') renderSettings();
   else if (view === 'archive') renderArchive();
   else renderAll();
 }
@@ -916,6 +920,12 @@ function renderContent() {
   if (!contentList) { contentList = mountContentList($('view-content'), { clients: () => allClients }); contentList.reload(); return; }
   contentList.render();
 }
+// ── "הגדרות שלבים" (app/process-settings-ui.js) ──
+let settingsUi = null;
+function renderSettings() {
+  if (!settingsUi) { settingsUi = mountProcessSettings($('view-settings'), { viewer: () => viewer, toast }); return; }
+  settingsUi.render();
+}
 
 // ── Refresh ─────────────────────────────────
 $('btn-refresh').addEventListener('click', () => { archived = null; load(); });
@@ -972,6 +982,8 @@ mountSession(async (staff) => {
   $('tab-archive').hidden = !mayArchive;
   // "תכנים מול החוזה" (22.11.2026): the owner and the managers (Irit, Ofir, Lior).
   $('tab-content').hidden = !isManager(v);
+  // "הגדרות שלבים" (30.12.2026): the owners and the managers (public.is_manager()).
+  $('tab-settings').hidden = !isManager(v);
   $('ow-tabs').hidden = tabsShown().length < 2;
   // Someone with a person of their own goes back to their own tasks; the owner to the team's work.
   if (v.me) $('link-work').textContent = 'המשימות שלי';
@@ -994,7 +1006,7 @@ mountSession(async (staff) => {
 function dressOwner() {
   for (const [hid, name, tone] of [['rows-h', 'alert', 'pink'], ['ans-h', 'chat', 'blue'], ['board-h', 'calendar', 'blue'], ['eod-items-h', 'clock', 'orange'], ['ar-h', 'archive', 'navy'],
     ['na-h', 'lock', 'navy'], ['landing-h', 'inbox', 'teal'], ['wk-h', 'chart', 'purple'], ['approvals-h', 'sign', 'orange']]) headIcon($(hid), name, tone);
-  for (const [tid, name] of [['tab-now', 'alert'], ['tab-all', 'grid'], ['tab-eod', 'clock'], ['tab-table', 'table'], ['tab-shoots', 'camera'], ['tab-content', 'chart'], ['tab-archive', 'archive']]) leadIcon($(tid), name);
+  for (const [tid, name] of [['tab-now', 'alert'], ['tab-all', 'grid'], ['tab-eod', 'clock'], ['tab-table', 'table'], ['tab-shoots', 'camera'], ['tab-content', 'chart'], ['tab-settings', 'edit'], ['tab-archive', 'archive']]) leadIcon($(tid), name);
   besideIcon($('eod-head'), 'clock', 'orange');
   const empty = $('ow-empty');
   if (empty && !empty.querySelector('.k-svg')) { empty.classList.add('k-emptyrow'); empty.prepend(kIcon('check-circle', { size: 20 })); }

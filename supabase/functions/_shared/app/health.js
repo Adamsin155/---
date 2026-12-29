@@ -24,7 +24,7 @@
 // Time waiting on the client never counts against the staff: a process that waits
 // on the client is not late (its deadline moved on by the wait, decision 3), it is
 // never "not started", and deliverables the client is holding are not behind.
-import { STATIONS, PEOPLE, PROCESSES, WORK_HOURS, DELIVERABLES, NETWORKS, PASS_OWNER, isStarDay, starShort, characterizerOf } from './protocol.js';
+import { STATIONS, PEOPLE, PROCESSES, WORK_HOURS, DELIVERABLES, NETWORKS, PASS_OWNER, isStarDay, starShort, characterizerOf, accessOwnerOf } from './protocol.js';
 import {
   isResolved, blockers, businessDaysBetween, isBusinessDay, parseDate, roundsOf, roundContext, IMPORT_NOTE,
   isImported, workingMinutesBetween, addWorkingMinutes, workedMinutes, targetMinutes, durationStart, weekKey,
@@ -1033,7 +1033,7 @@ export function upcomingEvents(clients, stateOf, now = new Date(), days = 7, che
       const p27 = byId.get(`${x.pid}p27`);
       if (p27) add(p27.dueAt || promisedClosing(x.ctx.shoot_at), 'delivery', `סגירת הסרטונים${round}`, responsibleOf(p27, checksByClient[c.id] || {}, c, now), p27);
       const p30 = byId.get(`${x.pid}p30`);
-      if (p30) add(p30.dueAt, 'campaign', `קמפיין${round}`, 'lior', p30);
+      if (p30) add(p30.dueAt, 'campaign', `קמפיין${round}`, accessOwnerOf(x.ctx), p30); // v16: Anna's and Nadia's
     }
     const p34 = byId.get('p34');
     if (p34) add(p34.startAt, 'renewal', 'חידוש: מתחילים לדבר על ההמשך', 'lior', p34);

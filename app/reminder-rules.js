@@ -48,7 +48,7 @@
 //       overdue   true: a digest lists it with what is late
 //       title / body (inst, env) → text (plain Hebrew; the title is also the digest line)
 //       url       (inst, env) → where this step opens, when not the case's own page
-import { ELI_ABSENT, PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
+import { ELI_ABSENT, PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, accessOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
 import { editingDaysOf } from './protocol-versions.js';
 import {
   isBusinessDay, addWorkingMinutes, parseDate, IMPORT_NOTE, isImported, pauseOf, workFloor,
@@ -79,6 +79,8 @@ import { STATUS_RULES, STATUS_SOURCES } from './status-rules.js';
 import { YEAR_RULES } from './year-rules.js';
 // The ladder of a late item and the owners' end-of-day table (docs/ops.md, section 48).
 import { LATE_LADDER, LATE_URL, lateItems, lateWords } from './late-chain.js';
+// Section 166: the 08:30 morning reminder carries what is late, so the 09:00 hour and the overnight "באיחור" are folded into it.
+import { MORNING, NAG_FOLDED, toldInMorning } from './morning-digest.js';
 import { EOD } from './day-summary.js';
 
 export const OWNER = 'owner';
@@ -394,7 +396,8 @@ export const RULES = [
       const out = [];
       for (const c of env.clients) {
         // 8 (the Highlights) is the client's characterizer's since 1.11.2026: Ofir (pagesOwnerOf; Noam too from 1.11 to 10.11.2026).
-        const TEAM = [['ilai', ['p07', 'p09'], 'p07'], [pagesOwnerOf(c), ['p08'], 'p08'], ['lior', ['p10'], 'p10']];
+        // v16 (30.12.2026): 8 is Amit's, page design only.
+        const TEAM = [['ilai', ['p07', 'p09'], 'p07'], ['amit', ['p08'], 'p08'], ['lior', ['p10'], 'p10']];
         const p4 = env.stateOf(c).states.find((s) => s.proc.id === 'p04');
         if (!p4) continue;
         const i0 = procCase(env, c, p4);
@@ -787,7 +790,8 @@ export const RULES = [
     },
     steps: [
       { id: 'irit', to: 'irit', level: 'ring', when: (i) => i.send, title: (i) => `לשלוח ללקוח עכשיו: הסרטונים · ${i.name}`, body: () => 'אופיר אישר. אחרי השליחה רץ שעון של 5 דקות.' },
-      { id: 'lior', to: 'lior', level: 'quiet', when: (i) => i.campaign, title: (i) => `אפשר לבנות קמפיין: ${i.name}`, body: () => 'אופיר אישר את הסרטונים. יעד: יום עסקים.' },
+      // v16 (30.12.2026): the campaigns are Anna's and Nadia's (the step id stays 'lior').
+      { id: 'lior', to: (i) => accessOwnerOf(i.ctx), level: 'quiet', when: (i) => i.campaign, title: (i) => `אפשר לבנות קמפיין: ${i.name}`, body: () => 'אופיר אישר את הסרטונים. יעד: יום עסקים.' },
     ],
   },
 
@@ -1194,7 +1198,7 @@ export const RULES = [
         .map((i) => ({ ...i, id: i.proc.id, anchors: { event: i.doneAt('p25.approved') } }));
     },
     steps: [
-      { id: 'next', businessDays: 1, at: '08:30', to: 'lior', level: 'digest', title: (i) => `קמפיין היום: ${i.name}`, body: () => '' },
+      { id: 'next', businessDays: 1, at: '08:30', to: (i) => accessOwnerOf(i.ctx), level: 'digest', title: (i) => `קמפיין היום: ${i.name}`, body: () => '' },
     ],
   },
 
@@ -2293,7 +2297,9 @@ const lateOf = (env) => (env.lateItems ||= allLate(env)
 const lateUrl = (x) => (x.kind === 'task' ? TASK_URL(x.cid) : clientUrl(x.cid, x.procId));
 const lateLine = (x, env) => `${x.name} · ${x.what} (באיחור ${lateWords(x.dueAt, env.now)})`;
 const listed = (lines, max = LATE_LADDER.listMax) => (lines.length > max ? [...lines.slice(0, max), `ועוד ${lines.length - max}`] : lines);
-const NAG_WORDS = `תזכורת ב־${LATE_LADDER.nagAt.join(' וב־')} בכל יום עבודה, עד שזה מסומן`;
+// The hours the late reminder still rings at: 09:00 is the morning reminder's (section 166, MORNING.foldsNag).
+export const NAG_AT = LATE_LADDER.nagAt.filter((t) => !(MORNING.foldsNag && t === NAG_FOLDED));
+const NAG_WORDS = `תזכורת בבוקר וב־${NAG_AT.join(' וב־')} בכל יום עבודה, עד שזה מסומן`;
 // The first of the day's reminder hours at or after `d` (a working day, inside the sending hours).
 export function nextNagSlot(d) {
   let day = new Date(d);
@@ -2341,7 +2347,8 @@ const LADDER_RULES = [
     steps: [
       // Since 5.11.2026 (section 100) only whoever holds it: no "מתעכב אצל" to those who wait, no copy to
       // the managers or the owners (the owners' 19:00 table and the "באיחור" tab show everything late).
-      { id: 'own', to: (i) => i.x.holders.filter((p) => !toldByLate(i.x, p)), level: 'ring', batch: true, overdue: true, when: (i, env) => !i.x.rung && justLate(i, env), title: (i) => `באיחור: ${i.name} · ${i.x.what}`, body: (i, env) => `היעד היה ${whenText(i.x.dueAt, env.now)}. ${NAG_WORDS}.` },
+      // Work that became late overnight is in the 08:30 morning reminder already (section 166): no second ring.
+      { id: 'own', to: (i) => i.x.holders.filter((p) => !toldByLate(i.x, p)), level: 'ring', batch: true, overdue: true, when: (i, env) => !i.x.rung && justLate(i, env) && !toldInMorning(i.x), title: (i) => `באיחור: ${i.name} · ${i.x.what}`, body: (i, env) => `היעד היה ${whenText(i.x.dueAt, env.now)}. ${NAG_WORDS}.` },
     ],
   },
   {
@@ -2349,7 +2356,7 @@ const LADDER_RULES = [
     instances(env) {
       if (!isBusinessDay(env.now)) return [];
       // The slot `now` is in: the last of today's hours that passed (only inside the sending hours).
-      const slot = LATE_LADDER.nagAt.map((t) => ({ t, at: atIL(env.now, t) })).filter((x) => x.at <= env.now && inSendHours(x.at)).at(-1);
+      const slot = NAG_AT.map((t) => ({ t, at: atIL(env.now, t) })).filter((x) => x.at <= env.now && inSendHours(x.at)).at(-1);
       if (!slot) return [];
       const by = new Map();
       const held = heldAt(env, slot);
@@ -2848,3 +2855,31 @@ RULES.push({
   ],
 });
 RULE_BY_ID.set(CONTENT_RULES.summary, RULES.at(-1));
+
+// ── Hand-offs with no message of their own (the owner, 30.12.2026; docs/ops.md, section 166) ──
+// When a step closes, the owner of the next one hears it. Almost every hand-off of the protocol already
+// has its own ring (app/handoffs.js and the rules above: the accesses, the graphics, the editor, the
+// videos…); these are the ones that had none. Each: `from` closed (now, not by importing history) while
+// `to` is open and has started, one quiet message to whoever owns `to` (or took it), once per moment.
+export const HAND_NEXT = [
+  {
+    // "פקודה להתחיל תסריטים": the shoot day was set (11), the scripts (12) can be written for it.
+    id: 'handScripts', from: 'p11', to: 'p12', event: 'יום צילום נקבע: לכתוב תסריטים (11→12)',
+    title: (i) => `נקבע יום צילום: ${i.name}`,
+    body: (i, env) => `${shootAt(i) ? `${whenText(shootAt(i), env.now)}. ` : ''}אפשר להתחיל לכתוב את התסריטים.`,
+  },
+];
+for (const hn of HAND_NEXT) {
+  const rule = {
+    id: hn.id, event: hn.event, procs: [hn.to],
+    instances(env) {
+      return casesOf(env, hn.to, (i) => !halted(i) && !!i.s.startAt && !!i.finishedAt(hn.from)).map((i) => {
+        const done = i.finishedAt(hn.from);
+        return { ...i, id: `${i.proc.id}@${done.toISOString()}`, anchors: { event: i.s.startAt > done ? i.s.startAt : done } };
+      });
+    },
+    steps: [{ id: 'next', to: (i) => answersFor(i.proc.owners), level: 'quiet', title: hn.title, body: hn.body }],
+  };
+  RULES.push(rule);
+  RULE_BY_ID.set(rule.id, rule);
+}

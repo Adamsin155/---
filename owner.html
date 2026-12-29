@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="app/styles/owner.css">
   <link rel="stylesheet" href="app/styles/landing.css">
   <link rel="stylesheet" href="app/styles/manager.css" data-manager-css>
+  <link rel="stylesheet" href="app/styles/process-settings.css">
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/shell.css">
 </head>
@@ -96,6 +97,7 @@
           <button type="button" role="tab" class="tab" id="tab-table" aria-controls="view-table" hidden>טבלה</button>
           <button type="button" role="tab" class="tab" id="tab-shoots" aria-controls="view-shoots" hidden>ימי צילום</button>
           <button type="button" role="tab" class="tab" id="tab-content" aria-controls="view-content" hidden>תכנים מול החוזה</button>
+          <button type="button" role="tab" class="tab" id="tab-settings" aria-controls="view-settings" hidden>הגדרות שלבים</button>
           <button type="button" role="tab" class="tab" id="tab-archive" aria-controls="view-archive" hidden>ארכיון</button>
         </div>
 
@@ -159,6 +161,7 @@
         <!-- The contents of each month against the contract (app/content-month-ui.js; docs/ops.md, section 144):
              the owner and the managers. -->
         <section class="block ow-view cmo" id="view-content" role="tabpanel" aria-labelledby="tab-content" hidden></section>
+        <section class="block ow-view ps-view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
 
         <!-- Who did what on which day (app/work-history-logic.js; docs/ops.md, section 82). -->
         <section class="block ow-view wh-view" id="view-work" role="tabpanel" aria-labelledby="tab-work" hidden>

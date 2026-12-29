@@ -19,7 +19,7 @@
 //   rule    the reminder rule that nags when it is not done (app/reminder-rules.js),
 //           or null: nothing reminds of it (a client in landing sends no reminders).
 // A queue with nothing in it gives no line.
-import { PEOPLE } from './protocol.js';
+import { PEOPLE, ACCESS_PAIR } from './protocol.js';
 import { MESSAGES_OFF } from './messages-logic.js';
 import { inLanding, isBusinessDay, clientLabel } from './protocol-logic.js';
 import { nextShootDay } from './shoot-plan.js';
@@ -227,7 +227,8 @@ export function flowLines({ viewer, clients = [], checks = {}, stateOf, tasks = 
   // Connecting is his step since he takes the accesses (Ilai's until then). The card is on
   // the Gantt index; here a quiet line to it.
   // Amit too since 15.11.2026: she sets the pages up when she is the client's characterizer.
-  if ((me === 'ofir' || me === 'amit') && extra.metricool) {
+  // v16 (30.12.2026): the connections are Anna's and Nadia's (ACCESS_PAIR).
+  if (ACCESS_PAIR.includes(me) && extra.metricool) {
     const p = extra.metricool;
     if (p.notConnected) {
       add({ id: 'metricool-connect', bucket: 'today', tone: 'plain', n: p.notConnected, rule: null, href: NOT_CONNECTED_URL, cta: 'לחיבור',
@@ -265,7 +266,7 @@ export function flowNeeds(viewer, now = new Date()) {
   if (me === 'irit') needs.push('messages');
   if (QUOTE_LIST_VIEWERS.includes(me)) needs.push('unsigned');
   if (me === 'ofir') needs.push('liorShoot');
-  if (me === 'ilai' || me === 'ofir' || me === 'amit') needs.push('metricool');
+  if (me === 'ilai' || ACCESS_PAIR.includes(me)) needs.push('metricool');
   if (PHOTOGRAPHERS.includes(me) || (PHOTOGRAPHERS.length && AVAILABILITY_MANAGERS.includes(me) && missingForManagers(now))) needs.push('availability');
   return needs;
 }

@@ -1579,9 +1579,11 @@ const GROUP_ICON = {
   urgent: ['bolt', 'pink'], escalation: ['flag', 'pink'], overdue: ['alert', 'pink'], today: ['sun', 'orange'], tomorrow: ['calendar', 'blue'],
   week: ['calendar', 'navy'], later: ['calendar', 'navy'], client: ['hourglass', 'purple'], soon: ['clock', 'teal'],
 };
-// The order of the list (the owner, 20.10.2026): urgent first of all, then what is due
-// today, and only then what is late; today's meeting no longer sits under five late cards.
-const BUCKETS = [['urgent', 'דחוף'], ['escalation', 'חריגות שדווחו'], ['today', 'היום'], ['overdue', 'באיחור'], ['tomorrow', 'מחר'], ['week', 'השבוע'], ['later', 'בהמשך'], ['client', 'ממתין ללקוח']];
+// The order of the list: urgent first of all, then what is late, then what is due today, then the rest
+// ("מה עליי היום", the owner, 30.12.2026; docs/ops.md, section 166). From 20.10.2026 until then today came
+// before late; since late counts in whole business days (section 162) it is rare and comes first, and
+// more than LATE_INLINE of it is still one counted line to the "באיחור" tab.
+const BUCKETS = [['urgent', 'דחוף'], ['escalation', 'חריגות שדווחו'], ['overdue', 'באיחור'], ['today', 'היום'], ['tomorrow', 'מחר'], ['week', 'השבוע'], ['later', 'בהמשך'], ['client', 'ממתין ללקוח']];
 // On my own list, more late things than this are one counted line to the "באיחור" tab
 // instead of their cards (the owner, 20.10.2026); this many or fewer stay cards.
 const LATE_INLINE = 3;
