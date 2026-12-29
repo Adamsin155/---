@@ -158,4 +158,12 @@ export function makeProcessData(db) {
 }
 
 const live = makeProcessData(supabase);
-export const { loadProcessMarks, saveProcessMark, loadEvidence, loadProposals, decideProposal, loadComplaints, saveComplaint, loadComplaintLog } = live;
+// One named export each (tests/modules-parse.test.mjs reads them).
+export const loadProcessMarks = live.loadProcessMarks;
+export const saveProcessMark = live.saveProcessMark;
+export const loadEvidence = live.loadEvidence;
+export const loadProposals = live.loadProposals;
+export const decideProposal = live.decideProposal;
+export const loadComplaints = live.loadComplaints;
+export const saveComplaint = live.saveComplaint;
+export const loadComplaintLog = live.loadComplaintLog;
