@@ -524,3 +524,9 @@ dialog .dlg-foot .btn { min-height: 46px; }
 .cc-more[open] > summary::after { transform: rotate(180deg); }
 .cc-more[open] > summary { margin-bottom: 8px; }
 #cc-panels .ptab-panel > .cc-links { background: var(--ds-ground); border-radius: var(--ds-r-card, 20px); padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* The shoot day from the calendar (30.12.2026; app/shoot-from-calendar.js): one button, or the conflict. */
+.cc-calshoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; flex-basis: 100%; inline-size: 100%; font-size: 13px; color: var(--ds-ink-2); }
+.cc-calshoot .btn { white-space: normal; text-align: start; border-radius: 12px; block-size: auto; min-block-size: 36px; padding-block: 6px; line-height: 1.35; }
+.cc-calshoot.is-conflict { color: var(--ds-amber); font-weight: 600; }
+.cc-calshoot-types { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; inline-size: 100%; }
+.cc-facts > .fact:has(.cc-calshoot) { grid-column: 1 / -1; }

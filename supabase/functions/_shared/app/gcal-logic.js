@@ -136,6 +136,10 @@ export function parseRrule(v) {
 // The VEVENTs of a calendar: { zone, events: [{ uid, start, end, duration, summary,
 // location, status, rrule, exdates, recurrenceId }] } (start/end/exdates/recurrenceId as
 // parseWhen gives them). An alarm inside an event is skipped.
+// The client of an invite the system made (app/calendar-view.js, app/client-card.js: "כרטיס הלקוח:
+// …client.html?id=<id>"): its id, or null. The description itself is never kept.
+const REF_RE = /client\.html\?id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+export const clientRef = (text) => { const m = REF_RE.exec(String(text || '')); return m ? m[1].toLowerCase() : null; };
 export function parseIcs(text) {
   const lines = unfold(text);
   let calZone = TZ;
@@ -160,7 +164,7 @@ export function parseIcs(text) {
     else if (!cur && p.name === 'X-WR-TIMEZONE') calZone = cleanZone(p.value, TZ);
   }
   const events = raw.map((props) => {
-    const e = { uid: '', start: null, end: null, duration: null, summary: '', location: '', status: '', rrule: null, exdates: [], recurrenceId: null };
+    const e = { uid: '', start: null, end: null, duration: null, summary: '', location: '', status: '', rrule: null, exdates: [], recurrenceId: null, ref: null };
     for (const p of props) {
       if (p.name === 'UID') e.uid = p.value.trim();
       else if (p.name === 'DTSTART') e.start = parseWhen(p.value, p.params, calZone);
@@ -168,6 +172,8 @@ export function parseIcs(text) {
       else if (p.name === 'DURATION') e.duration = durationMs(p.value);
       else if (p.name === 'SUMMARY') e.summary = unescapeText(p.value);
       else if (p.name === 'LOCATION') e.location = unescapeText(p.value);
+      // Only the client's id of our own invite's card link is kept from the description (30.12.2026).
+      else if (p.name === 'DESCRIPTION') e.ref = clientRef(unescapeText(p.value));
       else if (p.name === 'STATUS') e.status = p.value.trim().toUpperCase();
       else if (p.name === 'RRULE') e.rrule = parseRrule(p.value);
       else if (p.name === 'RECURRENCE-ID') e.recurrenceId = parseWhen(p.value, p.params, calZone);
@@ -324,7 +330,9 @@ export function googleRows(text, { clients = [], now = new Date(), onlyClients =
     if (start > until || (end || start) < from) return;
     const summary = clip(e.summary, 200);
     const location = clip(e.location, 200);
-    const match = matchClient(summary, clients, location);
+    // Our own invite names its client by id (30.12.2026); else the name in the title, conservatively.
+    const own = e.ref ? clients.find((c) => String(c.id).toLowerCase() === e.ref) : null;
+    const match = own ? { id: own.id, score: 1 } : matchClient(summary, clients, location);
     // Only a meeting with one of our clients is kept (the owner, 5.11.2026: "רק מה שרלוונטי"):
     // a private meeting never reaches the database. One kept before is marked gone and hidden.
     if (onlyClients && !match) { stats.private = (stats.private || 0) + 1; return; }
