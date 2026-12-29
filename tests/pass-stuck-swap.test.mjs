@@ -35,9 +35,10 @@ const UPTO_SHOOT = ['p01', 'p02', 'p03', 'p04', 'p05', 'p05b', 'p06', 'p07', 'p0
 
 // ── The stuck client ────────────────────────
 test('stuck: how long what blocks the client has been open, and with whom', () => {
-  const now = IL(2026, 10, 22, 10); // Thursday
+  // Section 162: editing is late only after 14 business days from the shoot (8.10: Wednesday 28.10).
+  const now = IL(2026, 11, 2, 10); // Monday
   const w = world();
-  // Editing assigned to Nadia on Sunday 11.10: due Tuesday 13.10 (two business days), seven business days ago.
+  // Editing assigned to Nadia on Sunday 11.10 (its goal Tuesday 13.10); late from the end of Wednesday 28.10.
   const c = client(w, { editor: 'nadia', char_at: IL(2026, 10, 1, 10).toISOString(), shoot_at: IL(2026, 10, 8, 10).toISOString() });
   all(w, c, UPTO_SHOOT, IL(2026, 10, 8, 18), IMPORT_NOTE);
   all(w, c, ['p22a'], IL(2026, 10, 11, 12));
@@ -45,20 +46,21 @@ test('stuck: how long what blocks the client has been open, and with whom', () =
   const s = clientState(c, w.checks[c.id], now);
   const late = stuckOf(c, s, { checks: w.checks[c.id] }, now).find((x) => x.code === 'late');
   assert.match(late.text, /^באיחור של יותר מיומיים: /);
-  assert.equal(late.age, '22 · עריכת הסרטונים: פתוח 9 ימי עסקים, מהם 7 באיחור · אצל נדיה');
+  assert.equal(late.age, '22 · עריכת הסרטונים: פתוח 16 ימי עסקים, מהם 3 באיחור · אצל נדיה');
   // The same, in the parts of the pass's one line (20.10.2026).
-  assert.deepEqual([late.what, late.who, late.when], ['22 · עריכת הסרטונים', 'nadia', 'פתוח 9 ימי עסקים, מהם 7 באיחור']);
-  assert.deepEqual([late.days, late.lateDays], [9, 7]);
+  assert.deepEqual([late.what, late.who, late.when], ['22 · עריכת הסרטונים', 'nadia', 'פתוח 16 ימי עסקים, מהם 3 באיחור']);
+  assert.deepEqual([late.days, late.lateDays], [16, 3]);
   // A wait on the client past its recheck date: how long we have been waiting.
   const w2 = world();
   const d = client(w2, { deal_at: IL(2026, 10, 14, 9).toISOString(), created_at: IL(2026, 10, 14, 9).toISOString() });
   mark(w2, d, 'p01.wait', IL(2026, 10, 15, 9, 30), JSON.stringify({ reason: 'חוזה', recheck: '2026-10-19' }));
   mark(w2, d, 'p01.prepared', IL(2026, 10, 21, 9));
   const got = stuckOf(d, clientState(d, w2.checks[d.id], now), { checks: w2.checks[d.id] }, now);
-  assert.equal(got.find((x) => x.code === 'recheck').age, 'ממתין ללקוח 5 ימי עסקים');
+  assert.equal(got.find((x) => x.code === 'recheck').age, 'ממתין ללקוח 12 ימי עסקים');
   // The late process: how long it is open and how much of it late (v13: the group, 2, which had no start of
   // its own, left the protocol; 11 now starts at the signing, here the deal, so its age has both).
-  assert.equal(got.find((x) => x.code === 'late').age, '11 · קביעת יום צילום: פתוח 6 ימי עסקים, מהם 5 באיחור · אצל עירית');
+  // (Section 162: the shoot day may be set within 10 business days of the deal, Wednesday 28.10.)
+  assert.equal(got.find((x) => x.code === 'late').age, '11 · קביעת יום צילום: פתוח 13 ימי עסקים, מהם 3 באיחור · אצל עירית');
   // No activity: the text already says how long.
   const w3 = world();
   const e = client(w3, { deal_at: IL(2026, 10, 1, 10).toISOString(), created_at: IL(2026, 10, 1, 10).toISOString(), char_at: IL(2026, 10, 5, 10).toISOString() });
@@ -135,7 +137,7 @@ test('a swap and the editing clocks: on time the days start over, a late job kee
   let k = swapClock(job, now);
   assert.deepEqual([k.late, k.choice, hhmm(k.keepDue), hhmm(k.restartDue)], [false, 'restart', '20.10 18:00', '22.10 18:00']);
   // Marking 22א again (what "restart" does) moves the three deadlines; leaving it keeps them.
-  const due = (id) => hhmm(clientState(c, w.checks[c.id], now).states.find((s) => s.proc.id === id).dueAt);
+  const due = (id) => hhmm(clientState(c, w.checks[c.id], now).states.find((s) => s.proc.id === id).goalAt); // the goals (section 162)
   assert.deepEqual(['p22', 'p24', 'p27'].map(due), ['20.10 18:00', '20.10 18:00', '22.10 18:00']);
   mark(w, c, 'p22a.assigned', now);
   assert.deepEqual(['p22', 'p24', 'p27'].map(due), ['22.10 18:00', '22.10 18:00', '26.10 18:00']);

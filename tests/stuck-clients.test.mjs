@@ -82,7 +82,8 @@ test('A: a tick is not a date: "the meeting was set" marked with no date keeps t
   mark(w, c, 'p03.scheduled', IL(2026, 10, 11, 9, 41));
   const now = IL(2026, 10, 12, 11);
   assert.equal(p03(w, c, now).complete, false);
-  assert.equal(p03(w, c, now).status, 'overdue');
+  assert.equal(p03(w, c, now).status, 'today'); // late from the day after its deadline (section 162)
+  assert.equal(p03(w, c, IL(2026, 10, 13, 9)).status, 'overdue');
   assert.equal(mine(w, c, 'irit', now).length, 1);
   c.char_at = IL(2026, 10, 14, 10).toISOString();
   assert.equal(p03(w, c, now).complete, true);
@@ -137,14 +138,16 @@ test('A: the first day is the new deal\'s ladder; from the next business morning
   assert.equal(of(first, 'deal', 'due', 'irit')[0].body, 'עוד חסר: מועד אפיון.');
   assert.equal(of(first, 'deal', 'lior', 'lior').length, 1);
   assert.deepEqual(of(first, 'meetingDate').map((r) => r.step), []);
-  // Monday: not before 10:00, then one ring; Lior's list has it from a business day after the deadline.
+  // Monday: not before 10:00, then one ring. Lior's list speaks of lateness: from the business-day deadline
+  // (the end of Monday), the next work morning (section 162).
   assert.deepEqual(of(due(w, IL(2026, 10, 12, 9, 59)), 'meetingDate', null, 'irit'), []);
   const mon = due(w, IL(2026, 10, 12, 10));
   const ring = of(mon, 'meetingDate', 'd2026-10-12', 'irit');
   assert.equal(ring.length, 1);
   assert.deepEqual([ring[0].level, ring[0].title, hhmm(ring[0].at)], ['ring', 'עוד אין מועד לפגישת האפיון: מאפיית הדקל · רונית דקל', `12.10 ${MEETING_DATE.dailyAt}`]);
-  const list = of(mon, 'meetingDate', 'list', 'lior');
-  assert.deepEqual([list.length, list[0].level, list[0].list, hhmm(list[0].at)], [1, 'digest', true, '12.10 09:41']);
+  assert.deepEqual(of(mon, 'meetingDate', 'list', 'lior'), []);
+  const list = of(due(w, IL(2026, 10, 13, 9)), 'meetingDate', 'list', 'lior');
+  assert.deepEqual([list.length, list[0].level, list[0].list, hhmm(list[0].at)], [1, 'digest', true, '13.10 09:00']);
   // Tuesday: a new ring (its own key); the weekend: none.
   assert.equal(of(due(w, IL(2026, 10, 13, 10), mon.map((r) => r.key)), 'meetingDate', 'd2026-10-13', 'irit').length, 1);
   assert.deepEqual(of(due(w, IL(2026, 10, 16, 10)), 'meetingDate').filter((r) => /^d/.test(r.step)), []);

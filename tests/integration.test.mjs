@@ -57,7 +57,10 @@ test('"קיבלתי" (p27.toilai): Ilai hears of the finals whatever the version
   assert.equal(versionOf(old), 1);
   const at11 = due(w, IL(2026, 10, 22, 11));
   assert.deepEqual(pick(at11, 'finalReady', 'ilai').map((r) => r.clientId).sort(), [old.id, cur.id].sort());
-  const at18 = due(w, IL(2026, 10, 22, 18));
+  // (Lior's line is lateness: after editing's deadline, 14 business days from the shoot, the next work
+  // morning, Sunday 8.11: section 162.)
+  assert.deepEqual(pick(due(w, IL(2026, 10, 22, 18)), 'finalReady', 'lior'), []);
+  const at18 = due(w, IL(2026, 11, 8, 9));
   assert.deepEqual(pick(at18, 'finalReady', 'lior').map((r) => r.clientId), [cur.id]);
   // Not a "late" line on 27 from the general rule either.
   assert.equal(at18.filter((r) => r.rule === 'late' && r.key.includes(':p27@')).length, 0);
@@ -66,7 +69,7 @@ test('"קיבלתי" (p27.toilai): Ilai hears of the finals whatever the version
   const v2 = finals(w2, 2, {});
   v2.created_at = '2026-09-29T13:30:00Z';
   assert.equal(versionOf(v2), 2);
-  assert.equal(pick(due(w2, IL(2026, 10, 22, 18)), 'finalReady', 'lior').length, 1);
+  assert.equal(pick(due(w2, IL(2026, 11, 8, 9)), 'finalReady', 'lior').length, 1);
 });
 
 test('a case is fresh when its rule says so, or when its whole process is newer than the client', () => {

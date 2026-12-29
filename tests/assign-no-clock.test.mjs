@@ -104,9 +104,10 @@ test('the shift of the chosen time moves the deadlines of 22, 24 and 27 together
   const at = IL(2026, 10, 18, 10); // Sunday
   assign(w, c, 'anna', at);
   const now = IL(2026, 10, 18, 11);
-  const before = Object.fromEntries(['p22', 'p24', 'p27'].map((id) => [id, proc(w, c, id, now).dueAt]));
+  // (The goals move; the late deadline is editing's 14 business days from the shoot, or a goal past it: section 162.)
+  const before = Object.fromEntries(['p22', 'p24', 'p27'].map((id) => [id, proc(w, c, id, now).goalAt]));
   mark(w, c, SHIFT_KEY(), at, shiftNote(editingShift(c, 5), 'זמן העריכה שנבחר בשיוך'));
-  for (const id of ['p22', 'p24', 'p27']) assert.equal(+proc(w, c, id, now).dueAt, +addBusinessDays(before[id], 3), id);
+  for (const id of ['p22', 'p24', 'p27']) assert.equal(+proc(w, c, id, now).goalAt, +addBusinessDays(before[id], 3), id);
 });
 
 test('the queue: on the same shoot day the most videos left first, a client in landing last', () => {
