@@ -838,7 +838,9 @@ export const wholeDay = (d) => (!d ? null : isDayEnd(d) ? d : addBusinessDays(d,
 export function domainTarget(dom, ctx, procs = [], checks = {}, now = new Date()) {
   if (!dom) return null;
   const from = dom.from === 'shoot' ? 'shoot' : ctx.round ? 'char' : 'deal';
-  const base = anchor(from, ctx, procs, checks, now);
+  // From the real date (a client taken in from landing keeps its own deal: the activation's floor
+  // already gives the process's own deadline at least the end of the next business day).
+  const base = realAnchor(from, ctx, procs, checks, now);
   return base ? addBusinessDays(base, dom.days) : null;
 }
 export function lateDeadline(proc, ctx, goalAt, procs = [], checks = {}, now = new Date()) {
@@ -884,19 +886,29 @@ export function packageDone(client) {
   return keys.every((k) => Math.max(Number(d.done?.[k]) || 0, Number(work[k]) || 0) >= Number(d[k]));
 }
 function closePassed(states, client, checks, now) {
-  const closed = new Set();
+  // Per track, the moment it went past the shoot day: the first done mark of the shoot day or after
+  // it, or the shoot day itself (a time of -Infinity when only imported history says so).
+  const since = new Map();
+  const at = (c) => (c?.note === IMPORT_NOTE || !c?.at ? -Infinity : new Date(c.at).getTime());
+  const put = (t, ms) => { if (!since.has(t) || ms < since.get(t)) since.set(t, ms); };
   for (const s of states) {
     const t = trackOf(s);
-    if (closed.has(t)) continue;
     const r = rankOf(s);
-    if (!s.proc.recurring && r >= SHOOT_RANK && r < ONGOING_RANK && s.proc.items.some((i) => checks[i.key]?.state === 'done')) closed.add(t);
-    else if (shootHeld({ pid: t, ctx: s.proc.ctx || client }, checks, now)) closed.add(t);
+    if (!s.proc.recurring && r >= SHOOT_RANK && r < ONGOING_RANK) for (const i of s.proc.items) if (checks[i.key]?.state === 'done') put(t, at(checks[i.key]));
+    if (!since.has(t) || since.get(t) > -Infinity) {
+      const held = shootHeld({ pid: t, ctx: s.proc.ctx || client }, checks, now);
+      if (held) put(t, held.at ? held.at.getTime() : -Infinity);
+    }
   }
   const whole = packageDone(client);
   for (const s of states) {
     if (s.complete || s.proc.recurring) continue;
     const r = rankOf(s);
-    const why = closed.has(trackOf(s)) && r >= 0 && r < SHOOT_RANK ? 'later' : whole && r >= 0 && r <= POST_RANK ? 'package' : null;
+    // Work of its own marked after that moment is still under way (the graphics handed over after the
+    // shoot day): it is not closed.
+    const from = since.get(trackOf(s));
+    const moved = from !== undefined && s.proc.items.some((i) => at(checks[i.key]) > from);
+    const why = from !== undefined && !moved && r >= 0 && r < SHOOT_RANK ? 'later' : whole && r >= 0 && r <= POST_RANK ? 'package' : null;
     if (why) Object.assign(s, { complete: true, passed: why, gap: null });
   }
 }

@@ -81,7 +81,7 @@ export function clockTime(clock, now = new Date()) {
     const t = ladderAt(clock.fast, now);
     // `meeting`: Ofir is in a characterization meeting, and the count waits for its end (v10).
     return {
-      state: t.phase === 'run' ? 'running' : 'expired', phase: t.phase, remaining: t.phase === 'run' ? t.remaining : clock.fast.dueAt - now,
+      state: t.phase === 'run' ? 'running' : 'expired', phase: t.phase, late: t.late, remaining: t.phase === 'run' ? t.remaining : clock.fast.dueAt - now,
       more: t.phase === 'late' ? t.remaining : 0, paused: t.paused || (!!t.meeting && t.phase !== 'told'), resumeAt: t.resumeAt, meeting: t.phase === 'told' ? null : t.meeting,
     };
   }
