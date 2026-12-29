@@ -1076,11 +1076,11 @@ export function openItemsFor(person, client, checks, state, now = new Date()) {
       // The detail this item waits for is filled in right on the list (`fields`): the
       // entry stays although it cannot be ticked yet (fieldGap).
       if (s.gap && s.gap.item.key === i.key) {
-        out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1, fields: s.gap.fields });
+        out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, goalAt: s.goalAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1, fields: s.gap.fields });
         continue;
       }
       if (i.optional || isResolved(i, checks[i.key], now) || blockers(i, s.proc.ctx || client, checks)) continue;
-      out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1 });
+      out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, goalAt: s.goalAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1 });
     }
   }
   return out;

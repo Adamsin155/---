@@ -67,8 +67,8 @@ const pastWord = (t) => (t.late ? 'באיחור' : 'היעד עבר');
 const fastLabel = (t, now) => (t.meeting ? (t.phase === 'late' ? `${pastWord(t)} · ${MEETING_WORDS}` : MEETING_WORDS)
   : t.phase === 'run' ? (t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו') : pastWord(t));
 const fastLeft = (t) => (t.phase === 'run' ? clockDigits(t.remaining) : '');
-const stateLabel = (t, now) => (t.phase ? fastLabel(t, now) : t.state === 'expired' ? 'נגמר לפני' : t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו');
-const leftText = (row, t, now) => (t.phase ? fastLeft(t) : t.state === 'expired' ? lateBy(row.deadline, now) : clockDigits(t.remaining));
+const stateLabel = (t, now) => (t.phase ? fastLabel(t, now) : t.state === 'expired' ? 'נגמר לפני' : t.state === 'passed' ? 'היעד עבר' : t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו');
+const leftText = (row, t, now) => (t.phase ? fastLeft(t) : t.state === 'expired' ? lateBy(row.deadline, now) : t.state === 'passed' ? '' : clockDigits(t.remaining));
 // The one action of a fast row: Ofir's screen, opened on this very check or assignment.
 function fastAct(row) {
   const sid = clockDomId(row.id);

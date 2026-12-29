@@ -81,12 +81,14 @@ export function clockTime(clock, now = new Date()) {
     const t = ladderAt(clock.fast, now);
     // `meeting`: Ofir is in a characterization meeting, and the count waits for its end (v10).
     return {
-      state: t.phase === 'run' ? 'running' : 'expired', phase: t.phase, late: t.late, remaining: t.phase === 'run' ? t.remaining : clock.fast.dueAt - now,
+      state: t.phase === 'run' ? 'running' : (t.late ? 'expired' : 'passed'), phase: t.phase, late: t.late, remaining: t.phase === 'run' ? t.remaining : clock.fast.dueAt - now,
       more: t.phase === 'late' ? t.remaining : 0, paused: t.paused || (!!t.meeting && t.phase !== 'told'), resumeAt: t.resumeAt, meeting: t.phase === 'told' ? null : t.meeting,
     };
   }
   const left = clock.deadline - now;
-  if (left <= 0) return { state: 'expired', remaining: left, paused: false, resumeAt: null };
+  // A goal that ran out before the business-day deadline (`lateAt`, docs/ops.md, section 162) has
+  // passed ('passed', "היעד עבר"): it is not late, and not red.
+  if (left <= 0) return { state: clock.lateAt && now <= clock.lateAt ? 'passed' : 'expired', remaining: left, paused: false, resumeAt: null };
   if (!clock.office) return { state: 'running', remaining: left, paused: false, resumeAt: null };
   const resume = nextWorkMoment(now);
   const paused = resume > now;
@@ -147,7 +149,8 @@ export function clocksFor(person, clients, checksByClient = {}, { now = new Date
     const groups = new Map();
     for (const e of openItemsFor(person, client, checks, state, now)) {
       if (e.status === 'client' || !e.dueAt) continue; // waiting on the client stops the clock
-      if (!groups.has(e.proc.id)) groups.set(e.proc.id, { proc: e.proc, dueAt: e.dueAt, entries: [] });
+      // The countdown runs to the process's own goal; late only from its business-day deadline (section 162).
+      if (!groups.has(e.proc.id)) groups.set(e.proc.id, { proc: e.proc, dueAt: e.goalAt || e.dueAt, lateAt: e.dueAt, entries: [] });
       groups.get(e.proc.id).entries.push(e);
     }
     for (const g of groups.values()) {
@@ -161,12 +164,12 @@ export function clocksFor(person, clients, checksByClient = {}, { now = new Date
         if (!entries.length) continue;
         add({
           id: `deal:${client.id}:${g.proc.id}`, kind: 'deal', client, proc: g.proc, what: deal.what, minutes: g.proc.due?.minutes || 5,
-          deadline: g.dueAt, office: true, people: peopleOf(entries), phone,
+          deadline: g.dueAt, lateAt: g.lateAt, office: true, people: peopleOf(entries), phone,
         });
       } else if (!endOfDay(g.dueAt)) {
         add({
           id: `soon:${client.id}:${g.proc.id}`, kind: 'soon', client, proc: g.proc, what: g.proc.title,
-          deadline: g.dueAt, office: onOfficeTime(g.proc.due), people: peopleOf(g.entries), phone,
+          deadline: g.dueAt, lateAt: g.lateAt, office: onOfficeTime(g.proc.due), people: peopleOf(g.entries), phone,
         });
       }
     }

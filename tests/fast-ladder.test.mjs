@@ -569,12 +569,12 @@ test('the countdown on Ofir\'s "המשימות שלי": "נשארו", then "הי
   const [f7] = casesAt(w, IL(2026, 10, 6, 10, 3)).filter((f) => f.procId === 'p07');
   assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 2, 48)), 'נשארו 8 דק׳');
   const late = clocks('ofir', IL(2026, 10, 6, 10, 10, 50)).find((k) => k.proc.id === 'p07');
-  assert.deepEqual([late.state, late.phase, Math.round(late.more / 1000)], ['expired', 'late', 250]); // 4:10 of the extra five
+  assert.deepEqual([late.state, late.phase, Math.round(late.more / 1000)], ['passed', 'late', 250]); // 4:10 of the extra five
   // Section 162: past the ten minutes the goal passed; it is not late before the end of Wednesday.
   assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 10, 50)), 'היעד עבר');
   assert.equal(late.late, false);
   const told = clocks('ofir', IL(2026, 10, 6, 10, 20)).find((k) => k.proc.id === 'p07');
-  assert.deepEqual([told.state, told.phase], ['expired', 'told']);
+  assert.deepEqual([told.state, told.phase], ['passed', 'told']);
   assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 20)), 'היעד עבר');
   const [f8] = casesAt(w, IL(2026, 10, 8, 10)).filter((f) => f.procId === 'p07');
   assert.equal(ladderWords(f8, IL(2026, 10, 8, 10)), 'באיחור');
