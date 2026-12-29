@@ -225,7 +225,8 @@ function nextBusinessDayAt(d, hhmm) {
 function resolveDue(spec, { stateOf, triggerAt, now }) {
   if (spec.now) return { label: spec.label, at: null, now: true, late: false, sla: null };
   let at = null;
-  if (spec.proc) at = stateOf(spec.proc)?.dueAt || null;
+  // The process's own goal (what the person works by); lateness is the business-day deadline's (section 162).
+  if (spec.proc) { const st = stateOf(spec.proc); at = st?.goalAt || st?.dueAt || null; }
   if (!at && spec.minutes && triggerAt) at = addWorkingMinutes(triggerAt, spec.minutes);
   if (!at && spec.nextBusinessDayAt && triggerAt) at = nextBusinessDayAt(triggerAt, spec.nextBusinessDayAt);
   if (!at) return { label: spec.label, at: null, now: false, late: false, sla: PROC_OF.get(spec.proc)?.sla || null };

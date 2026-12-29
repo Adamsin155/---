@@ -953,8 +953,10 @@ export function clientState(client, checks = {}, now = new Date()) {
     // The process's own deadline (`goalAt`) and the one it is late by (`dueAt`, section 162).
     const goalAt = baseDueAt && w.ext ? addWorkingMinutes(baseDueAt, w.ext) : baseDueAt;
     const dueAt = lateDeadline(p, ctx, goalAt, procs, checks, now);
+    // A domain's target even with no own deadline yet (the reminders' late steps wait for it).
+    const domainAt = p.recurring || quiet ? null : domainTarget(domainOf(p.id), ctx, procs, checks, now);
     return {
-      proc: p, required: required.length, resolved, complete, gap, touched, startAt, dueAt, goalAt, baseDueAt,
+      proc: p, required: required.length, resolved, complete, gap, touched, startAt, dueAt, goalAt, baseDueAt, domainAt,
       waited: w.min, extended: w.ext, completedAt: doneAt, passed: null,
     };
   });

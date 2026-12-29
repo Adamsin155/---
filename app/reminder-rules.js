@@ -413,7 +413,7 @@ export const RULES = [
       return out;
     },
     steps: [
-      { id: 'start', to: (i) => i.who, level: 'ring', exempt: 'clock', title: (i) => `השעון שלך התחיל: ${i.name}`, body: (i, env) => i.open.map((s) => (s.dueAt ? `${s.proc.title} עד ${whenText(s.dueAt, env.now)}` : `${s.proc.title} (בלי זמן קצוב)`)).join(' · ') },
+      { id: 'start', to: (i) => i.who, level: 'ring', exempt: 'clock', title: (i) => `השעון שלך התחיל: ${i.name}`, body: (i, env) => i.open.map((s) => (s.dueAt ? `${s.proc.title} עד ${whenText(s.goalAt || s.dueAt, env.now)}` : `${s.proc.title} (בלי זמן קצוב)`)).join(' · ') },
       { id: 'pre30', from: 'due', officeMinutes: -30, to: (i) => i.who, level: 'ring', exempt: 'clock', when: (i) => i.mainOpen, title: (i) => `עוד 30 דקות: ${i.name}`, body: (i, env) => `${i.proc.title} · יעד ${whenText(i.anchors.due, env.now)}.` },
     ],
   },
@@ -437,8 +437,8 @@ export const RULES = [
       // v10: whoever checks hears at his own deadline too (the deadline of 6: these same 30 office
       // minutes). Until then only Lior was rung, and the checker heard nothing until the next
       // morning's reminder (6 is in OWN_LATE: no "באיחור" of `lateOwn`). Nothing is added for Lior.
-      { id: 'ofir30', officeMinutes: 30, to: (i) => i.checker, level: 'ring', exempt: 'clock', overdue: true, title: (i) => `באיחור: לבדוק את הגישות של ${i.name}`, body: () => `עברו 30 דקות מקבלת הגישות. לבדוק אותן מהכספת ולסמן. ${personName('lior')} קיבל הודעה.` },
-      { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', title: (i) => `גישות לא נבדקו: ${i.name}`, body: (i) => `עברו 30 דקות מקבלת הגישות ו${personName(i.checker)} עוד לא סימן שבדק.` },
+      { id: 'ofir30', officeMinutes: 30, to: (i) => i.checker, level: 'ring', exempt: 'clock', overdue: true, title: (i) => `באיחור: לבדוק את הגישות של ${i.name}`, body: () => `עבר היעד לבדיקת הגישות. לבדוק אותן מהכספת ולסמן. ${personName('lior')} קיבל הודעה.` },
+      { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', overdue: true, title: (i) => `גישות לא נבדקו: ${i.name}`, body: (i) => `עבר היעד לבדיקת הגישות ו${personName(i.checker)} עוד לא סימן שבדק.` },
     ],
   },
 
@@ -537,7 +537,7 @@ export const RULES = [
         .map((i) => ({ ...i, id: 'p07.ofir', anchors: { event: i.doneAt('p07.ofir') } }));
     },
     steps: [
-      { id: 'irit', to: 'irit', level: 'ring', title: (i) => `לשלוח ללקוח: 9 הגרפיקות · ${i.name}`, body: (i, env) => `אופיר אישר.${i.s.dueAt ? ` יעד ${whenText(i.s.dueAt, env.now)}.` : ''}` },
+      { id: 'irit', to: 'irit', level: 'ring', title: (i) => `לשלוח ללקוח: 9 הגרפיקות · ${i.name}`, body: (i, env) => `אופיר אישר.${i.s.dueAt ? ` יעד ${whenText(i.s.goalAt || i.s.dueAt, env.now)}.` : ''}` },
     ],
   },
 
@@ -718,7 +718,7 @@ export const RULES = [
           // Lior moved the deadlines (editing paused): days 2 and 3 move with them.
           const shift = readShift(i.checks[SHIFT_KEY(i.pre)]);
           return {
-            ...i, id: i.proc.id, who: editorsOf(i.ctx), todo: readTodo(i.checks[TODO_KEY(i.pre)]), days: editingDaysOf(i.client), url: EDITOR_URL(i.cid), ready: !!p24 && (p24.complete || i.resolved('p24.notify')), p24due: p24?.dueAt, p27due: i.same('p27')?.dueAt,
+            ...i, id: i.proc.id, who: editorsOf(i.ctx), todo: readTodo(i.checks[TODO_KEY(i.pre)]), days: editingDaysOf(i.client), url: EDITOR_URL(i.cid), ready: !!p24 && (p24.complete || i.resolved('p24.notify')), p24due: p24?.goalAt || p24?.dueAt, p27due: i.same('p27')?.goalAt || i.same('p27')?.dueAt,
             anchors: { event: assigned, days: shift ? businessDayFrom(assigned, shift) : assigned },
           };
         })
@@ -804,7 +804,7 @@ export const RULES = [
         // v13: the Gantt is ready when the system closed the scheduling (GANTT_READY); before v13, Ilai's p29.filled.
         const filled = i.doneAt(GANTT_READY) || i.doneAt('p29.filled');
         // v10: her sending has its own clock from this moment (30 office minutes, the stage of 29's deadline).
-        if (filled && !i.resolved('p29.sent')) out.push({ ...i, id: `${i.proc.id}.gantt`, stage: 'irit', sendBy: p29?.dueAt || null, anchors: { event: filled } });
+        if (filled && !i.resolved('p29.sent')) out.push({ ...i, id: `${i.proc.id}.gantt`, stage: 'irit', sendBy: p29?.goalAt || p29?.dueAt || null, anchors: { event: filled } });
         return out;
       });
     },
@@ -2191,7 +2191,7 @@ const PEOPLE_RULES = [
         const d = readMark(mark);
         const at = d && parseDate(mark.at);
         if (!at || d.choice !== 'move' || !(Number(d.days) > 0)) return [];
-        return [{ ...i, id: `${i.proc.id}@${at.toISOString()}`, who: editorsOf(i.ctx), days: Number(d.days), p24due: i.same('p24')?.dueAt, url: EDITOR_URL(i.cid), anchors: { event: nextSendMoment(at) } }];
+        return [{ ...i, id: `${i.proc.id}@${at.toISOString()}`, who: editorsOf(i.ctx), days: Number(d.days), p24due: i.same('p24')?.goalAt || i.same('p24')?.dueAt, url: EDITOR_URL(i.cid), anchors: { event: nextSendMoment(at) } }];
       });
     },
     steps: [

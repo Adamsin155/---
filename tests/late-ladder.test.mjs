@@ -108,12 +108,13 @@ test('who holds a late item and who waits for it come from the protocol: its ite
   // His ten minutes passed: not late yet (section 162).
   assert.equal(lateOf(w, IL(2026, 10, 5, 10, 0)).find((x) => x.num === '7'), undefined);
   // Past the end of Tuesday it counts as his lateness (the tab and the owners' table read this), and
-  // Irit and Ilai wait. The fast ladder is the only one that rings for it: no "באיחור" after the
-  // grace, no note to the managers, no reminder at 14:00 or at 09:00 the next day.
+  // Irit and Ilai wait. Section 162: the fast ladder's minute rings stay silent, so the late ladder
+  // of every late item rings for it from the business-day deadline on (not its own ladder any more).
   const fast = lateOf(w, IL(2026, 10, 7, 10, 0)).find((x) => x.num === '7');
-  assert.deepEqual([fast.holders, fast.waiters.sort(), fast.fast, fast.ownLadder], [['ofir'], ['ilai', 'irit'], true, true]);
+  assert.deepEqual([fast.holders, fast.waiters.sort(), fast.fast, fast.ownLadder], [['ofir'], ['ilai', 'irit'], true, false]);
   const generic = (now) => due(w, now).filter((r) => /^late(Own|Nag)?$/.test(r.rule) && / 7 · /.test(`${r.title} ${r.body}`)).map((r) => `${r.rule}.${r.step}@${r.person}`);
-  for (const now of [IL(2026, 10, 7, 9, 15), IL(2026, 10, 7, 10, 25), IL(2026, 10, 7, 14, 0)]) assert.deepEqual(generic(now), [], hhmm(now));
+  assert.deepEqual(generic(IL(2026, 10, 6, 17, 59)), []); // before the deadline: nothing
+  assert.ok(generic(IL(2026, 10, 7, 9, 15)).some((x) => x.endsWith('@ofir')), 'the late ladder rings him after the deadline');
   // He approves on Wednesday at 10:30: the sending is Irit's, two office hours from his approval (12:30),
   // late from the end of the next business day (Thursday 8.10 18:00): Sunday 11.10, from 09:15.
   marks(w, c, itemsOf('p07').filter((k) => k.startsWith('p07.r.') || k === 'p07.ofir'), IL(2026, 10, 7, 10, 30));
