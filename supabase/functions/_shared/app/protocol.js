@@ -604,6 +604,21 @@ export const PHASES = [
   { key: 'renewal', title: 'חידוש וסיום' },
 ];
 
+// When work counts as late (the owner, 30.12.2026; docs/ops.md, section 162): business-day
+// targets per domain of the management table, counted from the deal (a shoot round: from
+// the day it was added) or from the shoot day, at the office's close. A process of a domain
+// is never late before its domain's target, whatever its own (minutes, hours) says; any
+// other process is late from the end of the business day after its own deadline at the
+// earliest (lateDeadline in app/protocol-logic.js). Each number is a one-line change.
+// p06's Metricool connection is part of 6, so 6 sits under its first domain (אפיון).
+export const LATE_DOMAINS = [
+  { key: 'char', title: 'אפיון', from: 'deal', days: 3, procs: ['p04', 'p05', 'p05b', 'p06'] },
+  { key: 'setup', title: 'הקמה', from: 'deal', days: 4, procs: ['p07', 'p07b', 'p08'] },
+  { key: 'scripts', title: 'תסריטים', from: 'deal', days: 7, procs: ['p12', 'p13'] },
+  { key: 'sched', title: 'קביעת יום צילום', from: 'deal', days: 10, procs: ['p11'] },
+  { key: 'edit', title: 'עריכה', from: 'shoot', days: 14, procs: ['p22', 'p22a', 'p24', 'p25', 'p26', 'p27'] },
+];
+
 // The 8 stations of the client journey (docs/plan/system-plan.md, section 4):
 // where an existing client is placed when imported, and the owner's bar. Each
 // station is a run of processes in PROCESSES order; against PHASES above:

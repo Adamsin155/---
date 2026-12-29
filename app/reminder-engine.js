@@ -133,6 +133,11 @@ export function freshCase(rule, inst) {
   return items.length > 0 && items.every((i) => i.fresh);
 }
 
+// Whether a step at `at` may speak of lateness: a case of a process (procCase, `inst.s`) is
+// late only from its deadline (clientState's `dueAt`, the business-day one); with no
+// deadline, never. Cases that are not one process (tasks, deals, the late ladder) as before.
+export const lateYet = (inst, at) => !inst?.s?.proc || (!!inst.s.dueAt && at > inst.s.dueAt);
+
 // Every step of every live ladder due by `until` (default: now), log or not.
 export function candidates(env, { until = env.now } = {}) {
   const out = [];
@@ -148,6 +153,9 @@ export function candidates(env, { until = env.now } = {}) {
         if (fresh && step.overdue) continue;
         const at = timeOf(step, anchors);
         if (!at) continue;
+        // Nothing of a process rings as late before its business-day deadline (section 162):
+        // a step worded as lateness waits for the process's `dueAt`, and before it is not sent.
+        if (step.overdue && !lateYet(inst, at)) continue;
         if (step.expires && anchors[step.expires] && env.now >= anchors[step.expires]) continue;
         if (step.when && !step.when(inst, env)) continue;
         // Where it goes if nobody acts: the next step for someone else.

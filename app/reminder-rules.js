@@ -407,7 +407,7 @@ export const RULES = [
           // Once the work was handed on inside the process (7: the graphics are with Ofir,
           // protocol v9) its deadline is the next person's: no "30 minutes left" to this one.
           const mc = procCase(env, c, m);
-          out.push({ ...mc, id: person, who: person, open, mainOpen: open.includes(m) && openOf(mc, person).some((it) => !blockers(it, mc.ctx, mc.checks)), anchors: { event: endAt, due: m.dueAt } });
+          out.push({ ...mc, id: person, who: person, open, mainOpen: open.includes(m) && openOf(mc, person).some((it) => !blockers(it, mc.ctx, mc.checks)), anchors: { event: endAt, due: m.goalAt || m.dueAt } });
         }
       }
       return out;
@@ -554,7 +554,7 @@ export const RULES = [
       // Irit's list, and no ring says it has just opened.)
       const fromHistory = (i) => { const from = String(i.proc.start?.from || ''); return from.startsWith('item:') && i.checks[from.slice(5)]?.note === IMPORT_NOTE; };
       return ['p05b', 'p07a'].flatMap((b) => casesOf(env, b, (i) => !!i.s.ready && !!i.s.startAt && !!i.s.dueAt && !halted(i) && !fromHistory(i) && openOf(i, i.proc.owners[0]).length > 0)
-        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, url: MINE_URL, anchors: { event: i.s.startAt, due: i.s.dueAt } })));
+        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, url: MINE_URL, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } })));
     },
     steps: [
       { id: 'now', to: (i) => i.proc.owners[0], level: 'ring', exempt: 'clock', title: (i) => `${i.proc.items[0].label}: ${i.name}`, body: (i, env) => `מעתיקים את הקישור מהכרטיס ב״המשימות שלי״, שולחים ללקוח ומסמנים. יעד ${whenText(i.anchors.due, env.now)}.` },
@@ -595,7 +595,7 @@ export const RULES = [
     id: 'shootDate', event: 'יום צילום לא נסגר (11)', procs: ['p11'],
     instances(env) {
       return casesOf(env, 'p11', (i) => !!i.s.startAt && !!i.s.dueAt && !halted(i))
-        .map((i) => ({ ...i, id: i.proc.id, anchors: { event: i.s.startAt, due: i.s.dueAt } }));
+        .map((i) => ({ ...i, id: i.proc.id, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } }));
     },
     steps: (i, env) => [
       { id: 'start', to: 'irit', level: 'quiet', title: () => `לקבוע יום צילום: ${i.name}`, body: () => `במועד המוקדם ביותר. כשהתאריך במערכת, זה סגור. יעד: ${whenText(i.anchors.due, env.now)}.` },
@@ -800,7 +800,7 @@ export const RULES = [
         const p29 = i.same('p29');
         const out = [];
         const open = !i.s.complete;
-        if (open && !i.s.wait) out.push({ ...i, id: i.proc.id, stage: 'ilai', anchors: { event: i.finishedAt('p27'), due: i.s.dueAt } });
+        if (open && !i.s.wait) out.push({ ...i, id: i.proc.id, stage: 'ilai', anchors: { event: i.finishedAt('p27'), due: i.s.goalAt || i.s.dueAt } });
         // v13: the Gantt is ready when the system closed the scheduling (GANTT_READY); before v13, Ilai's p29.filled.
         const filled = i.doneAt(GANTT_READY) || i.doneAt('p29.filled');
         // v10: her sending has its own clock from this moment (30 office minutes, the stage of 29's deadline).
@@ -1483,7 +1483,7 @@ export const RULES = [
     id: 'graphicsUpload', event: 'גרפיקות אושרו: להעלות לרשתות (7ב, 23ב)', procs: ['p07b', 'p23b'],
     instances(env) {
       return ['p07b', 'p23b'].flatMap((b) => casesOf(env, b, (i) => !!i.s.startAt && !!i.s.dueAt && !halted(i)))
-        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.dueAt } }));
+        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } }));
     },
     steps: [
       { id: 'now', to: 'ilai', level: 'ring', exempt: 'clock', title: (i) => `הגרפיקות של ${i.name} אושרו — להעלות לרשתות`, body: (i, env) => `${i.proc.title}. יעד ${whenText(i.anchors.due, env.now)} (30 דקות עבודה).` },
@@ -1501,7 +1501,7 @@ export const RULES = [
     id: 'highlightsUpload', event: 'Highlights מוכנים: להעלות לרשתות (8ב)', procs: ['p08b'],
     instances(env) {
       return casesOf(env, 'p08b', (i) => !!i.finishedAt('p08') && !!i.s.startAt && !!i.s.dueAt && !halted(i))
-        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.dueAt } }));
+        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } }));
     },
     steps: [
       { id: 'now', to: (i) => pagesOwnerOf(i.client), level: 'quiet', title: (i) => `ה־Highlights מוכנים: להעלות לרשתות תוך 30 דקות · ${i.name}`, body: (i, env) => `${i.proc.title}. יעד ${whenText(i.anchors.due, env.now)} (30 דקות עבודה).` },
@@ -1652,7 +1652,7 @@ RULES.push(
         // The new deal's ladder already rings Irit and Lior for this client's first day.
         covered: !workFloor(i.client) && !!parseDate(i.client.deal_at),
         what: i.s.gap.fields.includes('char_at') ? 'מועד לפגישת האפיון' : 'מי שיבצע את האפיון',
-        anchors: { event: i.s.dueAt, due: i.s.dueAt },
+        anchors: { event: i.s.goalAt || i.s.dueAt, due: i.s.goalAt || i.s.dueAt },
       }));
     },
     steps: (i, env) => [
@@ -2509,7 +2509,7 @@ const V10_RULES = [
       return casesOf(env, 'p29b').flatMap((i) => {
         const out = [];
         const opened = i.finishedAt('p29');
-        if (opened && !i.s.complete && !halted(i)) out.push({ ...i, id: i.proc.id, stage: 'open', url: MINE_URL, anchors: { event: nextSendMoment(opened), due: i.s.dueAt } });
+        if (opened && !i.s.complete && !halted(i)) out.push({ ...i, id: i.proc.id, stage: 'open', url: MINE_URL, anchors: { event: nextSendMoment(opened), due: i.s.goalAt || i.s.dueAt } });
         const done = i.doneAt('p29b.done');
         if (done) out.push({ ...i, id: `${i.proc.id}.done`, stage: 'done', anchors: { event: nextSendMoment(done) } });
         return out;

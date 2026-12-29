@@ -22,7 +22,7 @@
 //             'overdue' at all, and a paused editing is left out here.)
 // Not asked of a client in landing (docs/ops.md, section 41).
 import { PROCESSES, FAST_LADDER, answersFor } from './protocol.js';
-import { isResolved, blockers, pauseOf, clientLabel, inLanding, addWorkingMinutes, businessDaysBetween, officeMsBetween, parseDate, endOfBusinessDay } from './protocol-logic.js';
+import { isResolved, blockers, pauseOf, clientLabel, inLanding, addWorkingMinutes, businessDaysBetween, officeMsBetween, parseDate, endOfBusinessDay, CLIENT_APPROVALS } from './protocol-logic.js';
 import { HANDOFFS } from './handoffs.js';
 import { ANSWER_CLOCKS } from './clocks.js';
 import { QA_KINDS, GRAPHICS_KINDS, kindOfProc, qaState } from './office-marks.js';
@@ -48,7 +48,8 @@ const baseProc = (id) => String(id).replace(/^r\d+-/, '');
 const ITEM_OWNERS = new Map(PROCESSES.flatMap((p) => p.items.map((i) => [i.key, i])));
 // The items that are the client's own answer: the approvals the "client did not answer"
 // clocks wait for (app/clocks.js), and the scripts' approval.
-export const CLIENT_TURN = new Set([...Object.values(ANSWER_CLOCKS).map((c) => c.approval), 'p13.approved']);
+// (clientState reads the same list, CLIENT_APPROVALS: there it makes such a process "תקוע", not late.)
+export const CLIENT_TURN = new Set([...Object.values(ANSWER_CLOCKS).map((c) => c.approval), 'p13.approved', ...CLIENT_APPROVALS]);
 
 const real = (people) => [...new Set(people)].filter((p) => p && p !== 'editor');
 const open = (s, checks, now) => s.proc.items.filter((i) => (s.gap && s.gap.item.key === i.key) || (!i.optional && !isResolved(i, checks[i.key], now)));
@@ -148,11 +149,16 @@ export function lateItems({ clients = [], checksOf = () => ({}), stateOf, tasks 
     const checks = checksOf(c);
     const st = stateOf(c).states;
     for (const s of st) {
-      if (s.status !== 'overdue' || s.proc.recurring || !s.dueAt || pauseOf(s.proc, checks)) continue;
+      // Late (clientState, section 162), or past its deadline on the client's turn (stuck: listed
+      // with `clientTurn`, for the owners' table, and counted for nobody).
+      const turn = s.stuck && s.turn;
+      if ((s.status !== 'overdue' && !turn) || s.proc.recurring || !s.dueAt || pauseOf(s.proc, checks)) continue;
       const b = baseProc(s.proc.id);
       const pre = preOf(s.proc.keyBase || s.proc.id);
       const done = (k) => ['done', 'na'].includes(checks[pre + k]?.state);
       let chain = chainOf(s, c, checks, st, tasks, now);
+      // Stuck on the client's answer: only as the client's turn (a fix the client asked for is its own task).
+      if (turn && !chain.clientTurn) continue;
       // On the fast ladder (app/fast-ladder.js) it is that one person's lateness, and the
       // ladder's own rings are the only ones: `fast`, and `ownLadder` below.
       const fc = chain.clientTurn ? null : (meetings === undefined ? fastCaseOf(c, s, st, checks) : fastCaseOf(c, s, st, checks, meetings));
@@ -161,7 +167,8 @@ export function lateItems({ clients = [], checksOf = () => ({}), stateOf, tasks 
       if (fc && now < fc.dueAt) continue;
       if (fast) chain = { ...chain, holders: [FAST_LADDER.who], waiters: real([...chain.holders, ...chain.waiters]).filter((p) => p !== FAST_LADDER.who) };
       const sn = checks[`${s.proc.keyBase || s.proc.id}.snooze`];
-      const dueAt = fc ? fc.dueAt : s.dueAt;
+      // Late by the business-day deadline only (section 162): the fast ladder's minutes are its own rings.
+      const dueAt = fc && fc.dueAt > s.dueAt ? fc.dueAt : s.dueAt;
       out.push({
         snooze: sn?.state === 'done' ? parseDate(sn.note) : null,
         kind: 'proc', id: `${s.proc.id}@${s.dueAt.toISOString()}`, cid: c.id, client: c, name: clientLabel(c), what: `${s.proc.num} · ${s.proc.title}`, num: s.proc.num,
