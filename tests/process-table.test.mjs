@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DOMAINS, STEPS, processTable, clientRow, lateWords, latestBy, filterRows, sentQuotes, STATE_WORDS, domainRows,
+  AUTO_NOTE, markHistory, previousMark, contractCounts,
 } from '../app/process-table.js';
 
 const NOW = new Date('2026-10-20T10:00:00+03:00'); // a Tuesday
@@ -109,19 +110,73 @@ test('the package counts with "נערכו" and the two steps without a process',
   assert.equal(r.steps['pkg.influencers'].value, 'ד.מ.ס');
 });
 
-test('evidence from Claude: the last talk and the month', () => {
-  const c = client(8);
+test('evidence from Claude: the last talk, and the month pink only in its last 10 days', () => {
+  const c = client(8, { deal_at: '2026-08-02T09:00:00+03:00', shoot_at: '2026-09-01T10:00:00+03:00' });
   const evidence = [
     { id: 1, client_id: c.id, kind: 'last_talk', value: { date: '2026-10-18' }, checked_at: '2026-10-20', source: 'claude', by_email: 'ofir@astrateg.test', at: '2026-10-20T07:00:00Z' },
-    { id: 2, client_id: c.id, kind: 'month', value: { planned: 2, target: 6 }, checked_at: '2026-10-20', source: 'claude', by_email: 'ofir@astrateg.test', at: '2026-10-20T07:00:00Z' },
+    { id: 2, client_id: c.id, kind: 'month', value: { planned: 2, target: 6, failed: 1 }, checked_at: '2026-10-20', source: 'claude', by_email: 'ofir@astrateg.test', at: '2026-10-20T07:00:00Z' },
   ];
   const out = processTable({ clients: [c], checks: {}, evidence }, NOW, { nameOf: () => 'אופיר' });
   const r = out.rows[0];
   assert.equal(r.steps['ops.talk'].state, 'done');
   assert.equal(r.steps['ops.talk'].text, 'דיברנו לפני 2 ימים');
+  assert.equal(r.steps['ops.talk'].checked, '2026-10-20');
   assert.equal(r.steps['ops.scheduled'].value, '2/6');
-  assert.equal(r.flags.missingMonth, true);
-  assert.equal(out.totals.missingMonth, 1);
+  assert.equal(r.steps['ops.scheduled'].state, 'work');
+  assert.match(r.steps['ops.scheduled'].text, /סרטון אחד לא עלה/);
+  assert.equal(r.flags.missingMonth, false);
+  const late = processTable({ clients: [c], checks: {}, evidence }, new Date('2026-10-25T10:00:00+02:00')).rows[0];
+  assert.equal(late.steps['ops.scheduled'].state, 'missing');
+  assert.equal(late.flags.missingMonth, true);
+  // Before the shoot it is not counted at all.
+  const fresh = processTable({ clients: [client(80)], checks: {}, evidence: [{ ...evidence[1], client_id: id(80) }] }, NOW).rows[0];
+  assert.notEqual(fresh.steps['ops.scheduled'].state, 'missing');
+  assert.equal(fresh.flags.missingMonth, false);
+});
+
+test('"חזרה לנתון מהמערכת", the history, and back to the value before', () => {
+  const c = client(20);
+  const m = (n, state, note, at) => ({ id: n, client_id: c.id, step: 'setup.gfx', state, done_on: null, note, link: null, source: 'manual', by_email: 'irit@astrateg.test', at });
+  const marks = [m(1, 'work', null, '2026-10-19T08:00:00Z'), m(2, 'done', 'נשלח', '2026-10-19T09:00:00Z'), m(3, 'none', AUTO_NOTE, '2026-10-20T06:00:00Z')];
+  const r = processTable({ clients: [c], checks: {}, marks }, NOW).rows[0];
+  assert.equal(r.steps['setup.gfx'].manual, false);
+  const hist = markHistory(marks, c.id, 'setup.gfx', { nameOf: () => 'עירית' });
+  assert.deepEqual(hist.map((x) => [x.from, x.to]), [['בוצע', 'הנתון מהמערכת'], ['בעבודה', 'בוצע'], ['הנתון מהמערכת', 'בעבודה']]);
+  assert.equal(hist[0].by, 'עירית');
+  assert.deepEqual(previousMark(hist, 0), { client_id: c.id, step: 'setup.gfx', state: 'done', done_on: null, note: 'נשלח', link: null });
+  assert.equal(previousMark(hist, 2).note, AUTO_NOTE);
+});
+
+test('a mark that failed to save stays as "לא נשמר"', () => {
+  const c = client(21);
+  const r = processTable({ clients: [c], checks: {}, pending: [{ client_id: c.id, step: 'char.done', state: 'done', note: null }] }, NOW).rows[0];
+  assert.equal(r.steps['char.done'].pending, true);
+  assert.equal(r.steps['char.done'].source, 'לא נשמר');
+});
+
+test('the contract and the card disagree: both are shown', () => {
+  const c = client(22);
+  const r = processTable({ clients: [c], checks: {}, contracts: new Map([[c.id, { videos: 30, graphics: 12, shoot_days: 1 }]]) }, NOW).rows[0];
+  assert.deepEqual(r.steps['pkg.videos'].conflict, { contract: 30, card: 24 });
+  assert.match(r.steps['pkg.videos'].text, /^בחוזה 30, בכרטיס 24/);
+  assert.equal(r.steps['pkg.graphics'].conflict, undefined);
+  assert.equal(contractCounts({ package_id: null }), null);
+});
+
+test('tags, the accesses, the campaign since the deal, new clients only', () => {
+  const c = client(23, { deal_at: '2026-08-02T09:00:00+03:00', contract_end: '2027-02-02', deliverables: { videos: 12, graphics: 9, shoot_days: 1, monthly: 48 } });
+  const evidence = [
+    { id: 1, client_id: c.id, kind: 'access', value: { facebook: true }, checked_at: '2026-10-19', source: 'claude', by_email: 'ofir@astrateg.test', at: '2026-10-19T07:00:00Z' },
+    { id: 2, client_id: c.id, kind: 'campaign', value: { state: 'on', created: '2026-05-01', impressions: 900 }, checked_at: '2026-10-19', source: 'claude', by_email: 'ofir@astrateg.test', at: '2026-10-19T07:00:00Z' },
+  ];
+  const access = [{ client_id: c.id, network: 'instagram', status: 'ok' }, { client_id: c.id, network: 'tiktok', status: 'broken' }];
+  const r = processTable({ clients: [c, client(24)], checks: {}, evidence, access }, NOW).rows.find((x) => x.id === c.id);
+  assert.deepEqual(r.tags, ['חצי שנתי', 'איש סושיאל']);
+  assert.equal(r.steps['char.access'].state, 'missing');
+  assert.equal(r.steps['char.access'].text, 'חסר: טיקטוק');
+  assert.equal(r.steps['pkg.campaign'].state, 'none');
+  const both = processTable({ clients: [c, client(24)], checks: {} }, NOW).rows;
+  assert.deepEqual(filterRows(both, { newFrom: '2026-10-01' }).map((x) => x.id), [id(24)]);
 });
 
 test('complaints: an open one makes the domain stuck', () => {

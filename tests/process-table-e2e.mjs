@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+// "טבלת ניהול" in a real browser (docs/ops.md, section 163), on the fake database of
+// tests/late-world.mjs with the four new tables filled with invented rows. Desktop Chromium 1366
+// and iPhone 13 WebKit. It checks: the tab is the owners' and the managers' only; the numbers, the
+// 11 domains and the client column; a cell's panel (stuck needs a note; a failed save keeps the
+// message and what was typed; a good save shows at once); the WhatsApp proposals; the complaints;
+// the quotes sent with no amount; real typing in the search; the refresh every 30 seconds.
+// Screenshots (SHOTS_OUT) never go into the repository.
+//
+//   npx -y http-server -p 8493 -s -c-1 . &
+//   BASE_URL=http://localhost:8493/ SHOTS_OUT=/tmp/pt node tests/process-table-e2e.mjs
+import { chromium, webkit, devices } from 'playwright';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { NOW, SUPA, emailOf, makeFlowFake, cid } from './late-world.mjs';
+import { lateWorld } from './late-world.mjs';
+
+const BASE = process.env.BASE_URL || 'http://localhost:8493/';
+const OUT = process.env.SHOTS_OUT ? `${process.env.SHOTS_OUT.replace(/\/+$/, '')}/` : null;
+if (OUT) mkdirSync(OUT, { recursive: true });
+const ONLY = process.env.SIZES ? process.env.SIZES.split(',') : null;
+
+function world() {
+  const db = lateWorld();
+  const c12 = cid(12);
+  const c4 = cid(4);
+  db.process_marks = [
+    { id: 1, client_id: c4, step: 'sched.cmd', state: 'done', done_on: '2026-10-18', note: 'נשלחה פקודה בקבוצה', link: null, source: 'claude', by_email: emailOf('ofir'), at: '2026-10-18T09:00:00Z', update_id: null },
+  ];
+  db.process_evidence = [
+    { id: 1, client_id: c12, kind: 'last_talk', value: { date: '2026-10-19' }, checked_at: '2026-10-20', source: 'claude', by_email: emailOf('ofir'), at: '2026-10-20T06:00:00Z' },
+    { id: 2, client_id: c12, kind: 'campaign', value: { state: 'on' }, checked_at: '2026-10-20', source: 'claude', by_email: emailOf('ofir'), at: '2026-10-20T06:00:00Z' },
+  ];
+  db.process_proposals = [
+    { id: 'p-1', client_id: c12, kind: 'דגש', text: 'הלקוח ביקש לא לצלם את המטבח', on_date: '2026-10-19', status: 'waiting', decided_by: null, decided_at: null, created_by: emailOf('ofir'), at: '2026-10-19T10:00:00Z' },
+    { id: 'p-2', client_id: c4, kind: 'אישור תסריטים', text: 'הלקוח אישר את התסריטים בקבוצה', on_date: '2026-10-19', status: 'waiting', decided_by: null, decided_at: null, created_by: emailOf('ofir'), at: '2026-10-19T11:00:00Z' },
+  ];
+  db.client_complaints = [
+    { id: 'cr-1', client_id: c12, on_date: '2026-10-18', about: 'עיכוב בסרטונים', said: 'אמרו שבוע ועברו שבועיים', status: 'open', handler: 'irit', what: null, level: 1, created_by: emailOf('ofir'), at: '2026-10-18T10:00:00Z' },
+    { id: 'cr-2', client_id: c4, on_date: '2026-10-10', about: 'גרפיקה עם טעות', said: 'מספר הטלפון לא נכון', status: 'handled', handler: 'ilai', what: 'תוקן ועלה מחדש', level: 0, created_by: emailOf('irit'), at: '2026-10-10T10:00:00Z' },
+  ];
+  db.client_complaints_log = [];
+  db.quotes = [
+    { id: 'q-1', token: 'a'.repeat(32), number: 'Q-1', client_name: 'עסק בדוי ראשון', created_at: '2026-10-05T09:00:00+03:00', created_by_email: emailOf('irit'), status: 'sent', first_viewed_at: '2026-10-06T09:00:00+03:00', signed_at: null, expires_at: '2026-12-01T09:00:00+02:00', monthly_gross_agorot: 815375 },
+    { id: 'q-2', token: 'b'.repeat(32), number: 'Q-2', client_name: 'עסק בדוי שני', created_at: '2026-10-18T09:00:00+03:00', created_by_email: emailOf('irit'), status: 'sent', first_viewed_at: null, signed_at: null, expires_at: '2026-12-01T09:00:00+02:00', monthly_gross_agorot: 100 },
+    { id: 'q-3', token: 'c'.repeat(32), number: 'Q-3', client_name: 'חתם כבר', created_at: '2026-10-01T09:00:00+03:00', created_by_email: emailOf('irit'), status: 'signed', signed_at: '2026-10-02T09:00:00+03:00' },
+  ];
+  return db;
+}
+
+const SIZES = [
+  { name: 'chromium-1366', engine: chromium, opts: { viewport: { width: 1366, height: 900 } }, phone: false },
+  { name: 'webkit-iphone13', engine: webkit, opts: { ...devices['iPhone 13'] }, phone: true },
+].filter((s) => !ONLY || ONLY.includes(s.name));
+
+const errors = [];
+let failed = 0;
+let current = null; // the page of the run, to close a panel a failed step left open
+const step = async (name, fn) => {
+  try { await fn(); console.log(`ok  ${name}`); } catch (e) {
+    failed += 1;
+    console.log(`FAIL ${name}\n     ${String(e.message || e).split('\n').slice(0, 4).join('\n     ')}`);
+    await current?.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())).catch(() => {});
+  }
+};
+
+async function open(browser, size, person, db, hash = 'owner.html#process') {
+  const fake = makeFlowFake(db);
+  const ctx = await browser.newContext({ ...size.opts, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
+  await ctx.clock.install({ time: NOW });
+  let failNext = 0;
+  await ctx.route(`${SUPA}/**`, (r) => {
+    if (failNext > 0 && r.request().method() === 'POST' && /\/rest\/v1\/process_marks/.test(r.request().url())) {
+      failNext -= 1;
+      return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}', headers: { 'access-control-allow-origin': '*' } });
+    }
+    return fake.route(r);
+  });
+  await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => { if (!/Skipping view transition/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); }); // the shell's page move, not this screen
+  await page.goto(`${BASE}${hash}`);
+  const form = await page.waitForSelector('#lg-email', { timeout: 8000 }).catch(() => null);
+  if (form) {
+    await page.fill('#lg-email', emailOf(person));
+    await page.fill('#lg-pass', 'correct-horse');
+    await page.click('#lg-submit');
+  }
+  await page.waitForLoadState('networkidle').catch(() => {});
+  return { ctx, page, fake, failSave: (n = 1) => { failNext = n; } };
+}
+const shot = async (page, name, full = true) => { if (OUT) await page.screenshot({ path: `${OUT}${name}.png`, fullPage: full }); };
+
+for (const size of SIZES) {
+  const browser = await size.engine.launch();
+  try {
+    const db = world();
+    const { ctx, page, failSave } = await open(browser, size, 'owner', db);
+    current = page;
+    await step(`${size.name}: the tab opens with the numbers and the domains`, async () => {
+      await page.waitForSelector('#view-process .pt-stats', { timeout: 15000 });
+      assert.equal(await page.locator('#tab-process').isVisible(), true);
+      assert.equal(await page.locator('#ow-title').textContent(), 'טבלת ניהול');
+      const stats = await page.locator('.pt-stat span').allTextContents();
+      assert.deepEqual(stats, ['לקוחות פעילים', 'באיחור לפי ימי עבודה', 'תקועים, מחכים ללקוח', 'חסרים סרטונים החודש']);
+      const tabs = await page.locator('.pt-tab').allTextContents();
+      assert.ok(tabs[0].startsWith('טבלת ניהול'));
+      assert.ok(tabs.some((t) => t.startsWith('10. תלונות לקוח')), tabs.join('|'));
+      assert.ok(tabs.some((t) => t.startsWith('הצעות שנשלחו')));
+      const body = await page.locator('#view-process').textContent();
+      assert.doesNotMatch(body, /₪|agorot|815,?375/);
+    });
+    await shot(page, `process--${size.name}`);
+    if (!size.phone) {
+      await step('desktop: every step is a column, the client column stays on the right', async () => {
+        assert.equal(await page.locator('.pt-table thead tr:nth-child(2) th').count(), 30);
+        const wrap = page.locator('.pt-list > .pt-wrap');
+        await wrap.evaluate((w) => { w.scrollLeft = -1500; });
+        const box = await page.locator('.pt-table tbody tr:first-child .pt-client').boundingBox();
+        const wbox = await wrap.boundingBox();
+        assert.ok(Math.abs(box.x + box.width - (wbox.x + wbox.width)) < 4, `${box.x + box.width} vs ${wbox.x + wbox.width}`);
+        await shot(page, `process-scrolled--${size.name}`, false);
+        await wrap.evaluate((w) => { w.scrollLeft = 0; });
+        const links = await page.locator('.pt-table tbody tr:first-child .pt-link').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+        assert.match(links[0], /^gantt\.html\?id=/);
+        assert.match(links[1], /^client\.html\?id=.*#content-months$/);
+      });
+      await step('desktop: stuck needs a note, a failed save keeps the message, a good one shows at once', async () => {
+        const cell = page.locator('.pt-table tbody tr:first-child td:nth-child(12) .pt-cell'); // 3. אפיון: אפיון בוצע
+        const name = (await page.locator('.pt-table tbody tr:first-child .pt-cn').textContent()).trim();
+        await cell.click();
+        await page.waitForSelector('dialog.pt-dlg[open]');
+        assert.match(await page.locator('.pt-dlg-sub').textContent(), /אפיון - אפיון בוצע/);
+        await shot(page, `process-panel--${size.name}`, false);
+        await page.click('.pt-states [data-state="stuck"]');
+        await page.click('dialog.pt-dlg [type="submit"]');
+        assert.match(await page.locator('dialog.pt-dlg .err').textContent(), /תקוע צריך הערה/);
+        await page.fill('#pt-s-note', 'הלקוח לא עונה לטלפון');
+        failSave(1);
+        await page.click('dialog.pt-dlg [type="submit"]');
+        await page.waitForTimeout(600);
+        assert.equal(await page.locator('dialog.pt-dlg').evaluate((d) => d.open), true);
+        assert.equal(await page.locator('dialog.pt-dlg .err').isVisible(), true);
+        assert.equal(await page.inputValue('#pt-s-note'), 'הלקוח לא עונה לטלפון');
+        await page.click('dialog.pt-dlg [type="submit"]');
+        await page.waitForFunction(() => !document.querySelector('dialog.pt-dlg').open);
+        const row = page.locator('.pt-table tbody tr', { has: page.locator('.pt-cn', { hasText: name }) }).first();
+        assert.equal((await row.locator('td:nth-child(12) .pt-face').textContent()).trim(), 'תקוע');
+        assert.equal(db.process_marks.filter((m) => m.state === 'stuck').length, 1);
+        assert.equal(db.process_marks.at(-1).note, 'הלקוח לא עונה לטלפון');
+      });
+      await step('desktop: the client map', async () => {
+        await page.locator('.pt-table tbody tr:first-child .pt-cn').click();
+        await page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
+        assert.equal(await page.locator('.pt-map-d').count(), 11);
+        await shot(page, `process-map--${size.name}`, false);
+        await page.keyboard.press('Escape');
+      });
+      await step('desktop: the compact view and a domain tab', async () => {
+        await page.click('#pt-compact');
+        assert.equal(await page.locator('.pt-table.is-compact thead th.grp').count(), 11);
+        await shot(page, `process-compact--${size.name}`);
+        await page.click('#pt-compact');
+        await page.click('#pt-tab-char');
+        await page.waitForSelector('.pt-domain');
+        const heads = await page.locator('.pt-domain thead th').allTextContents();
+        assert.deepEqual(heads.slice(-4), ['יעד', 'בפועל', 'מצב', 'הערות']);
+        await shot(page, `process-domain--${size.name}`);
+        await page.click('#pt-tab-table');
+      });
+    }
+    await step(`${size.name}: the WhatsApp proposals: approve one`, async () => {
+      await page.waitForSelector('.pt-wa');
+      assert.match(await page.locator('#pt-wa-h').textContent(), /2 הצעות מוואטסאפ מחכות לאישור/);
+      await page.click('#pt-wa-toggle');
+      await page.locator('.pt-wa-list li').first().locator('button', { hasText: 'אישור' }).click();
+      await page.waitForFunction(() => /הצעה אחת/.test(document.querySelector('#pt-wa-h')?.textContent || ''));
+      assert.equal(db.process_proposals.filter((p) => p.status === 'approved').length, 1);
+    });
+    await step(`${size.name}: the search, typed key by key and deleted`, async () => {
+      const name = (await page.locator(size.phone ? '.pt-card .pt-cn' : '.pt-table tbody .pt-cn').first().textContent()).trim();
+      const word = name.slice(0, 3);
+      await page.click('#pt-q');
+      await page.keyboard.type(word, { delay: 40 });
+      assert.equal(await page.inputValue('#pt-q'), word);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'pt-q');
+      const sel = size.phone ? '.pt-card' : '.pt-table tbody tr';
+      const n = await page.locator(sel).count();
+      assert.ok(n >= 1);
+      for (let i = 0; i < word.length; i += 1) await page.keyboard.press('Backspace');
+      assert.equal(await page.inputValue('#pt-q'), '');
+      assert.ok(await page.locator(sel).count() >= n);
+    });
+    await step(`${size.name}: the filters`, async () => {
+      const all = await page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr').count();
+      await page.click('#pt-f-late');
+      const late = await page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr').count();
+      assert.ok(late <= all);
+      await page.click('#pt-more');
+      await page.click('#pt-f-half');
+      await page.click('#pt-f-all');
+    });
+    await step(`${size.name}: complaints, and an edit`, async () => {
+      await page.click('#pt-tab-complaints');
+      await page.waitForSelector('.pt-cr-list');
+      assert.equal(await page.locator('.pt-cr').count(), 2);
+      await shot(page, `process-complaints--${size.name}`);
+      await page.locator('.pt-cr').first().locator('button', { hasText: 'עריכה' }).click();
+      await page.selectOption('#pt-cr-status', 'check');
+      await page.click('dialog.pt-dlg [type="submit"]');
+      await page.waitForFunction(() => !document.querySelector('dialog.pt-dlg').open);
+      assert.ok(db.client_complaints.some((c) => c.id === 'cr-1' && c.status === 'check'));
+    });
+    await step(`${size.name}: quotes sent, no amounts, pink after 7 days`, async () => {
+      await page.click('#pt-tab-quotes');
+      await page.waitForSelector('.pt-quotes');
+      assert.equal(await page.locator('.pt-quotes tbody tr').count(), 2);
+      const text = await page.locator('#view-process').textContent();
+      assert.doesNotMatch(text, /₪|8,?153|815375/);
+      assert.equal(await page.locator('.pt-quotes td.is-late').count(), 1);
+      assert.match(text, /נפתחה/);
+      await shot(page, `process-quotes--${size.name}`);
+      await page.click('#pt-tab-table');
+    });
+    if (size.phone) {
+      await step('phone: a card per client, the map from a tile', async () => {
+        assert.equal(await page.locator('.pt-list > .pt-wrap').isVisible(), false);
+        assert.ok(await page.locator('.pt-card').count() > 3);
+        await page.locator('.pt-card').first().locator('.pt-tile').first().click();
+        await page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
+        await shot(page, `process-map--${size.name}`, false);
+        await page.locator('dialog.pt-dlg .pt-map-step').first().click();
+        await page.waitForSelector('dialog.pt-dlg[open] .pt-states');
+        await shot(page, `process-panel--${size.name}`, false);
+        await page.keyboard.press('Escape');
+      });
+    }
+    await step(`${size.name}: a new mark in the database shows after 30 seconds, the filter kept`, async () => {
+      await page.click('#pt-f-all');
+      const before = db.process_marks.length;
+      const target = db.clients.find((c) => c.status === 'active' && !c.archived_at && !c.landing) || db.clients[0];
+      db.process_marks.push({ id: 99, client_id: target.id, step: 'shoot.confirm', state: 'stuck', done_on: null, note: 'בדיקת רענון', link: null, source: 'manual', by_email: emailOf('irit'), at: '2026-10-20T07:10:00Z' });
+      await page.click('#pt-f-late');
+      await page.clock.runFor(31000);
+      await page.waitForTimeout(1500);
+      assert.equal(await page.locator('#pt-f-late').getAttribute('aria-pressed'), 'true');
+      await page.click('#pt-f-all');
+      const snap = await page.evaluate(() => document.querySelector('#view-process').textContent);
+      assert.ok(snap.length > 0);
+      assert.ok(db.process_marks.length === before + 1);
+      const stuckCount = await page.locator('.pt-stat').nth(2).locator('b').textContent();
+      assert.ok(Number(stuckCount) >= 1, stuckCount);
+    });
+    await ctx.close();
+    // The tab is the owners' and the managers' only.
+    for (const [person, sees] of [['irit', true], ['lior', true], ['nadia', true], ['ilai', false]]) {
+      await step(`${size.name}: ${person} ${sees ? 'sees' : 'does not see'} the tab`, async () => {
+        const o = await open(browser, size, person, world(), 'owner.html#all');
+        await o.page.waitForSelector('#ow-tabs', { timeout: 10000 }).catch(() => {});
+        await o.page.waitForTimeout(800);
+        const visible = await o.page.locator('#tab-process').isVisible().catch(() => false);
+        await o.ctx.close();
+        assert.equal(visible, sees);
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+}
+if (errors.length) { console.log('page errors:\n' + errors.join('\n')); failed += 1; }
+console.log(failed ? `\n${failed} failed` : '\nall passed');
+process.exit(failed ? 1 : 0);

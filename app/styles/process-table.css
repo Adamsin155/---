@@ -171,3 +171,30 @@ thead .pt-client { background: var(--ds-ground); z-index: 2; }
   .pt-tab { min-height: 44px; }
   .pt-tools .chip, .pt-states .chip { min-height: 44px; }
 }
+
+/* The panel on the manager view is white, so the grey tiles stand out (the approved look). */
+#view-process { background: var(--ds-surface); }
+.pt-cnt { min-width: 84px; }
+.pt-cnt-n { white-space: nowrap; }
+.pt-conflict { display: block; font-size: 11px; font-weight: 700; color: var(--ds-hot-text); background: var(--ds-hot-soft); border-radius: 6px; padding: 1px 5px; margin-top: 3px; }
+.pt-cell.is-pending { outline: 2px dashed var(--ds-hot); outline-offset: -2px; }
+.pt-src.is-late { color: var(--ds-hot-text); }
+.pt-unsaved { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--ds-hot-soft); color: var(--ds-hot-text); font-weight: 600; border-radius: var(--ds-r-card); padding: 10px 14px; margin-bottom: 12px; }
+.pt-new { flex-basis: 100%; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13.5px; color: var(--ds-ink-2); }
+.pt-switch { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; min-height: 40px; }
+.pt-switch input { width: 18px; height: 18px; accent-color: var(--ds-navy); }
+.pt-new-from { display: inline-flex; gap: 6px; align-items: center; }
+.pt-new-from .input { min-height: 38px; width: auto; }
+.pt-side-acts { margin: 0 0 12px; }
+.pt-hist { margin-top: 12px; border-top: 1px solid var(--ds-line); padding-top: 8px; }
+.pt-hist summary { cursor: pointer; font-weight: 600; color: var(--ds-ink-2); min-height: 32px; }
+.pt-hist ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.pt-hist li { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+@media (max-width: 700px) {
+  .pt-switch { min-height: 44px; }
+  .pt-hist summary { min-height: 44px; }
+}
+.pt-states .chip { border: 1px solid var(--ds-line-strong); border-radius: var(--ds-r-pill); background: var(--ds-surface); color: var(--ds-ink-2); padding: 7px 14px; font: inherit; cursor: pointer; }
+.pt-tools .chip { border: 1px solid var(--ds-line-strong); border-radius: var(--ds-r-pill); background: var(--ds-surface); color: var(--ds-ink-2); padding: 7px 14px; font: inherit; cursor: pointer; }
+.pt-tools .chip[aria-pressed="true"] { background: var(--ds-navy); color: var(--ds-on-navy, #fff); border-color: var(--ds-navy); }
+@media (max-width: 700px) { .pt-dlg .dlg-body { max-height: calc(100vh - 250px); } }
