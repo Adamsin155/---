@@ -67,7 +67,7 @@ export function mountProcessSettings(el, { viewer, toast = () => {} }) {
     if (!edit || open !== s.id) return h('li', { class: 'ps-row', 'data-step': s.id }, summary);
     const row = by.get(s.id) || {};
     const form = h('form', {
-      class: 'ps-form', id: `${id}-f`, onsubmit: (ev) => { ev.preventDefault(); save(s.id, ev.currentTarget); },
+      class: 'ps-form', id: `${id}-f`, novalidate: true, onsubmit: (ev) => { ev.preventDefault(); save(s.id, ev.currentTarget); },
     },
     h('label', { class: 'ps-field' }, h('span', {}, 'אחראי'),
       h('select', { class: 'input', name: 'owner' },
@@ -85,8 +85,8 @@ export function mountProcessSettings(el, { viewer, toast = () => {} }) {
   return h('li', { class: 'ps-row is-open', 'data-step': s.id }, summary, form);
   }
   function render() {
-    const head = [h('h2', { class: 'wgroup-h', id: 'ps-h', tabindex: '-1' }, 'הגדרות שלבים'),
-      h('p', { class: 'hint' }, 'מי אחראי על כל שלב, תוך כמה ימי עבודה, ואיך הוא נקרא במסכים.')];
+    // The page's own heading says what this is (owner.js VIEW_TITLES.settings): no second title here.
+    const head = [h('h2', { class: 'sr-only', id: 'ps-h', tabindex: '-1' }, 'הגדרות שלבים')];
     if (rows === null) { fill(el, ...head, h('p', { class: 'muted', role: 'status' }, 'טוען…')); return; }
     const edit = mayEdit() && !rows.missing && !failed;
     const by = settingsByStep(rows);
