@@ -216,3 +216,62 @@ test('the alerts start on 1.12.2026; the first month-end alert is about December
   assert.equal(m.aheadDue(d('2026-12-21T08:00:00Z')).key, '2027-01');
   assert.equal(m.monthEndDue(d('2027-01-04T08:00:00Z')).key, '2026-12');
 });
+
+// ── Videos and graphics apart (the owner, 30.12.2026; docs/ops.md, section 165) ──
+// public.content_months_kinds rows: one per client, month and kind.
+test('videos and graphics apart: a client with 6 graphics and no video is 0 of 6 in videos, not 6 of 12', async () => {
+  const m = await import('../app/content-month-logic.js');
+  const both = { id: 'k1', business: 'מאפייה דוגמה', deal_at: '2026-09-10', contract_end: '2027-09-10', deliverables: { videos: 72, graphics: 72 } };
+  const kinds = [
+    { client_id: 'k1', first_month: '2026-10', month: '2026-11', kind: 'graphic', posted: 6, planned: 6 },
+    { client_id: 'k2', first_month: '2026-08', month: null, kind: null, posted: 0, planned: 0 },
+  ];
+  const map = m.byClient(kinds);
+  assert.equal(map.get('k1').split, true);
+  assert.deepEqual(map.get('k1').months['2026-11'].graphic, { posted: 6, planned: 6 });
+  assert.deepEqual(map.get('k1').months['2026-11'].video, { posted: 0, planned: 0 });
+  assert.equal(map.get('k2').split, true);
+  const nov = m.monthOfClient(both, map.get('k1'), '2026-11', NOV);
+  assert.equal(nov.split, true);
+  assert.deepEqual([nov.target, nov.planned, nov.missing, nov.short], [6, 0, 6, true], 'the month\'s own count is the videos');
+  assert.deepEqual([nov.video.target, nov.video.planned], [6, 0]);
+  assert.deepEqual([nov.graphic.target, nov.graphic.planned, nov.graphic.missing, nov.graphic.short], [6, 6, 0, false]);
+  const lines = m.cardLines(both, map.get('k1'), NOV);
+  const cur = lines.find((l) => l.key === '2026-11');
+  assert.deepEqual(cur.parts.map((p) => [p.what, p.text, p.tone]), [
+    ['סרטונים', 'עלו 0 מתוך 6, חסרים 6', 'warn'],
+    ['גרפיקות', 'עלו 6 מתוך 6', 'ok'],
+  ]);
+  assert.equal(cur.text, 'נובמבר: סרטונים: עלו 0 מתוך 6, חסרים 6 · גרפיקות: עלו 6 מתוך 6');
+  assert.deepEqual(m.shortList([both], map, NOV).map((x) => x.month.missing), [6], 'the list counts the videos');
+});
+
+test('apart: a monthly client\'s month number is the videos; a contract with only graphics has no video count', async () => {
+  const m = await import('../app/content-month-logic.js');
+  const gfxOnly = { id: 'k3', business: 'סטודיו דוגמה', deal_at: '2026-09-10', contract_end: '2027-09-10', deliverables: { graphics: 12 } };
+  const map = m.byClient([
+    { client_id: 'c4', first_month: '2026-07', month: '2026-11', kind: 'video', posted: 3, planned: 8 },
+    { client_id: 'c4', first_month: '2026-07', month: '2026-11', kind: 'graphic', posted: 1, planned: 1 },
+    { client_id: 'k3', first_month: '2026-10', month: '2026-11', kind: 'graphic', posted: 0, planned: 0 },
+  ]);
+  const mo = m.monthOfClient(monthly, map.get('c4'), '2026-11', NOV);
+  assert.deepEqual([mo.video.target, mo.video.planned, mo.video.scheduled, mo.short], [8, 8, 5, false]);
+  assert.deepEqual([mo.graphic.target, mo.graphic.missing, mo.graphic.short], [2, 1, true]);
+  assert.equal(m.cardLines(monthly, map.get('c4'), NOV).find((l) => l.key === '2026-11').parts[0].text, 'עלו 3 מתוך 8, עוד 5 מתוזמנים');
+  const g = m.monthOfClient(gfxOnly, map.get('k3'), '2026-11', NOV);
+  assert.equal(g.video, null);
+  assert.deepEqual([g.target, g.short, g.graphic.target, g.graphic.short], [0, false, 1, true]);
+  assert.deepEqual(m.shortList([gfxOnly], map, NOV), [], 'graphics alone do not make the videos list');
+  const next = m.cardLines(monthly, map.get('c4'), NOV).find((l) => l.key === '2026-12');
+  assert.equal(next.parts[0].text, 'מתוזמנים 0 מתוך 4, חסרים 4');
+  assert.match(m.aheadWords(monthly, m.monthOfClient(monthly, map.get('c4'), '2026-12', NOV)).body, /הסרטונים/);
+});
+
+test('without the kinds (the old function): the old combined count, as before', async () => {
+  const m = await import('../app/content-month-logic.js');
+  const map = m.byClient(rows);
+  assert.equal(map.get('c1').split, undefined);
+  const nov = m.monthOfClient(year, map.get('c1'), '2026-11', NOV);
+  assert.equal(nov.split, undefined);
+  assert.equal(nov.target, 6);
+});

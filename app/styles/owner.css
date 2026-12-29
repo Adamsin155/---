@@ -423,6 +423,8 @@
 .cmo-sub { grid-area: sub; font-size: 13px; color: var(--ds-ink-2); }
 .cmo-ok { margin: 8px 0 0; color: var(--ds-ok); font-weight: 600; }
 .cmo-foot { margin: 8px 0 0; font-size: 13px; color: var(--ds-ink-2); }
+.cmo-gfx { overflow-wrap: anywhere; }
+.cmo-gfx.is-warn { color: var(--ds-amber); font-weight: 600; }
 
 /* ── Compact (the owner, 8.12.2026: "everything organized and small, not scrolling 100 times") ──
    Look only: the same blocks, ids, words and buttons. The title is one short line, the tabs come

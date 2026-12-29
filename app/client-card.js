@@ -9,7 +9,11 @@ import {
 } from './protocol.js';
 import { editorReadyKeys, NOTIFY as READY_KEY, AUTO_NOTE as READY_NOTE } from './editor-auto.js';
 // "מי מצלם" (25.10.2026): a day with influencers, or Lior and one photographer.
-import { SOLO_PREFIX, soloOf, choiceOf, roundWithCrew, timeLabel } from './shoot-crew.js';
+import { SOLO_PREFIX, soloOf, choiceOf, roundWithCrew, timeLabel, CREW_GROUPS } from './shoot-crew.js';
+// The shoot day from the calendar (30.12.2026; docs/ops.md, section 165).
+import { calendarShoots, shootFromCalendar, calendarLine } from './shoot-from-calendar.js';
+import { loadCalendarShoots } from './shoot-from-calendar-data.js';
+import { saveShootDay } from './date-set.js';
 import { shootMinutes, shootStart } from './calendar-feed.js';
 import {
   clientState, missingFields, isResolved, blockers, openItemsFor, byUrgency, CLAIM, WAIT,
@@ -249,6 +253,7 @@ async function loadCard() {
   document.title = `${client.name} · כרטיס לקוח · astrateg`;
   renderKeepingFocus();
   drawn = true;
+  if (calRows === undefined) readCalShoots();
 }
 
 // The blocks that read their own rows (the characterization, the status page, the
@@ -1053,7 +1058,7 @@ function renderHead(s) {
   const choiceFact = influencerToChoose(c)
     ? fact('משפיען', h('span', { class: 'cc-noeditor' }, 'עוד לא נבחר'), own() ? null : h('button', { type: 'button', class: 'btn btn-sm k-btn-navy', id: 'cc-choose-inf', onclick: () => openEdit('ed-shoot-type') }, 'בחירת משפיען'))
     : null;
-  const shootFact = fact('יום צילום', [shootTypeName(c) || null, c.shoot_at ? formatStamp(c.shoot_at) : null].filter(Boolean).join(' · ') || null, calendarMenu('shoot'));
+  const shootFact = fact('יום צילום', [shootTypeName(c) || null, c.shoot_at ? formatStamp(c.shoot_at) : null].filter(Boolean).join(' · ') || null, [calendarMenu('shoot'), calShootNode()]);
   const editorFact = fact(c.editor && c.editor2 ? 'עורכים' : 'עורך',
     c.editor ? editorNames(c) : c.editor_name || (assignMode(s) ? h('span', { class: 'cc-noeditor' }, 'אין עורך') : null), [assignButton(s), unassignButton(c)].filter(Boolean));
   fill($('cc-head'),
@@ -1296,6 +1301,55 @@ function contractWords(s) {
   return [sum.month?.text, sum.renewal?.state === 'open' ? sum.renewal.text : null, sum.empty ? 'לא הוזן מה כלול' : null].filter(Boolean).join(' · ') || null;
 }
 
+// ── The shoot day from the calendar (the owner, 30.12.2026; app/shoot-from-calendar.js) ──
+// For the office and the managers: when the system has no shoot day and a staff calendar has one,
+// "לקבוע את יום הצילום לפי היומן: 24.12" (saved as the calendar page's "לקבוע", app/date-set.js);
+// when they differ, both are shown and "תיקון התאריך" opens the field. Nothing is written by itself.
+let calRows;      // the calendar's shoot day rows of this client (undefined: not read; null: cannot)
+let calType = ''; // who films, chosen here when the client has no shoot type
+let calBusy = false;
+const seesCalShoot = () => !printing && !own() && !viewerError && scope === 'office';
+async function readCalShoots() {
+  if (!seesCalShoot() || !client) return;
+  calRows = await loadCalendarShoots(client.id);
+  if (drawn) renderKeepingFocus();
+}
+function calShootNode() {
+  if (!seesCalShoot() || !calRows || !client) return null;
+  const r = shootFromCalendar(client, calendarShoots(calRows).get(client.id), { now: new Date() });
+  const text = calendarLine(r);
+  if (!text) return null;
+  if (r.state === 'conflict') {
+    return h('div', { class: 'cc-calshoot is-conflict', id: 'cc-calshoot', role: 'note' },
+      h('span', {}, text), ' ',
+      h('button', { type: 'button', class: 'btn-text', onclick: () => openEdit('ed-shoot-at') }, 'תיקון התאריך'));
+  }
+  const type = choiceOf(client) || calType;
+  return h('div', { class: 'cc-calshoot', id: 'cc-calshoot' },
+    type ? null : h('div', { class: 'cc-calshoot-types', role: 'group', 'aria-label': 'מי מצלם?' },
+      h('span', {}, 'מי מצלם?'),
+      CREW_GROUPS.flatMap((g) => g.options.map(([key, name]) => [key, g.key === 'solo' ? `${name} (בלי משפיענים)` : name])).map(([key, name]) => h('button', {
+        type: 'button', class: 'chip', 'aria-pressed': String(calType === key), onclick: () => { calType = key; renderKeepingFocus(); },
+      }, name))),
+    h('button', { type: 'button', class: 'btn btn-sm btn-ghost', id: 'btn-calshoot', disabled: calBusy || !type, onclick: () => saveCalShoot(r, type) }, text));
+}
+async function saveCalShoot(r, type) {
+  if (!type) { toast('בוחרים קודם מי מצלם.'); return; }
+  calBusy = true;
+  render();
+  try {
+    const saved = await saveShootDay(client, { at: r.at, type }, { me });
+    if (!saved.ok) return;
+    client = saved.row;
+    toast(`יום הצילום נקבע לפי היומן: ${formatStamp(client.shoot_at)}.`);
+  } catch (err) {
+    toast(err?.rule ? err.message : `יום הצילום לא נשמר. ${errorText(err)}`);
+  } finally {
+    calBusy = false;
+    render();
+  }
+}
+
 // ── Metricool, near the Gantt (the owner, 20.10.2026; app/card-metricool.js) ──
 function metricoolLine() {
   const viewer = { me, scope, error: viewerError };
@@ -1319,12 +1373,20 @@ function contentMonthsBlock() {
   const note = lines.length ? null : contentNote(client, data, { mapped: !!mcLine.brand?.blogId });
   if (!lines.length && !note) return null;
   const total = contentTotal(client);
-  const basis = hasContents(client) && total ? `${total} תכנים בחוזה על ${contractMonths(client)} חודשים` : null;
+  const d = client.deliverables || {};
+  // Videos and graphics apart (30.12.2026): the basis names each.
+  const basis = !hasContents(client) || !total ? null : data?.split
+    ? [Number(d.videos) > 0 ? `${d.videos} סרטונים` : null, Number(d.graphics) > 0 ? `${d.graphics} גרפיקות` : null].filter(Boolean).join(' ו-') + ` בחוזה על ${contractMonths(client)} חודשים`
+    : `${total} תכנים בחוזה על ${contractMonths(client)} חודשים`;
+  const row = (l) => (l.parts ? h('li', { class: 'cm-row cm-split' },
+    h('span', { class: 'cm-month' }, l.label),
+    ...l.parts.map((p) => h('span', { class: `cm-part is-${p.tone}` },
+      h('span', { class: 'cm-dot', 'aria-hidden': 'true' }), h('b', {}, `${p.what}: `), p.text)))
+    : h('li', { class: `cm-row is-${l.tone}` }, h('span', { class: 'cm-dot', 'aria-hidden': 'true' }), h('span', {}, l.text)));
   return h('section', { class: 'cm', id: 'content-months', 'aria-labelledby': 'cm-h', tabindex: '-1' },
     h('h3', { class: 'cm-h', id: 'cm-h' }, 'תכנים מול החוזה'),
-    lines.length ? h('ul', { class: 'cm-list' }, ...lines.map((l) => h('li', { class: `cm-row is-${l.tone}` },
-      h('span', { class: 'cm-dot', 'aria-hidden': 'true' }), h('span', {}, l.text)))) : h('p', { class: 'cm-note' }, note),
-    basis ? h('p', { class: 'cm-basis' }, `לפי Metricool · ${basis}`) : null);
+    lines.length ? h('ul', { class: 'cm-list' }, ...lines.map(row)) : h('p', { class: 'cm-note' }, note),
+    basis ? h('p', { class: 'cm-basis' }, `${basis} · לפי Metricool`) : null);
 }
 
 // ── Archive (the owner and Ofir; the database checks) ──

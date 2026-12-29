@@ -54,7 +54,7 @@ async function signedIn(engine, opts, { who = 'irit', path = `client.html?id=${A
     if (url.pathname === '/rest/v1/rpc/content_months') {
       const body = JSON.parse(req.postData() || '{}');
       calls.push(body);
-      const rows = who === 'nadia' ? [] : ROWS.filter((x) => !body.p_client || x.client_id === body.p_client);
+      const rows = who === 'yariv' ? [] : ROWS.filter((x) => !body.p_client || x.client_id === body.p_client);
       return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(rows) });
     }
     return fake.route(r);
@@ -139,7 +139,7 @@ await step('3  Chromium 390: Ilai\'s year page has the list', async () => {
 
 await step('4  an editor\'s card has no block', async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
-  const r = await signedIn(browser, { viewport: { width: 1366, height: 900 } }, { who: 'nadia' }).catch(() => null);
+  const r = await signedIn(browser, { viewport: { width: 1366, height: 900 } }, { who: 'yariv' }).catch(() => null);
   if (r) {
     assert.equal(await r.page.locator('#content-months').count(), 0);
     await r.ctx.close();

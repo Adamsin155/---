@@ -206,3 +206,23 @@ test('only a meeting with one of our clients is kept; a private one never reache
   assert.ok(rows[0].client_id);
   assert.equal(stats.private, 2);
 });
+
+// 30.12.2026 (docs/ops.md, section 165): our own invite carries the card link; its client is known by id.
+test('our own invite: the client by the card link\'s id, even when the title does not name it; the description is not kept', async () => {
+  const { clientRef } = await import('../app/gcal-logic.js');
+  const id = '0b5e8f3c-1a2b-4c3d-8e9f-0123456789ab';
+  assert.equal(clientRef(`הגעת המשפיענים: 10:00.\nכרטיס הלקוח: https://app.example/client.html?id=${id}`), id);
+  assert.equal(clientRef('כרטיס הלקוח: client.html?id=not-an-id'), null);
+  assert.equal(clientRef(''), null);
+  const clients = [...CLIENTS, { id, name: 'נועה', business: 'סטודיו נועה', status: 'active' }];
+  const { rows } = googleRows(cal(
+    ['UID:own', 'DTSTART:20261024T070000Z', 'DTEND:20261024T100000Z', 'SUMMARY:יום צילום', `DESCRIPTION:כרטיס הלקוח: https://app.example/client.html?id=${id.toUpperCase()}`],
+    ['UID:named', 'DTSTART:20261025T070000Z', 'SUMMARY:יום צילום קפה דנה', 'DESCRIPTION:בלי קישור'],
+    ['UID:stranger', 'DTSTART:20261026T070000Z', 'SUMMARY:יום צילום', 'DESCRIPTION:client.html?id=11111111-2222-4333-8444-555555555555'],
+  ), { clients, now: NOW });
+  const by = Object.fromEntries(rows.map((r) => [r.uid, r]));
+  assert.deepEqual([by.own.client_id, by.own.kind_guess], [id, 'shoot']);
+  assert.equal(by.named.client_id, 'c1');
+  assert.equal(by.stranger, undefined, 'an id of no client of ours: not ours, not kept');
+  assert.ok(!Object.keys(by.own).some((k) => /desc/i.test(k)), 'no description column');
+});
