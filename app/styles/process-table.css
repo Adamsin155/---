@@ -198,3 +198,4 @@ thead .pt-client { background: var(--ds-ground); z-index: 2; }
 .pt-tools .chip { border: 1px solid var(--ds-line-strong); border-radius: var(--ds-r-pill); background: var(--ds-surface); color: var(--ds-ink-2); padding: 7px 14px; font: inherit; cursor: pointer; }
 .pt-tools .chip[aria-pressed="true"] { background: var(--ds-navy); color: var(--ds-on-navy, #fff); border-color: var(--ds-navy); }
 @media (max-width: 700px) { .pt-dlg .dlg-body { max-height: calc(100vh - 250px); } }
+@media (max-width: 700px) { .pt-cn { min-height: 44px; display: block; width: 100%; } }
