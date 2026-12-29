@@ -102,6 +102,32 @@ const googleDb = {
     const { error: e } = await admin.rpc('google_calendar_apply', { p_email: email, p_rows: rows ?? [], p_ok: ok, p_error: error });
     if (e) throw e;
   },
+  // The automatic shoot day (30.12.2026; ./google.js autoShoot, migration 20270103120200_calendar_shoot_auto.sql).
+  async dismissed(email: string) {
+    const { data, error } = await admin.from('calendar_external_events').select('uid').eq('email', email).not('dismissed_at', 'is', null).limit(2000);
+    if (error) throw error;
+    return (data ?? []).map((r: Row) => r.uid);
+  },
+  async shootClients(ids: string[]) {
+    if (!ids.length) return [];
+    return all(() => admin.from('clients').select('id, name, business, status, archived_at, shoot_at, shoot_type, rounds, deliverables').in('id', ids).order('id'));
+  },
+  async shootChecks(ids: string[]) {
+    const out: Record<string, Row> = {};
+    if (!ids.length) return out;
+    const rows = await all(() => admin.from('protocol_checks').select('client_id, item_key, state').in('client_id', ids).like('item_key', 'p19%').order('client_id').order('item_key'));
+    for (const r of rows) (out[r.client_id] ||= {})[r.item_key] = r;
+    return out;
+  },
+  async setShoot(client: string, from: string | null, to: string) {
+    const { data, error } = await admin.rpc('calendar_shoot_apply', { p_client: client, p_from: from, p_to: to });
+    if (error) throw error;
+    return data !== null && data !== undefined;
+  },
+  async held(count: number) {
+    const { error } = await admin.rpc('calendar_shoot_held', { p_count: count });
+    if (error) throw error;
+  },
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
