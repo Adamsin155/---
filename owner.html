@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="app/styles/owner.css">
   <link rel="stylesheet" href="app/styles/landing.css">
   <link rel="stylesheet" href="app/styles/manager.css" data-manager-css>
+  <link rel="stylesheet" href="app/styles/process-table.css">
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/shell.css">
 </head>
@@ -93,6 +94,7 @@
           <button type="button" role="tab" class="tab" id="tab-all" aria-controls="view-all">כל הלקוחות במבט</button>
           <button type="button" role="tab" class="tab" id="tab-eod" aria-controls="view-eod" hidden>סיכום היום</button>
           <button type="button" role="tab" class="tab" id="tab-work" aria-controls="view-work" hidden>עבודה לפי עובד</button>
+          <button type="button" role="tab" class="tab" id="tab-process" aria-controls="view-process" hidden>טבלת ניהול</button>
           <button type="button" role="tab" class="tab" id="tab-table" aria-controls="view-table" hidden>טבלה</button>
           <button type="button" role="tab" class="tab" id="tab-shoots" aria-controls="view-shoots" hidden>ימי צילום</button>
           <button type="button" role="tab" class="tab" id="tab-content" aria-controls="view-content" hidden>תכנים מול החוזה</button>
@@ -155,6 +157,10 @@
           <p class="eod-note" id="eod-assign" hidden></p>
           <p class="eod-note" id="eod-about">נספר מה שעבר את היעד שלו ונמצא אצל מישהו מהצוות, ומה שהיעד שלו היום ועוד פתוח. לקוחות בקליטה, ״ממתין ללקוח״ ועריכה עצורה לא נספרים. ההודעה היומית יוצאת ב־19:00 (בערב חג ב־13:00).</p>
         </section>
+
+        <!-- "טבלת ניהול" (app/process-table-ui.js; docs/ops.md, section 163): every client and every
+             step of the 11 domains, the owners and the managers. No prices. -->
+        <section class="block ow-view pt-view" id="view-process" role="tabpanel" aria-labelledby="tab-process" hidden></section>
 
         <!-- The contents of each month against the contract (app/content-month-ui.js; docs/ops.md, section 144):
              the owner and the managers. -->
