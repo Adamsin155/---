@@ -20,6 +20,27 @@ export const STEP_IDS = [
   'keep.upgrade',
 ];
 export const isStep = (s) => STEP_IDS.includes(s);
+// The domains and the steps' words, as the table shows them (for answers and previews).
+export const DOMAINS = [
+  { id: 'pkg', name: 'חבילה', steps: { videos: 'סרטונים', graphics: 'גרפיקות', shootdays: 'ימי צילום', campaign: 'עשינו קמפיין', contract: 'חוזה', influencers: 'משפיענים', extras: 'תוספות' } },
+  { id: 'sales', name: 'מכירות', steps: { paid: 'סליקה וחוזה', charcall: 'קביעת שיחת אפיון' } },
+  { id: 'char', name: 'אפיון', steps: { done: 'אפיון בוצע', access: 'גישות התקבלו' } },
+  { id: 'sched', name: 'קביעת יום צילום', steps: { date: 'תאריך סגור עם כולם', cmd: 'פקודה להתחיל תסריטים' } },
+  { id: 'setup', name: 'הקמה', steps: { gfx: 'גרפיקות ראשונות', pages: 'עיצוב עמודים', metricool: 'חיבור למטריקול' } },
+  { id: 'scripts', name: 'תסריטים', steps: { written: 'התסריטים נכתבו', zoom: 'זום עם הלקוח', ok: 'אישור בכתב' } },
+  { id: 'shoot', name: 'יום צילום', steps: { confirm: 'אישור הגעה יום לפני', done: 'צולם והחומרים אצלנו' } },
+  { id: 'edit', name: 'עריכה', steps: { edited: 'נערך', sent: 'נשלח ללקוח', approved: 'הלקוח אישר' } },
+  { id: 'ops', name: 'ניהול שוטף', steps: { gantt: 'גאנט מאושר', scheduled: 'תכנים מתוזמנים', campaign: 'קמפיין פעיל', talk: 'מתי דיברנו לאחרונה' } },
+  { id: 'complaints', name: 'תלונות לקוח', steps: {} },
+  { id: 'keep', name: 'שימור', steps: { upgrade: 'הצעת שדרוג' } },
+];
+// "אפיון - אפיון בוצע" for a step id.
+export function stepWords(step) {
+  if (step === 'complaints') return 'תלונות לקוח';
+  const [d, k] = String(step).split('.');
+  const dom = DOMAINS.find((x) => x.id === d);
+  return dom && dom.steps[k] ? `${dom.name} - ${dom.steps[k]}` : String(step);
+}
 
 // A mark's state, and its words.
 export const MARK_STATES = { none: 'לא סומן', work: 'בעבודה', done: 'בוצע', stuck: 'תקוע', missing: 'חסר פרט', na: 'לא רלוונטי' };

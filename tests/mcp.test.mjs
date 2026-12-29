@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PROCESS_TOOLS } from '../supabase/functions/mcp/process-tools.js';
 import { makeHandler, claimsOf, claimsProblem, allowedOrigin, INSTRUCTIONS, MCP_READ_TOOLS, VERSIONS, LATEST_VERSION, RATE_PER_MINUTE, METADATA_PATH, E, GATE_RPCS, GATE_FALLBACK_RPC, GATE_HEADER } from '../supabase/functions/mcp/handler.js';
 import { isOAuthToken } from '../supabase/functions/_shared/oauth-token.js';
 import { FUNCTIONS, deployFiles } from '../scripts/sync-functions.mjs';
@@ -160,11 +161,23 @@ test('ping, unknown methods, tools/list', async () => {
     assert.equal(t.inputSchema.type, 'object', t.name);
     assert.equal(t.input_schema, undefined, t.name);
     // create_contract (23.11.2026) and create_side_document (6.12.2026) are Ofir's that write, after a yes.
-    assert.equal(t.annotations.readOnlyHint, !['create_contract', 'create_side_document'].includes(t.name) && !t.name.startsWith('gantt_'), t.name);
+    // The management table's writes (30.12.2026) are Ofir's too, as a manager.
+    assert.equal(t.annotations.readOnlyHint, !['create_contract', 'create_side_document'].includes(t.name) && !t.name.startsWith('gantt_') && !PROCESS_TOOLS.some((p) => p.name === t.name && !p.read), t.name);
     assert.equal(typeof t.description, 'string');
   }
   assert.equal(MCP_READ_TOOLS.length, TOOLS.length, 'all of ask\'s tools, drive_files too');
   assert.ok(names.includes('drive_files'));
+});
+
+test('the management table (30.12.2026): listed for the owners and the managers who connect, not for others', async () => {
+  const { handle } = world({ on: ['owner', 'lior', 'ofir', 'irit'] });
+  for (const who of ['owner', 'ofir', 'irit', 'lior']) {
+    const { result } = await (await post(handle, rpc('tools/list'), { token: tokenFor(who) })).json();
+    const names = result.tools.map((t) => t.name);
+    for (const t of PROCESS_TOOLS) assert.ok(names.includes(t.name), `${who} ${t.name}`);
+  }
+  const out = await callTool(handle, 'ofir', 'process_mark', { client_id: 'not-an-id', step: 'sched.cmd', state: 'done', update_id: 'demo-1', dry_run: true });
+  assert.equal(JSON.parse(textOf(out)).code, 'bad_client_id', 'by id, not by name');
 });
 
 test('notifications and a client\'s answers: 202 with no body', async () => {

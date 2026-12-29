@@ -22,6 +22,9 @@
 //   - create_contract (23.11.2026, docs/ops.md, section 149): whoever builds contracts (canBuildQuote: the
 //     owners, Irit, Lior, Ofir) creates a contract with the client's details typed in the chat, through
 //     create-quote alone (./write-tools.js), with a dry run first;
+//   - the management table (30.12.2026, docs/ops.md, section 164): the owners and the managers who connect
+//     (Ofir, Irit, Lior; mayProcess) read it and write marks, scan data, proposals and complaints
+//     (./process-tools.js), with their own token through the database's gate;
 //   - public.mcp_usage keeps who, which tool, ok or a short code, and when. Never the arguments,
 //     never the answers. The log gets short codes only.
 import { TOOLS, runTool, guardDb } from '../ask/tools.js';
@@ -32,6 +35,7 @@ import { canBuildQuote } from '../_shared/app/manager-rules.js';
 import { mayUseMcp } from '../_shared/app/mcp-logic.js';
 import { MONEY_RPC, MONEY_RPC_BEFORE } from '../_shared/app/ask-logic.js';
 import { DRAFT_TOOL, DRAFT_SCHEMA, DRAFT_ERRORS, draftDescription, draftAnswer } from '../_shared/app/mcp-draft.js';
+import { MCP_PROCESS_TOOLS, PROCESS_NAMES, runProcess, guardProcess, mayProcess } from './process-tools.js';
 import { MCP_WRITE_TOOLS, WRITE_NAMES, runWrite, guardWrite, mayWrite, CONTRACT_TOOL, MCP_CONTRACT_TOOL, SIDE_DOC_TOOL, MCP_SIDE_DOC_TOOL, GANTT_NAMES, MCP_GANTT_TOOLS, ILAI_TOOL_NAMES } from './write-tools.js';
 // The content Gantt's tools (3.12.2026, docs/ops.md, section 156): whoever edits the Gantt in the app
 // (the owners, Ilai, Irit, Ofir, Lior: public.can_edit_gantt()); Ilai also marks his own protocol
@@ -89,6 +93,7 @@ export const INSTRUCTIONS = [
   'A client content Gantt (when those tools are listed): "build me a Gantt for X" is gantt_build (the template), then gantt_add_rows for the videos and graphics the person describes, then gantt_pull_drive for the Drive links; always end with the gantt_link the tool gave.',
   `A closed deal: when the person wants the contract, use ${CONTRACT_TOOL.name}: set the package choices from the deal, take the client's details from what the person wrote (ask for the name or the business and the company id when missing), show the preview, and create it only after a yes. ${DRAFT_TOOL} only when the person asks for a draft to finish on the builder; then give its link inside a code block, whole, so it is not cut.`,
   `An addendum ("נספח") or an agreement ending the engagement ("הסכם סיום") for an existing client: ${SIDE_DOC_TOOL.name}; write its words yourself from what the person says.`,
+  'The management table (when those tools are listed): clients by their id, never by name; every write carries a stable update_id.',
   'Tools that change the system: call each first with dry_run: true, show the person the Hebrew preview as it is, and call again with dry_run: false only after they say yes to it. Never ask for or pass on phones, emails or ids, except the client\'s own details for create_contract.',
 ].join('\n');
 
@@ -231,7 +236,7 @@ export function makeHandler(deps) {
     // What goes into mcp_usage as the tool: a name of ours, never words the caller made up.
     const isCall = hasId && msg.method === 'tools/call';
     const asked = isCall && hasFields(msg.params) ? msg.params.name : null;
-    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || asked === SIDE_DOC_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
+    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || asked === SIDE_DOC_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || PROCESS_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
 
     // A light limit for each person, before the database is asked anything.
     if (hasId && !allow(user.id, now())) {
@@ -278,7 +283,7 @@ export function makeHandler(deps) {
       case 'ping':
         return rpcResult(id, {});
       case 'tools/list':
-        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL, MCP_SIDE_DOC_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : [])] });
+        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL, MCP_SIDE_DOC_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : []), ...(mayProcess({ owner, me: viewer.me }) ? MCP_PROCESS_TOOLS : [])] });
       case 'tools/call': {
         const args = hasFields(msg.params) ? msg.params.arguments ?? {} : null;
         if (!hasFields(msg.params) || typeof asked !== 'string' || !hasFields(args)) {
@@ -293,7 +298,9 @@ export function makeHandler(deps) {
         // Gantt's editors the Gantt's tools; Ilai his two (as himself: ctx.person).
         const ilaiOwn = !owner && viewer.me === 'ilai' && ILAI_TOOL_NAMES.has(toolName);
         const mayRun = toolName === CONTRACT_TOOL.name || toolName === SIDE_DOC_TOOL.name ? canBuildQuote(viewer) : GANTT_NAMES.has(toolName) ? editsGantt(viewer, owner) : owner || ilaiOwn;
-        const out = WRITE_NAMES.has(toolName) || GANTT_NAMES.has(toolName) || toolName === CONTRACT_TOOL.name || toolName === SIDE_DOC_TOOL.name
+        const out = PROCESS_NAMES.has(toolName)
+          ? await callProcess({ userClient, owner, viewer, now }, toolName, args)
+          : WRITE_NAMES.has(toolName) || GANTT_NAMES.has(toolName) || toolName === CONTRACT_TOOL.name || toolName === SIDE_DOC_TOOL.name
           ? await callWrite({ userClient, owner: mayRun, person: owner ? null : viewer.me, token, gateKey: await gateKeyOf(), deps, now, baseUrl: baseUrl() }, toolName, args)
           : toolName === DRAFT_TOOL
             ? callDraft(viewer, args)
@@ -347,6 +354,12 @@ async function callWrite({ userClient, owner, person = null, token, gateKey, dep
   const sa = serviceAccountOf(deps.env('GOOGLE_DRIVE_SERVICE_ACCOUNT'));
   const drive = sa ? makeDrive(sa, { fetch: deps.fetch || globalThis.fetch }) : null;
   return runWrite({ db: guardWrite(userClient), now: () => new Date(now()), createQuote, drive, person }, name, args);
+}
+
+// The management table (./process-tools.js): the owners and the managers who connect, as themselves.
+async function callProcess({ userClient, owner, viewer, now }, name, args) {
+  if (!mayProcess({ owner, me: viewer.me })) return { text: JSON.stringify({ error: 'טבלת הניהול מתוך Claude פתוחה לבעלים ולמנהלים.', code: 'not_allowed' }), isError: true, code: 'not_allowed' };
+  return runProcess({ db: guardProcess(userClient), now: () => new Date(now()), person: owner ? null : viewer.me }, name, args);
 }
 
 // The owners only (11.11.2026): the folders inside one Drive folder (names and links), so the

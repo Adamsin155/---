@@ -176,7 +176,7 @@ try {
       await page.locator('#mc-yes').waitFor();
       assert.match(await page.locator('#card-h').innerText(), /^Claude מבקש להתחבר/);
       assert.equal(await page.locator('#mc-host').innerText(), 'claude.ai');
-      assert.equal(await page.locator('#mc-can li').count(), 6); // read, draft, contract, the owners', the Gantt's (3.12.2026), Ilai's own
+      assert.equal(await page.locator('#mc-can li').count(), 7); // read, draft, contract, the owners', the Gantt's (3.12.2026), Ilai's own, the management table (30.12.2026)
       assert.match(await page.locator('#mc-cannot').innerText(), /טלפונים/);
       assert.match(await page.locator('#mc-who').innerText(), /lior@astrateg\.test/);
       assert.equal(await noSideScroll(page), true);

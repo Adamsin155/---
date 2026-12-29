@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { freshDatabase, migrationSql } from './pg.mjs';
 import { GATE_HEADER } from '../../supabase/functions/mcp/handler.js';
 import { STEP_IDS } from '../../app/process-rules.js';
+import { PROCESS_GATE } from '../../supabase/functions/mcp/process-tools.js';
 
 const FILE = '20270103100000_process_table.sql';
 let db;
@@ -161,8 +162,10 @@ test('an archived client is hidden from the new tables', async () => {
 });
 
 test('the gate: the owners and the managers reach the tables and the logins\' status; no delete, no decision', async () => {
-  const opens = [['GET', '/process_marks'], ['GET', '/process_evidence'], ['GET', '/process_proposals'], ['GET', '/client_complaints'], ['GET', '/client_complaints_log'],
-    ['POST', '/process_marks'], ['POST', '/process_evidence'], ['POST', '/process_proposals'], ['POST', '/client_complaints'], ['PATCH', '/client_complaints'], ['POST', '/rpc/access_status_overview']];
+  // The code's own lists (supabase/functions/mcp/process-tools.js PROCESS_GATE).
+  const opens = [...PROCESS_GATE.read.map((t) => ['GET', `/${t}`]), ...PROCESS_GATE.insert.map((t) => ['POST', `/${t}`]),
+    ...PROCESS_GATE.update.map((t) => ['PATCH', `/${t}`]), ...PROCESS_GATE.rpcs.map((f) => ['POST', `/rpc/${f}`])];
+  assert.equal(opens.length, 11);
   for (const [m, p] of opens) {
     assert.equal(await gate('owner', m, p), 'ok', `owner ${m} ${p}`);
     assert.equal(await gate('ofir', m, p), 'ok', `ofir ${m} ${p}`);

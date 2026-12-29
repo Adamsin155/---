@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeProcessData, WORDS } from '../app/process-data.js';
-import { textProblem, authorWords, latestBy, STEP_IDS, isDay, isStableId } from '../app/process-rules.js';
+import { textProblem, authorWords, latestBy, STEP_IDS, DOMAINS, stepWords, isDay, isStableId } from '../app/process-rules.js';
 
 // A PostgREST-like fake: records each request; answers from `tables`, or with `error`.
 function fakeDb(tables = {}, { error = null, pageOf = null } = {}) {
@@ -48,6 +48,9 @@ test('the rules: a short text with no phone, email, amount or password', () => {
   assert.equal(authorWords('claude', 'אופיר'), 'קלוד, בשם אופיר');
   assert.equal(authorWords('manual', 'עירית'), 'עירית');
   assert.equal(STEP_IDS.length, 30);
+  assert.deepEqual(DOMAINS.flatMap((d) => (d.id === 'complaints' ? ['complaints'] : Object.keys(d.steps).map((k) => `${d.id}.${k}`))), STEP_IDS, 'the 11 domains, in order');
+  assert.equal(DOMAINS.length, 11);
+  assert.equal(stepWords('shoot.confirm'), 'יום צילום - אישור הגעה יום לפני');
   assert.ok(isDay('2026-12-29') && !isDay('2026-02-30') && !isDay('29.12'));
   assert.ok(isStableId('demo-music-1228') && !isStableId('a b') && !isStableId('x'));
   const cur = latestBy([{ id: 1, client_id: A, step: 's', at: '2026-12-01' }, { id: 2, client_id: A, step: 's', at: '2026-12-02' }], (r) => `${r.client_id}|${r.step}`);
