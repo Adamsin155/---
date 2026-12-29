@@ -94,3 +94,40 @@ export function calendarLine(r) {
   if (r.state === 'conflict') return `ביומן יום הצילום הוא ${dayWords(r.date)}, ובמערכת ${dayWords(r.system)}. היומן קובע: לבדוק ולתקן.`;
   return null;
 }
+
+// ── Automatic (the owner, 30.12.2026: "כן, תעשה את זה אוטומטי"; replaces section 65's "suggestion,
+// never automatic" for shoot days only) ──
+// The calendar function (supabase/functions/calendar/google.js) plans after each reading:
+//   - only events SURELY of the client: our own invite's card link (gcal-logic `sure`); a name-only
+//     match stays the card's button;
+//   - not an event answered "לא קשור";
+//   - 'fill' sets the day; 'conflict' moves it to the calendar's (the calendar wins), unless the
+//     client's own day is behind it and its shoot is marked done (any p19 / p19b mark): never moved;
+//   - 'same', 'later', 'none': nothing. A repeat run therefore changes nothing (idempotent);
+//   - more than AUTO_CAP changes in one run: none, and the office is told to check (a broken feed).
+// The shoot type is kept as it is (a client with none gets the date, and the office picks the type).
+export const AUTO_CAP = 10;
+export const AUTO_NOTE = 'עודכן לפי היומן';
+const SHOT_KEY = /^p19b?\./;
+export const shootDone = (checks) => Object.entries(checks || {}).some(([k, r]) => SHOT_KEY.test(k) && r?.state === 'done');
+
+// → { changes: [{ client_id, from (ISO or null), to (ISO), kind: 'set' | 'moved' }], held (the count
+// when over the cap, else 0), skipped: [{ client_id, why: 'shot' }] }.
+export function autoShootPlan({ clients = [], events = [], checksOf = () => ({}), now = new Date(), cap = AUTO_CAP } = {}) {
+  const sure = (events || []).filter((e) => e && e.sure === true && e.kind_guess === 'shoot' && !e.dismissed_at);
+  const map = calendarShoots(sure);
+  const today = dayKeyIL(now);
+  const changes = [];
+  const skipped = [];
+  for (const c of clients || []) {
+    if (!c?.id || !map.has(c.id) || (c.status && !['active', 'ending'].includes(c.status)) || c.archived_at) continue;
+    const r = shootFromCalendar(c, map.get(c.id), { now });
+    if (r.state === 'fill') changes.push({ client_id: c.id, from: null, to: r.at.toISOString(), kind: 'set' });
+    else if (r.state === 'conflict') {
+      if (r.system < today && shootDone(checksOf(c))) { skipped.push({ client_id: c.id, why: 'shot' }); continue; }
+      changes.push({ client_id: c.id, from: new Date(c.shoot_at).toISOString(), to: r.at.toISOString(), kind: 'moved' });
+    }
+  }
+  if (changes.length > cap) return { changes: [], held: changes.length, skipped };
+  return { changes, held: 0, skipped };
+}

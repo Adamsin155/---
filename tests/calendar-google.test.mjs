@@ -52,3 +52,53 @@ test('runGoogle: each connected person\'s rows in one call; a failure is a code 
   assert.deepEqual(await runGoogle({ db: { feeds: async () => [], clients: async () => { read = true; return []; }, apply: async () => {} }, fetch: fetchOf({}) }), { people: 0, ok: 0, failed: 0, events: 0 });
   assert.equal(read, false);
 });
+
+// ── The shoot day set from the calendar by itself (the owner, 30.12.2026; google.js autoShoot) ──
+test('runGoogle: our own invite\'s shoot day is set by itself; name-only and "לא קשור" are not; a repeat changes nothing; over the cap none', async () => {
+  const A = '0b5e8f3c-1a2b-4c3d-8e9f-0123456789ab';
+  const B = '1c6f9a4d-2b3c-4d4e-9f0a-123456789abc';
+  const ev = (uid, day, id, title = 'יום צילום') => ['BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${day}T070000Z`, `DTEND:${day}T100000Z`, `SUMMARY:${title}`,
+    ...(id ? [`DESCRIPTION:כרטיס הלקוח: https://app.example/client.html?id=${id}`] : []), 'END:VEVENT'];
+  const feed = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...ev('own', '20261024', A), ...ev('named', '20261025', null, 'יום צילום קפה דנה'), ...ev('no', '20261026', B), 'END:VCALENDAR'].join('\r\n');
+  const state = { [A]: { id: A, name: 'נועה', business: 'סטודיו נועה', status: 'active', shoot_at: null }, c1: { id: 'c1', name: 'דנה', business: 'קפה דנה', status: 'active', shoot_at: null },
+    [B]: { id: B, name: 'רז', business: 'רז פרחים', status: 'active', shoot_at: null } };
+  const set = [];
+  const held = [];
+  const db = {
+    feeds: async () => [{ email: 'irit@astrateg.test', url: URL_OK }],
+    clients: async () => Object.values(state).map(({ id, name, business }) => ({ id, name, business })),
+    apply: async () => {},
+    dismissed: async () => ['no'],
+    shootClients: async (ids) => ids.map((id) => ({ ...state[id] })),
+    shootChecks: async () => ({}),
+    setShoot: async (id, from, to) => { if ((state[id].shoot_at || null) !== from) return false; state[id].shoot_at = to; set.push([id, from, to]); return true; },
+    held: async (n) => { held.push(n); },
+  };
+  const f = fetchOf({ [URL_OK]: { body: feed } });
+  const stats = await runGoogle({ db, fetch: f, now: NOW });
+  assert.deepEqual(stats.auto, { planned: 1, applied: 1, held: 0 });
+  assert.deepEqual(set, [[A, null, '2026-10-24T07:00:00.000Z']]);
+  assert.equal(state.c1.shoot_at, null, 'a name-only match is the card\'s button');
+  assert.equal(state[B].shoot_at, null, '"לא קשור"');
+  assert.deepEqual((await runGoogle({ db, fetch: f, now: NOW })).auto, { planned: 0, applied: 0, held: 0 }, 'a repeat changes nothing');
+  // Over the cap: nothing, and the office is told.
+  const { autoShoot } = await import('../supabase/functions/calendar/google.js');
+  state[A].shoot_at = null;
+  set.length = 0;
+  const out = await autoShoot({ db, events: [{ client_id: A, starts_at: '2026-10-24T07:00:00.000Z', all_day: false, kind_guess: 'shoot', sure: true }], now: NOW, cap: 0 });
+  assert.deepEqual([out, set, held], [{ planned: 1, applied: 0, held: 1 }, [], [1]]);
+  // Without the new database helpers (before the migration): the reading as before, no automatic step.
+  const plain = { feeds: db.feeds, clients: db.clients, apply: async () => {} };
+  assert.equal((await runGoogle({ db: plain, fetch: f, now: NOW })).auto, undefined);
+  // The database refuses (the migration not run yet): the calendar is still read and saved, nothing changes.
+  const boom = async () => { throw new Error('no function'); };
+  const applied = [];
+  const broken = { ...db, apply: async (email, rows, ok) => { applied.push(ok); }, setShoot: boom, held: boom };
+  state[A].shoot_at = null;
+  const s1 = await runGoogle({ db: broken, fetch: f, now: NOW });
+  assert.deepEqual([s1.ok, s1.failed, s1.auto, applied, state[A].shoot_at], [1, 0, { planned: 1, applied: 0, held: 0 }, [true], null]);
+  const s2 = await runGoogle({ db: { ...broken, dismissed: boom }, fetch: f, now: NOW });
+  assert.deepEqual([s2.ok, s2.failed, s2.auto], [1, 0, undefined], 'a failed "לא קשור" look-up skips the automatic step only');
+  const s3 = await runGoogle({ db: { ...broken, shootClients: boom }, fetch: f, now: NOW });
+  assert.deepEqual([s3.ok, s3.failed, s3.auto], [1, 0, { error: true }]);
+});

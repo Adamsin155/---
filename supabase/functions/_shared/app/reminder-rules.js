@@ -2884,3 +2884,44 @@ RULES.push({
   ],
 });
 RULE_BY_ID.set(CONTENT_RULES.summary, RULES.at(-1));
+
+// ── The shoot day set from the Google calendar by itself (the owner, 30.12.2026; docs/ops.md, section 165) ──
+// The calendar function writes a row in public.calendar_shoot_auto for each change it made
+// (app/shoot-from-calendar.js autoShootPlan, migration 20270103120200_calendar_shoot_auto.sql), and
+// one with `held` when a reading wanted more changes than allowed and changed nothing. The reminders
+// function loads those of the last two days as env.calendarShootAuto. Irit hears of each change once
+// ("יום הצילום של X עודכן לפי היומן: 15.10 ← 13.10"; "נקבע לפי היומן" for a first date), like the
+// other date changes; the photographer's own message (shootSet above) follows from the new date by
+// itself, once. A held reading: Irit and the owner, once, to check the calendar.
+import { dayWords as calDay, AUTO_CAP as CAL_AUTO_CAP } from './shoot-from-calendar.js';
+export const CAL_SHOOT_RULES = { auto: 'calShootAuto', held: 'calShootHeld' };
+const calDayOf = (v) => (parseDate(v) ? calDay(dayKeyIL(parseDate(v))) : '');
+RULES.push({
+  id: CAL_SHOOT_RULES.auto, event: 'יום הצילום עודכן לפי היומן: לעירית', procs: ['p11'],
+  instances(env) {
+    return (env.calendarShootAuto || []).filter((r) => r && !r.held && r.client_id && env.clientById.has(r.client_id) && parseDate(r.at) && env.now - parseDate(r.at) < 2 * 864e5)
+      .map((r) => {
+        const c = env.clientById.get(r.client_id);
+        return { id: `cal${r.id}`, cid: c.id, client: c, name: clientLabel(c), from: r.old_value || null, to: r.new_value, noType: !c.shoot_type, url: clientUrl(c.id), anchors: { event: parseDate(r.at) } };
+      });
+  },
+  steps: (i) => [{
+    id: 'now', to: ['irit'], level: 'ring',
+    title: () => (i.from ? `יום הצילום של ${i.name} עודכן לפי היומן: ${calDayOf(i.from)} ← ${calDayOf(i.to)}` : `יום הצילום של ${i.name} נקבע לפי היומן: ${calDayOf(i.to)}`),
+    body: () => [i.from ? 'היומן קובע: התאריך בכרטיס עודכן לבד.' : 'היומן קובע: התאריך נכנס לכרטיס לבד.', i.noType ? 'חסר סוג יום הצילום: לבחור בכרטיס.' : null].filter(Boolean).join(' '),
+  }],
+});
+RULE_BY_ID.set(CAL_SHOOT_RULES.auto, RULES.at(-1));
+RULES.push({
+  id: CAL_SHOOT_RULES.held, event: 'עדכון ימי הצילום מהיומן נעצר: לבדוק', procs: [],
+  instances(env) {
+    return (env.calendarShootAuto || []).filter((r) => r && r.held && parseDate(r.at) && env.now - parseDate(r.at) < 864e5)
+      .slice(-1).map((r) => ({ id: `held${dayKeyIL(parseDate(r.at))}`, cid: null, count: r.held, url: 'calendar.html', anchors: { event: parseDate(r.at) } }));
+  },
+  steps: (i) => [{
+    id: 'now', to: ['irit', OWNER], level: 'ring',
+    title: () => `ימי הצילום מהיומן לא עודכנו: ${i.count} שינויים בבת אחת`,
+    body: () => `ביומן נמצאו ${i.count} שינויים של ימי צילום בקריאה אחת (המותר: עד ${CAL_AUTO_CAP}). כדי לא לשבש, שום תאריך לא שונה. לבדוק את היומן ב־Google, ואחר כך הכול ימשיך לבד.`,
+  }],
+});
+RULE_BY_ID.set(CAL_SHOOT_RULES.held, RULES.at(-1));

@@ -339,6 +339,8 @@ export function googleRows(text, { clients = [], now = new Date(), onlyClients =
     out.set(uid, {
       uid: clip(uid, 400), starts_at: start.toISOString(), ends_at: end ? end.toISOString() : null, all_day: allDay,
       summary, location, client_id: match?.id || null, kind_guess: kindGuess(summary),
+      // Known by our own invite's card link (not stored: the server's automatic shoot day reads it, 30.12.2026).
+      ...(own ? { sure: true } : {}),
     });
   };
   for (const e of events) {

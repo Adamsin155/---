@@ -64,3 +64,54 @@ test('nothing in the calendar: none; for many clients at once (the management ta
   assert.deepEqual([all.get('a').state, all.get('z').state, all.get('z').system], ['fill', 'none', '2026-12-01']);
   assert.equal(dayWords('2026-01-05'), '5.1');
 });
+
+// ── Automatic (the owner, 30.12.2026: "כן, תעשה את זה אוטומטי") ──
+import { autoShootPlan, shootDone, AUTO_CAP } from '../app/shoot-from-calendar.js';
+const sure = (client_id, starts_at, extra = {}) => ({ client_id, starts_at, all_day: false, kind_guess: 'shoot', sure: true, ...extra });
+
+test('auto: fill a client with no day; the calendar wins a conflict; the shoot type is not part of it', () => {
+  const clients = [
+    { id: 'f', status: 'active' },
+    { id: 'm', status: 'active', shoot_type: 'natali', shoot_at: '2027-01-08T10:00:00+02:00' },
+  ];
+  const plan = autoShootPlan({ clients, events: [sure('f', '2026-12-24T08:00:00Z'), sure('m', '2027-01-06T08:00:00Z')], now: NOW });
+  assert.deepEqual(plan.changes, [
+    { client_id: 'f', from: null, to: '2026-12-24T08:00:00.000Z', kind: 'set' },
+    { client_id: 'm', from: '2027-01-08T08:00:00.000Z', to: '2027-01-06T08:00:00.000Z', kind: 'moved' },
+  ]);
+  assert.equal(plan.held, 0);
+});
+
+test('auto: idempotent: once the client has the calendar\'s day, a repeat run changes nothing', () => {
+  const after = [{ id: 'f', status: 'active', shoot_at: '2026-12-24T08:00:00Z' }];
+  assert.deepEqual(autoShootPlan({ clients: after, events: [sure('f', '2026-12-24T08:00:00Z')], now: NOW }).changes, []);
+});
+
+test('auto: a name-only match, a meeting, "לא קשור": never; nor a round on that day, nor "later"', () => {
+  const clients = [{ id: 'n', status: 'active' }, { id: 'r', status: 'active', shoot_at: '2026-11-02T10:00:00+02:00', rounds: [{ n: 2, shoot_at: '2026-12-21T11:00:00+02:00' }] },
+    { id: 'l', status: 'active', shoot_at: '2026-11-10T10:00:00+02:00', rounds: [{ n: 2 }] }, { id: 'x', status: 'archived' }];
+  const events = [
+    { client_id: 'n', starts_at: '2026-12-24T08:00:00Z', kind_guess: 'shoot' },          // by name only: the card's button
+    sure('n', '2026-12-25T08:00:00Z', { kind_guess: 'char' }),
+    sure('n', '2026-12-26T08:00:00Z', { dismissed_at: '2026-12-27T00:00:00Z' }),
+    sure('r', '2026-12-21T07:00:00Z'), sure('l', '2027-01-05T08:00:00Z'), sure('x', '2026-12-24T08:00:00Z'),
+  ];
+  assert.deepEqual(autoShootPlan({ clients, events, now: NOW }), { changes: [], held: 0, skipped: [] });
+});
+
+test('auto: a shoot day behind it and marked shot (p19 / p19b) is never moved', () => {
+  const c = { id: 'd', status: 'active', shoot_at: '2026-12-20T10:00:00+02:00' };
+  const plan = autoShootPlan({ clients: [c], events: [sure('d', '2026-12-24T08:00:00Z')], checksOf: () => ({ 'p19b.handed': { state: 'done' } }), now: NOW });
+  assert.deepEqual([plan.changes, plan.skipped], [[], [{ client_id: 'd', why: 'shot' }]]);
+  assert.equal(shootDone({ 'p19.all': { state: 'done' } }), true);
+  assert.equal(shootDone({ 'p19.all': { state: 'na' }, 'r2-p19.all': { state: 'done' }, 'p18.x': { state: 'done' } }), false);
+  // Not marked: the calendar wins.
+  assert.equal(autoShootPlan({ clients: [c], events: [sure('d', '2026-12-24T08:00:00Z')], now: NOW }).changes.length, 1);
+});
+
+test('auto: more changes than the cap in one run: none, held with the count', () => {
+  const clients = Array.from({ length: AUTO_CAP + 1 }, (_, k) => ({ id: `c${k}`, status: 'active' }));
+  const events = clients.map((c) => sure(c.id, '2026-12-24T08:00:00Z'));
+  assert.deepEqual(autoShootPlan({ clients, events, now: NOW }), { changes: [], held: AUTO_CAP + 1, skipped: [] });
+  assert.equal(autoShootPlan({ clients: clients.slice(0, AUTO_CAP), events, now: NOW }).changes.length, AUTO_CAP);
+});
