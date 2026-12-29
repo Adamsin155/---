@@ -2300,7 +2300,7 @@ const lateLine = (x, env) => `${x.name} · ${x.what} (באיחור ${lateWords(x
 const listed = (lines, max = LATE_LADDER.listMax) => (lines.length > max ? [...lines.slice(0, max), `ועוד ${lines.length - max}`] : lines);
 // The hours the late reminder still rings at: 09:00 is the morning reminder's (section 166, MORNING.foldsNag).
 export const NAG_AT = LATE_LADDER.nagAt.filter((t) => !(MORNING.foldsNag && t === NAG_FOLDED));
-const NAG_WORDS = `תזכורת בבוקר וב־${NAG_AT.join(' וב־')} בכל יום עבודה, עד שזה מסומן`;
+export const NAG_WORDS = `תזכורת בבוקר וב־${NAG_AT.join(' וב־')} בכל יום עבודה, עד שזה מסומן`;
 // The first of the day's reminder hours at or after `d` (a working day, inside the sending hours).
 export function nextNagSlot(d) {
   let day = new Date(d);
@@ -2860,26 +2860,30 @@ RULE_BY_ID.set(CONTENT_RULES.summary, RULES.at(-1));
 // ── Hand-offs with no message of their own (the owner, 30.12.2026; docs/ops.md, section 166) ──
 // When a step closes, the owner of the next one hears it. Almost every hand-off of the protocol already
 // has its own ring (app/handoffs.js and the rules above: the accesses, the graphics, the editor, the
-// videos…); these are the ones that had none. Each: `from` closed (now, not by importing history) while
-// `to` is open and has started, one quiet message to whoever owns `to` (or took it), once per moment.
+// videos…); these are the ones that had none. Each: `ready(i, env)` says that `from` is closed for `to`'s
+// case (`to` open and started); `key(i)` names the moment, so the message goes once per moment (a shoot day
+// that moves is a new one). It is a line of the 08:30 morning message ('digest'), not a push of its own:
+// the owner wants one morning message, not a message per change.
+// (A shoot day closes 11 by its date alone, and the system has no "set at" of a date: the moment is the
+// minute the engine sees it, as the photographer's `shootSet` below does.)
 export const HAND_NEXT = [
   {
     // "פקודה להתחיל תסריטים": the shoot day was set (11), the scripts (12) can be written for it.
     id: 'handScripts', from: 'p11', to: 'p12', event: 'יום צילום נקבע: לכתוב תסריטים (11→12)',
+    ready: (i, env) => !!i.same('p11')?.complete && !!shootAt(i) && shootAt(i) > env.now,
+    key: (i) => shootAt(i).toISOString(),
     title: (i) => `נקבע יום צילום: ${i.name}`,
-    body: (i, env) => `${shootAt(i) ? `${whenText(shootAt(i), env.now)}. ` : ''}אפשר להתחיל לכתוב את התסריטים.`,
+    body: (i, env) => `${whenText(shootAt(i), env.now)}. אפשר להתחיל לכתוב את התסריטים.`,
   },
 ];
 for (const hn of HAND_NEXT) {
   const rule = {
     id: hn.id, event: hn.event, procs: [hn.to],
     instances(env) {
-      return casesOf(env, hn.to, (i) => !halted(i) && !!i.s.startAt && !!i.finishedAt(hn.from)).map((i) => {
-        const done = i.finishedAt(hn.from);
-        return { ...i, id: `${i.proc.id}@${done.toISOString()}`, anchors: { event: i.s.startAt > done ? i.s.startAt : done } };
-      });
+      return casesOf(env, hn.to, (i) => !halted(i) && !!i.s.startAt && hn.ready(i, env))
+        .map((i) => ({ ...i, id: `${i.proc.id}@${hn.key(i)}`, anchors: { event: env.now } }));
     },
-    steps: [{ id: 'next', to: (i) => answersFor(i.proc.owners), level: 'quiet', title: hn.title, body: hn.body }],
+    steps: [{ id: 'next', to: (i) => answersFor(i.proc.owners), level: 'digest', title: hn.title, body: hn.body }],
   };
   RULES.push(rule);
   RULE_BY_ID.set(rule.id, rule);

@@ -135,7 +135,14 @@ end;
 $$;
 
 alter table public.process_settings enable row level security;
--- The staff read; the managers (Irit, Ofir, Lior, Nadia, Anna) and the owners write (public.is_manager()).
+-- The staff read; the managers and the owners write: public.is_manager() (the owners, Irit, Ofir, Lior) and
+-- the managers without money, Nadia and Anna (app/manager-rules.js isManager, MANAGERS_NO_MONEY).
+create or replace function private.can_edit_process_settings() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_manager() or (public.is_staff() and coalesce(public.my_person(), '') in ('nadia', 'anna'));
+$$;
+revoke execute on function private.can_edit_process_settings() from public, anon;
+grant execute on function private.can_edit_process_settings() to authenticated;
 -- No policy for removing a row: "ברירת מחדל" on the screen writes the fields back to null.
 do $$
 begin
@@ -143,10 +150,10 @@ begin
     create policy process_settings_staff_read on public.process_settings for select to authenticated using (public.is_staff());
   end if;
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'process_settings' and policyname = 'process_settings_managers_add') then
-    create policy process_settings_managers_add on public.process_settings for insert to authenticated with check (public.is_manager());
+    create policy process_settings_managers_add on public.process_settings for insert to authenticated with check (private.can_edit_process_settings());
   end if;
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'process_settings' and policyname = 'process_settings_managers_change') then
-    create policy process_settings_managers_change on public.process_settings for update to authenticated using (public.is_manager()) with check (public.is_manager());
+    create policy process_settings_managers_change on public.process_settings for update to authenticated using (private.can_edit_process_settings()) with check (private.can_edit_process_settings());
   end if;
 end;
 $$;
