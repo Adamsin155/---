@@ -25,7 +25,7 @@ import {
   baseId, RULE_BY_ID, ruleOfKey, FACTS, stepOfKey, SHOOT_COPY, NAG, WAIT_NAG, BATCH, LATE_BATCH_MINUTES, BURST, BURST_MAX, OFF, ownerDigestAt,
 } from './reminder-rules.js';
 import { daySummary, pushLines, EOD } from './day-summary.js';
-import { clientState, openItemsFor, parseDate, isBusinessDay, roundsOf, clientLabel } from './protocol-logic.js';
+import { clientState, openItemsFor, parseDate, isBusinessDay, roundsOf, clientLabel, nextWorkMoment } from './protocol-logic.js';
 import { STAFF_PEOPLE, TEAM_PEOPLE, isSilent } from './protocol.js';
 import { ofirMeetings as meetingsOf } from './office-marks.js';
 import { dayKeyIL, atTimeIL, dayFromKeyIL, weekdayIL, addDaysIL, endOfDayIL } from './tz.js';
@@ -133,6 +133,18 @@ export function freshCase(rule, inst) {
   return items.length > 0 && items.every((i) => i.fresh);
 }
 
+// When a step may speak of lateness: a case of a process (procCase, `inst.s`) is late only
+// from its deadline (clientState's `dueAt`, the business-day one; with none yet, its domain's
+// target), so its lateness steps move to the first work moment after it; with neither, never
+// (Infinity). Cases that are not one process (tasks, the late ladder, which reads `late`
+// itself) as before (null).
+export const lateFrom = (inst) => {
+  if (!inst?.s?.proc) return null;
+  const d = inst.s.dueAt || inst.s.domainAt;
+  return d ? nextWorkMoment(new Date(+d + 1)) : Infinity;
+};
+export const lateYet = (inst, at) => { const f = lateFrom(inst); return f === null || at >= f; };
+
 // Every step of every live ladder due by `until` (default: now), log or not.
 export function candidates(env, { until = env.now } = {}) {
   const out = [];
@@ -146,8 +158,16 @@ export function candidates(env, { until = env.now } = {}) {
       const fresh = freshCase(rule, inst);
       for (const [n, step] of steps.entries()) {
         if (fresh && step.overdue) continue;
-        const at = timeOf(step, anchors);
+        let at = timeOf(step, anchors);
         if (!at) continue;
+        // Nothing of a process rings as late before its business-day deadline (section 162):
+        // a step worded as lateness waits for the first work moment after the process's `dueAt`
+        // (`notLate`: a step skipped for fresh cases that does not speak of lateness).
+        if (step.overdue && !step.notLate) {
+          const from = lateFrom(inst);
+          if (from === Infinity) continue;
+          if (from && at < from) at = from;
+        }
         if (step.expires && anchors[step.expires] && env.now >= anchors[step.expires]) continue;
         if (step.when && !step.when(inst, env)) continue;
         // Where it goes if nobody acts: the next step for someone else.

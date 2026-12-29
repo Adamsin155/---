@@ -142,7 +142,7 @@ function allJobs() {
 let sortDir = readSort();
 function openJobs() {
   const open = allJobs().map((j) => ({ ...j, st: P.editorState(j, cs(j.client)) })).filter((j) => j.st.key !== 'done')
-    .sort((a, b) => (a.p24?.dueAt || Infinity) - (b.p24?.dueAt || Infinity));
+    .sort((a, b) => (a.p24?.goalAt || a.p24?.dueAt || Infinity) - (b.p24?.goalAt || b.p24?.dueAt || Infinity));
   const { mine, waiting } = splitJobs(open);
   const by = (list) => byAssigned(list, (j) => cs(j.client), sortDir);
   return [...by(mine), ...by(waiting)];
@@ -246,8 +246,9 @@ async function copy(text, what) {
 
 function datesLine(job, st) {
   const now = new Date();
-  const ofir = job.p24?.dueAt;
-  const close = job.p27?.dueAt;
+  // The editor's own goals, as the rings say them (the late deadline is section 162's).
+  const ofir = job.p24?.goalAt || job.p24?.dueAt;
+  const close = job.p27?.goalAt || job.p27?.dueAt;
   const parts = [];
   if (['editing', 'fixes'].includes(st.key) && ofir) parts.push(`אצל אופיר עד ${P.dueWords(ofir, now)}`);
   if (close && st.key !== 'ilai') parts.push(`סגירה עד ${P.dayWords(close, now)}`);

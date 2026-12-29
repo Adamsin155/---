@@ -27,6 +27,7 @@ const base = {
   deal_at: '2026-10-11T09:00:00+03:00', char_at: '2026-10-12T10:00:00+03:00', created_at: '2026-10-11T09:00:00+03:00',
   contract_end: '2027-10-11', deliverables: {}, rounds: [], protocol_version: 5,
 };
+const BASE = base;
 const keysFor = (c, ids) => applicableProcesses(c).filter((p) => ids.includes(p.id))
   .flatMap((p) => p.items.filter((i) => !i.optional).map((i) => i.key));
 const done = (c, ids, when, note = null, by = 'irit@x.test') => Object.fromEntries(keysFor(c, ids).map((k) => [k, { state: 'done', at: when, note, by_email: by }]));
@@ -51,16 +52,18 @@ test('green: everything on time, the client heard from us, nothing waits', () =>
 });
 
 test('red: a critical item more than 2 business days late; yellow up to 2; one name', () => {
-  // Process 11 (setting the shoot day) is due 3 business days after the meeting: Thursday 15.10 at the office's close (18:00).
+  // Process 11 (setting the shoot day) has its own goal 3 business days after the meeting (Thursday 15.10);
+  // it is late only after the domain's 10 business days from the deal (Sunday 25.10 at 18:00, section 162).
   const checks = onboarded();
   const late = (now) => find(health(base, checks, now), null, 'p11');
-  assert.equal(late('2026-10-15T17:00:00+03:00').code, 'due-soon'); // its own day: not late, not started yet
-  const sun = late('2026-10-18T10:00:00+03:00'); // 1 business day (Friday and Saturday do not count)
-  assert.deepEqual([sun.color, sun.code, sun.who, sun.text], ['yellow', 'late-soon', 'irit', 'באיחור יום עסקים']);
-  assert.equal(late('2026-10-19T10:00:00+03:00').color, 'yellow'); // 2
-  const tue = late('2026-10-20T10:00:00+03:00'); // 3
-  assert.deepEqual([tue.color, tue.code, tue.text, tue.what], ['red', 'late', 'באיחור 3 ימי עסקים', '11 · קביעת יום צילום']);
-  assert.equal(health(base, checks, '2026-10-20T10:00:00+03:00').color, 'red');
+  assert.equal(late('2026-10-15T17:00:00+03:00'), undefined); // its goal's day: nothing
+  assert.equal(late('2026-10-25T17:00:00+02:00').code, 'due-soon'); // its deadline's day: not late, not started yet
+  const mon = late('2026-10-26T10:00:00+02:00'); // 1 business day
+  assert.deepEqual([mon.color, mon.code, mon.who, mon.text], ['yellow', 'late-soon', 'irit', 'באיחור יום עסקים']);
+  assert.equal(late('2026-10-27T10:00:00+02:00').color, 'yellow'); // 2
+  const wed = late('2026-10-28T10:00:00+02:00'); // 3
+  assert.deepEqual([wed.color, wed.code, wed.text, wed.what], ['red', 'late', 'באיחור 3 ימי עסקים', '11 · קביעת יום צילום']);
+  assert.equal(health(base, checks, '2026-10-28T10:00:00+02:00').color, 'red');
   // A shared process belongs to whoever took it; the rest to the owner of its first open item.
   const h = health(base, { ...checks, ...done(base, ['p11'], '2026-10-13T10:00:00+03:00') }, '2026-10-20T10:00:00+03:00');
   assert.equal(find(h, null, 'p12').who, 'lior'); // 12א left with v12: the scripts (12) are next
@@ -177,6 +180,8 @@ test('red: deliverables behind the promised pace, never for what the client hold
 
 test('yellow: due tomorrow and not started (not what cannot start yet, not what waits on the client)', () => {
   // The scripts (12, since v12 one Google Docs link) are due Wednesday; on Tuesday afternoon nobody started them.
+  // (A deal long before: the domains' targets of section 162 passed, so each process's own deadline counts.)
+  const base = { ...BASE, deal_at: '2026-09-01T09:00:00+03:00' };
   const checks = { ...done(base, JOIN, '2026-10-11T09:03:00+03:00'), ...done(base, CHAR, '2026-10-12T12:00:00+03:00') };
   const h = health(base, checks, '2026-10-13T15:00:00+03:00');
   const r = find(h, 'due-soon', 'p12');
@@ -285,7 +290,8 @@ test('the station: where, how long, what next and by whom, the month, the pace a
   assert.equal(+s.since, +at('2026-10-12T12:00:00+03:00'));
   assert.equal(s.days, 1);
   assert.deepEqual([s.next.what, s.next.who, s.next.procId], ['קביעת יום הצילום', 'irit', 'p11']);
-  assert.equal(+s.next.when, +at('2026-10-15T18:00:00+03:00'));
+  // (The owners' screens show the business-day deadline: 10 business days from the deal, section 162.)
+  assert.equal(+s.next.when, +at('2026-10-25T18:00:00+02:00'));
   assert.equal(s.paceText, 'סרטונים 18/42 · גרפיקות 20/42');
   assert.equal(s.month.text, 'חודש 1 מתוך 12');
   assert.equal(+s.lastContact, +at('2026-10-12T16:00:00+03:00'));
@@ -299,7 +305,7 @@ test('the station: where, how long, what next and by whom, the month, the pace a
   const history = Object.fromEntries(Object.entries(done(c, ['p11'], '2026-10-14T10:00:00+03:00')).map(([k, v]) => [k, { ...v, note: 'ייבוא' }]));
   const withScripts = { ...checks, ...history, ...done(c, ['p12', 'p13'], '2026-10-14T10:00:00+03:00') };
   const n = station(c, clientState(c, withScripts, later), { checks: withScripts, now: later }).next;
-  assert.deepEqual([n.what, +n.when, n.who, n.procId], ['קביעת יום הצילום', +at('2026-10-15T18:00:00+03:00'), 'irit', 'p11']);
+  assert.deepEqual([n.what, +n.when, n.who, n.procId], ['קביעת יום הצילום', +at('2026-10-25T18:00:00+02:00'), 'irit', 'p11']);
   assert.deepEqual(contractMonth({ deal_at: '2026-10-11T09:00:00+03:00', contract_end: '2027-10-11' }, at('2026-12-20T10:00:00+02:00')), { n: 3, of: 12, text: 'חודש 3 מתוך 12' });
 });
 
@@ -312,10 +318,11 @@ test('the timeline: done with who and when (automatic marked), now, and planned 
   assert.deepEqual(tl.done.map((x) => [x.procId, x.auto, x.by]), [['p01', true, 'system']]);
   assert.deepEqual(tl.current.map((x) => x.procId), ['p03']);
   assert.equal(tl.current[0].who, 'irit');
-  // The meeting has no date yet: it must be set by process 3's deadline (5 minutes from the deal).
+  // The meeting has no date yet: it must be set by process 3's deadline (its 5 minutes from the deal
+  // are the goal; the deadline is the end of the next business day, section 162).
   const p04 = tl.planned.find((x) => x.procId === 'p04');
   assert.equal(p04.when, null);
-  assert.equal(+p04.mustSetBy, +at('2026-10-11T09:05:00+03:00'));
+  assert.equal(+p04.mustSetBy, +at('2026-10-12T18:00:00+03:00'));
   assert.ok(isAutoCheck({ by_email: 'system' }) && !isAutoCheck({ by_email: 'lior@x.test', note: null }));
   // Only the setter's own deadline is claimed: with no meeting date yet, the shoot day
   // is "not set" without a date (it does not have to be set on the deal's day).
@@ -408,7 +415,9 @@ test('screen 1 numbers: late now, on time by week (waiting and others\' stops le
   const when = at('2026-10-22T10:00:00+03:00');
   const st = clientState(c, checks, when);
   const rows = (lg) => closedProcesses([c], { stateOf: () => st, checksByClient: { c1: checks }, since: at('2026-09-01T00:00:00+03:00'), now: when, log: lg });
-  assert.equal(rows(null).find((x) => x.key === 'p22').onTime, false);
+  // (Section 162: on time is judged by the business-day deadline, editing's 14 business days from the
+  // shoot, so she is on time even without the stop; the stop is still counted.)
+  assert.equal(rows(null).find((x) => x.key === 'p22').onTime, true);
   const p22 = rows(log).find((x) => x.key === 'p22');
   assert.equal(p22.onTime, true);
   assert.ok(p22.paused > 0);

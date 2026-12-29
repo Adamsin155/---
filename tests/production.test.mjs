@@ -169,7 +169,8 @@ test("editor states: the client's fixes done open button 4, the client's approva
   const jobs = P.editingCases(r, rc, 'nadia', clientState(r, rc, IL(2026, 11, 6, 12)));
   assert.deepEqual(jobs.map((j) => [j.round, j.pre]), [[2, 'r2.']]);
   assert.equal(P.editorState(jobs[0], rc).key, 'editing'); // v14: from the assignment
-  assert.equal(hhmm(jobs[0].p24.dueAt), '9.11 18:00'); // assigned on a Friday: Sunday is day 1, Monday day 2
+  assert.equal(hhmm(jobs[0].p24.goalAt), '9.11 18:00'); // assigned on a Friday: Sunday is day 1, Monday day 2
+  assert.equal(hhmm(jobs[0].p24.dueAt), '25.11 18:00'); // late: 14 business days from the round's shoot (section 162)
 });
 
 test('the self-check and the start checks are existing items; "מוכן לבדיקה" marks the notice to Ofir last', () => {
@@ -541,7 +542,9 @@ test('QA return (the office\'s rule, one per event): the editor at once on their
   assert.match(r.body, /^סרטונים: בעיה אחת מאופיר\. לתקן עד היום 15:00\.$/);
   none(due(w, IL(2026, 10, 20, 11, 40)), 'qa', 'again'); // Ofir's clock stopped: the videos are with the editor
   none(due(w, IL(2026, 10, 20, 12)), 'qaReturn', 'board');
-  assert.equal(one(due(w, IL(2026, 10, 20, 15)), 'qaReturn', 'late').list, true);
+  // Lior's line is lateness: after editing's deadline (Wednesday 4.11), the next work morning (section 162).
+  none(due(w, IL(2026, 10, 20, 15)), 'qaReturn', 'late');
+  assert.equal(one(due(w, IL(2026, 11, 5, 9)), 'qaReturn', 'late').list, true);
   // Fixed (the office's "סמן הכול תוקן"): back to Ofir, a new check with its own key.
   w.cs[fixedItemKey('', 'videos', 1, 0)] = done(IL(2026, 10, 20, 14));
   w.cs[fixedKey('', 'videos', 1)] = done(IL(2026, 10, 20, 14));
@@ -573,15 +576,13 @@ test('client notes ring the editor; the final versions (p27.final) reach Ilai qu
   assert.equal(RULES.filter((r) => r.id === 'finals').length, 0, 'one rule for the final versions');
   const fin = one(list, 'finalReady', 'ilai');
   assert.deepEqual([fin.level, fin.url], ['quiet', 'client.html?id=c1#p27']); // his item p27.toilai
-  none(due(w, IL(2026, 10, 21, 17, 59)), 'finalReady', 'lior');
-  assert.equal(hhmm(one(due(w, IL(2026, 10, 21, 18)), 'finalReady', 'lior').at), '21.10 18:00');
-  // After hours: the end of the next office day.
-  w.cs['p27.final'] = done(IL(2026, 10, 21, 19));
-  none(due(w, IL(2026, 10, 21, 20)), 'finalReady', 'lior');
-  assert.equal(hhmm(one(due(w, IL(2026, 10, 22, 18)), 'finalReady', 'lior').at), '22.10 18:00');
+  // Lior's line is lateness: not at the end of that business day any more, but after editing's deadline
+  // (Wednesday 4.11), the next work morning (section 162).
+  none(due(w, IL(2026, 10, 21, 18)), 'finalReady', 'lior');
+  assert.equal(hhmm(one(due(w, IL(2026, 11, 5, 9)), 'finalReady', 'lior').at), '5.11 09:00');
   // Ilai's "קיבלתי" is p27.toilai (protocol v5).
   w.cs['p27.toilai'] = done(IL(2026, 10, 22, 9));
-  none(due(w, IL(2026, 10, 22, 18)), 'finalReady');
+  none(due(w, IL(2026, 11, 5, 9)), 'finalReady');
 });
 
 test('v15: "הבי־רול לא גמור" and "אפשר לפרמט את הכרטיסים" left (the owner, 27.12.2026: Eli\'s day is two marks)', () => {

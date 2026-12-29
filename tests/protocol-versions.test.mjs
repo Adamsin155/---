@@ -21,6 +21,7 @@ const client = (o = {}) => ({
   id: 'c1', name: 'לקוח', status: 'active', shoot_type: 'dms', characterizer: 'ofir', has_logo: true, rounds: [],
   deal_at: IL(2026, 10, 11, 9).toISOString(), char_at: IL(2026, 10, 12, 10).toISOString(), contract_end: '2027-10-11', ...o,
 });
+const CLIENT = client;
 const imported = (station, at = IL(2026, 10, 12, 12)) => Object.fromEntries(importKeys(station).map((k) => [k, { state: 'done', at: at.toISOString(), note: 'ייבוא' }]));
 const stateOf = (c, checks, now) => clientState(c, checks, now);
 const proc = (s, id) => s.states.find((x) => x.proc.id === id);
@@ -104,8 +105,10 @@ test('v4 client, v5 change: the scripts are due on business day 3 as it started,
   const checks = imported('content'); // everything before the scripts, imported
   delete checks['p12a.read']; delete checks['p12a.call'];
   for (const k of importKeys('content')) if (k.startsWith('p12a.')) checks[k] = { state: 'done', at: IL(2026, 10, 12, 16).toISOString() };
-  // Characterization Monday 12.10: day 2 ends Wednesday 14.10, day 3 Thursday 15.10.
+  // Characterization Monday 12.10: day 2 ends Wednesday 14.10, day 3 Thursday 15.10. (A deal long before:
+  // the scripts' 7 business days of section 162 passed, so each version's own deadline counts.)
   const now = IL(2026, 10, 15, 10);
+  const client = (o) => CLIENT({ deal_at: IL(2026, 9, 1, 9).toISOString(), ...o });
   const v5 = proc(stateOf(client({ protocol_version: 5 }), checks, now), 'p12');
   const v4 = proc(stateOf(client({ protocol_version: 4 }), checks, now), 'p12');
   assert.equal(day(v5.dueAt), '14.10 18:00');
@@ -117,8 +120,9 @@ test('v4 client, v5 change: the scripts are due on business day 3 as it started,
   const round = { n: 2, start_at: IL(2026, 11, 2, 10).toISOString(), shoot_type: 'dms', shoot_at: null };
   const r4 = proc(stateOf(client({ protocol_version: 4, rounds: [round] }), checks, IL(2026, 11, 5, 10)), 'r2-p12');
   const r5 = proc(stateOf(client({ protocol_version: 5, rounds: [round] }), checks, IL(2026, 11, 5, 10)), 'r2-p12');
-  assert.equal(r4.status, 'today');
-  assert.equal(r5.status, 'overdue');
+  // (A round's scripts are late only 7 business days from the round's start, section 162: the goals differ.)
+  assert.deepEqual([day(r4.goalAt), day(r5.goalAt)], ['5.11 18:00', '4.11 18:00']);
+  assert.deepEqual([r4.status, r5.status], ['open', 'open']);
 });
 
 test('v15: the photographer\'s old steps left; his day is two marks, only from ELI_SIMPLE.from on', () => {
@@ -147,8 +151,8 @@ test('a process late on items the client started with stays late, whatever was a
   // Process 5 (the accesses): p05.access and the brand files are from version 1, p05.vault from
   // version 2 and p05.allnets from version 8 (fresh for a v1 client). (It was 19 until v12.)
   const checks = imported('join', IL(2026, 10, 11, 12));
-  const c1 = client({ protocol_version: 1 });
-  const now = IL(2026, 10, 13, 12);
+  const c1 = client({ protocol_version: 1, deal_at: IL(2026, 9, 1, 9).toISOString() }); // (the characterization's 3 business days passed)
+  const now = IL(2026, 10, 14, 12); // the day after its deadline (section 162)
   const s = stateOf(c1, checks, now);
   assert.equal(proc(s, 'p05').status, 'overdue');
   const done = { ...checks, ...Object.fromEntries(['p05.access', 'p05.logo', 'p05.colors', 'p05.photos', 'p05.videos'].map((k) => [k, { state: 'done', at: now.toISOString() }])) };
@@ -193,8 +197,9 @@ test('v1 client: editing is due 5 business days from the shoot as it started, ev
   const c1 = client({ protocol_version: 1, shoot_at: shoot.toISOString() });
   const s = stateOf(c1, checks, IL(2026, 10, 22, 10));
   const p22 = proc(s, 'p22');
-  // Shoot Tuesday 20.10: 5 business days end Tuesday 27.10.
-  assert.equal(day(p22.dueAt), '27.10 18:00');
+  // Shoot Tuesday 20.10: 5 business days end Tuesday 27.10 (its goal; late only after editing's 14, section 162).
+  assert.equal(day(p22.goalAt), '27.10 18:00');
+  assert.equal(day(p22.dueAt), '9.11 18:00');
   // 22א itself (all of it from version 2) is open work, never late.
   const p22a = proc(stateOf(c1, checks, IL(2026, 11, 20, 10)), 'p22a');
   assert.equal(p22a.status === 'overdue', false);

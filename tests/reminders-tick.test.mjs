@@ -178,7 +178,8 @@ test('overnight: a deal at 22:00 waits; the 08:30 digest carries it and the 09:0
   // Her pass over the clients (33) is due that day too (hers since 26.10.2026); the day's work is
   // the last line, or behind "ועוד" when the digest is full (five lines at most).
   assert.match(digest.payload.body, /^מעבר על הלקוחות \(33\) היום$/m);
-  assert.match(digest.payload.body, /^(היום: לילה \(2\)|ועוד \d נושאים ב״המשימות שלי״)$/m);
+  // (Section 162: the deal's steps are due by the end of the next business day, so nothing of it is "today".)
+  assert.doesNotMatch(digest.payload.body, /^היום: לילה/m);
   assert.equal(digest.opts.urgency, 'normal');
   const queued = db.log.find((r) => r.key === 'deal:c1:deal:now@irit');
   assert.deepEqual([queued.status, queued.channel, queued.digest_key], ['sent', 'digest', 'digest:morning:irit:2026-10-05']);
@@ -442,8 +443,9 @@ test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own la
   for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) checks.push({ client_id: 'c1', item_key: i.key, state: 'done', note: null, at: IL(2026, 10, 6, 12).toISOString() });
   const db = fakeDb({ clients: [c], checks, subs: [{ email: 'ofir@x', endpoint: 'https://push.test/ofir' }, { email: 'lior@x', endpoint: 'https://push.test/lior' }] });
   const { push, sent } = fakePush();
-  // 14:00 the deadlines pass; 14:15 the grace is over. A tick every minute, twice (overlapping).
-  for (let t = IL(2026, 10, 6, 14, 10).getTime(); t <= IL(2026, 10, 6, 14, 50).getTime(); t += 6e4) {
+  // 14:00 the goals pass; late only after the end of the next business day (Wednesday 7.10, section 162),
+  // and 09:15 on Thursday the grace is over. A tick every minute, twice (overlapping).
+  for (let t = IL(2026, 10, 8, 9, 5).getTime(); t <= IL(2026, 10, 8, 9, 45).getTime(); t += 6e4) {
     const now = new Date(t);
     await Promise.all([runTick({ db: db.at(now), push, now }), runTick({ db: db.at(now), push, now })]);
   }

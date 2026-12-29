@@ -223,7 +223,7 @@ test('the reminders of 6 and 8 go to her for her client; Ofir and Lior still hea
     assert.equal(to('accessForm', 'ofir', i), who);
     assert.equal(to('accessClosed', 'ofir', i), who);
   }
-  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'amit' }), 'עברו 30 דקות מקבלת הגישות ועמית עוד לא סימן שבדק.');
+  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'amit' }), 'עבר היעד לבדיקת הגישות ועמית עוד לא סימן שבדק.');
   assert.deepEqual(LATE_WATCHERS, ['ofir', 'lior']);
   assert.equal(lateRungOf('p08b', amits), 'amit');
 });

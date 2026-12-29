@@ -4,7 +4,7 @@
 // can also run in an edge function.
 // Every date is computed in Israel time (tz.js), whatever the zone of the device
 // or the server: office hours, business days, "today" and the day before a shoot.
-import { PHASES, PROCESSES, WORK_HOURS, NO_BULK, APPROVALS, FAST_LADDER, PHOTOGRAPHERS, isEditorOf, crewOf, starProcess, isRetired } from './protocol.js';
+import { PHASES, PROCESSES, WORK_HOURS, NO_BULK, APPROVALS, FAST_LADDER, PHOTOGRAPHERS, LATE_DOMAINS, isEditorOf, crewOf, starProcess, isRetired } from './protocol.js';
 import { SPECS, TERM_MONTHS, PACKAGES, PAID_ADDONS } from './catalog.js';
 import { holidayOn as closedOn, erevOn } from './holidays.js';
 import { adjustForVersion, laterDue, itemSince, versionOf } from './protocol-versions.js';
@@ -817,6 +817,102 @@ function withNeeded(procs, checks) {
   });
 }
 
+// ── When work is late (the owner, 30.12.2026; docs/ops.md, section 162) ──
+// One definition for every screen, the 19:00 table and the reminders: a process is late
+// when its deadline's day is over (the office's close of a business day: "עברו N ימי
+// עבודה"), and its deadline is never one of minutes or hours:
+//   - a process of a domain of the management table (LATE_DOMAINS in app/protocol.js) is due
+//     at its domain's target at the earliest: N business days from the deal (a shoot round:
+//     from the day it was added) or from the shoot day, at 18:00;
+//   - any other process at the end of the business day after its own deadline at the
+//     earliest (a deadline that is already a day's end stays as it is).
+// The process's own deadline stays as `goalAt`, for the gentle rings and the clocks of the
+// work itself; nothing is counted, coloured or rung as late before `dueAt`.
+const DOMAIN_OF = new Map(LATE_DOMAINS.flatMap((d) => d.procs.map((id) => [id, d])));
+const baseProcId = (id) => String(id).replace(/^r\d+-/, '');
+export const domainOf = (procId) => DOMAIN_OF.get(baseProcId(procId)) || null;
+// A deadline as a whole business day: a day's end stays, anything else is the end of the
+// next business day (at least one whole business day to do it).
+export const wholeDay = (d) => (!d ? null : isDayEnd(d) ? d : addBusinessDays(d, 1));
+// The target of a domain for one client (or one shoot round), or null with no date to count from.
+export function domainTarget(dom, ctx, procs = [], checks = {}, now = new Date()) {
+  if (!dom) return null;
+  const from = dom.from === 'shoot' ? 'shoot' : ctx.round ? 'char' : 'deal';
+  // From the real date (a client taken in from landing keeps its own deal: the activation's floor
+  // already gives the process's own deadline at least the end of the next business day).
+  const base = realAnchor(from, ctx, procs, checks, now);
+  return base ? addBusinessDays(base, dom.days) : null;
+}
+export function lateDeadline(proc, ctx, goalAt, procs = [], checks = {}, now = new Date()) {
+  if (!goalAt) return null;
+  const own = wholeDay(goalAt);
+  const target = domainTarget(domainOf(proc.id), ctx, procs, checks, now);
+  return target && target > own ? target : own;
+}
+// The client's own answer (the approvals the office waits for): while the open work is one
+// of them, the deadline that passed is nobody's lateness: "תקוע" (stuck), not "באיחור".
+// The same list as CLIENT_TURN in app/late-chain.js (ANSWER_CLOCKS of app/clocks.js and the
+// scripts' approval; tests/late-rules.test.mjs compares them).
+export const CLIENT_APPROVALS = new Set(['p07.approved', 'p23.approved', 'p27.approved', 'p13.approved']);
+const baseKeyOf = (k) => String(k).replace(/^r\d+\./, '');
+function clientTurnOf(p, ctx, checks, open) {
+  const pre = /^(r\d+\.)/.exec(p.keyBase || '')?.[1] || '';
+  const turn = open.find((i) => CLIENT_APPROVALS.has(baseKeyOf(i.key)) && !blockers(i, ctx, checks));
+  if (!turn) return false;
+  const b = baseKeyOf(turn.key);
+  // Notes written down by the office (27), or the fixes left after the Zoom (13), are the office's work.
+  if (b === 'p27.approved' && checks[`${pre}p27.notes`]?.state === 'done') return false;
+  if (b === 'p13.approved' && open.some((i) => baseKeyOf(i.key) === 'p13.fixes')) return false;
+  return true;
+}
+// A later step that was done closes the steps before the shoot day as "passed, no date"
+// (computed, nothing is written): any done mark of the shoot day or after it in the same
+// track (the client's own, or a shoot round's), or a shoot day behind it.
+const PHASE_RANK = new Map(PHASES.map((p, i) => [p.key, i]));
+const PROC_PHASE = new Map(PROCESSES.map((p) => [p.id, p.phase]));
+const rankOf = (s) => PHASE_RANK.get(PROC_PHASE.get(baseProcId(s.proc.id)) || s.proc.phase) ?? -1;
+const SHOOT_RANK = PHASE_RANK.get('shoot');
+const POST_RANK = PHASE_RANK.get('post');
+const ONGOING_RANK = PHASE_RANK.get('ongoing');
+const trackOf = (s) => /^(r\d+-)/.exec(s.proc.id)?.[1] || '';
+// The whole package delivered (videos and graphics, by the counters the contract summary
+// reads: the card's "נמסרו" and, when a page attached them, the Drive and the editors'
+// counters as `client.work_done` = workDone of app/tracking-logic.js).
+export function packageDone(client) {
+  const d = client?.deliverables || {};
+  const work = client?.work_done || {};
+  const keys = ['videos', 'graphics'].filter((k) => (Number(d[k]) || 0) > 0);
+  if (!keys.length) return false;
+  return keys.every((k) => Math.max(Number(d.done?.[k]) || 0, Number(work[k]) || 0) >= Number(d[k]));
+}
+function closePassed(states, client, checks, now) {
+  // Per track, the moment it went past the shoot day: the first done mark of the shoot day or after
+  // it, or the shoot day itself (a time of -Infinity when only imported history says so).
+  const since = new Map();
+  const at = (c) => (c?.note === IMPORT_NOTE || !c?.at ? -Infinity : new Date(c.at).getTime());
+  const put = (t, ms) => { if (!since.has(t) || ms < since.get(t)) since.set(t, ms); };
+  for (const s of states) {
+    const t = trackOf(s);
+    const r = rankOf(s);
+    if (!s.proc.recurring && r >= SHOOT_RANK && r < ONGOING_RANK) for (const i of s.proc.items) if (checks[i.key]?.state === 'done') put(t, at(checks[i.key]));
+    if (!since.has(t) || since.get(t) > -Infinity) {
+      const held = shootHeld({ pid: t, ctx: s.proc.ctx || client }, checks, now);
+      if (held) put(t, held.at ? held.at.getTime() : -Infinity);
+    }
+  }
+  const whole = packageDone(client);
+  for (const s of states) {
+    if (s.complete || s.proc.recurring) continue;
+    const r = rankOf(s);
+    // Work of its own marked after that moment is still under way (the graphics handed over after the
+    // shoot day): it is not closed.
+    const from = since.get(trackOf(s));
+    const moved = from !== undefined && s.proc.items.some((i) => at(checks[i.key]) > from);
+    const why = from !== undefined && !moved && r >= 0 && r < SHOOT_RANK ? 'later' : whole && r >= 0 && r <= POST_RANK ? 'package' : null;
+    if (why) Object.assign(s, { complete: true, passed: why, gap: null });
+  }
+}
+
 export function clientState(client, checks = {}, now = new Date()) {
   const procs = withNeeded(withoutPassed(withoutFreshAfterImport(applicableProcesses(client), checks), checks, client), checks);
   const phaseList = phasesFor(client);
@@ -854,12 +950,17 @@ export function clientState(client, checks = {}, now = new Date()) {
     // Waiting on the client (office minutes): `waited` in all, `extended` the part
     // that moved the deadline on.
     const w = waitedMinutes(p, checks, doneAt || now, baseDueAt);
-    const dueAt = baseDueAt && w.ext ? addWorkingMinutes(baseDueAt, w.ext) : baseDueAt;
+    // The process's own deadline (`goalAt`) and the one it is late by (`dueAt`, section 162).
+    const goalAt = baseDueAt && w.ext ? addWorkingMinutes(baseDueAt, w.ext) : baseDueAt;
+    const dueAt = lateDeadline(p, ctx, goalAt, procs, checks, now);
+    // A domain's target even with no own deadline yet (the reminders' late steps wait for it).
+    const domainAt = p.recurring || quiet ? null : domainTarget(domainOf(p.id), ctx, procs, checks, now);
     return {
-      proc: p, required: required.length, resolved, complete, gap, touched, startAt, dueAt, baseDueAt,
-      waited: w.min, extended: w.ext, completedAt: doneAt,
+      proc: p, required: required.length, resolved, complete, gap, touched, startAt, dueAt, goalAt, baseDueAt, domainAt,
+      waited: w.min, extended: w.ext, completedAt: doneAt, passed: null,
     };
   });
+  if (!quiet) closePassed(states, client, checks, now);
 
   // The daily follow-up (14): is it still running? Over: the day of `until` came; or the
   // shoot day is behind the client although no date says so (its closing, 19, is done or
@@ -887,7 +988,7 @@ export function clientState(client, checks = {}, now = new Date()) {
     const pi = phaseIndex(s.proc.phase);
     // Ready: its start anchor has passed; or, with no start anchor, its phase has been reached.
     s.ready = s.touched || (s.proc.start ? !!(s.startAt && s.startAt <= now) : pi <= cur)
-      || !!(s.dueAt && s.dueAt < now); // a passed deadline makes it actionable regardless
+      || !!(s.goalAt && s.goalAt < now); // a passed deadline makes it actionable regardless
     s.claim = claimOf(s.proc, checks);
     s.wait = s.complete ? null : waitOf(s.proc, checks);
     if (isDaily(s.proc)) {
@@ -917,9 +1018,19 @@ export function clientState(client, checks = {}, now = new Date()) {
       s.lastAt = checks[item.key]?.at || null;
       continue;
     }
-    // Items added to the protocol after the client started never make it late.
-    s.late = !s.complete && !!(s.dueAt && s.dueAt < now)
-      && (!!s.gap || s.proc.items.some((i) => !i.optional && !i.fresh && !isResolved(i, checks[i.key], now)));
+    // Items added to the protocol after the client started never make it late (section 162:
+    // late once the deadline's day is over; not while it is the client's turn, nor while all
+    // that is open waits for other open work, which carries the lateness; nothing of a
+    // cancelled client, and of an ended one only its closing, 35).
+    const ctx = s.proc.ctx || client;
+    const open = s.complete ? [] : s.proc.items.filter((i) => !i.optional && !i.fresh && !isResolved(i, checks[i.key], now));
+    const pastDue = !!(s.dueAt && dayKeyIL(s.dueAt) < dayKeyIL(now));
+    s.turn = !s.complete && !s.wait && clientTurnOf(s.proc, ctx, checks, open);
+    const behind = !s.gap && open.length > 0 && open.every((i) => (blockers(i, ctx, checks)?.items || []).length > 0);
+    const gone = client.status === 'cancelled' || (client.status === 'ended' && baseProcId(s.proc.id) !== 'p35');
+    s.late = !s.complete && pastDue && !s.turn && !behind && !gone && (!!s.gap || open.length > 0);
+    // Stuck ("תקוע"): waiting on the client, by a mark or by the client's own answer, past its deadline.
+    s.stuck = !s.complete && !gone && (!!s.wait || (s.turn && pastDue));
     if (s.complete) s.status = 'done';
     else if (s.wait) s.status = 'client'; // stuck on the client, not on us
     else if (s.late) s.status = 'overdue';
@@ -941,6 +1052,8 @@ export function clientState(client, checks = {}, now = new Date()) {
     procsDone: counted.filter((x) => x.complete).length,
     overdue: states.filter((s) => s.status === 'overdue').length,
     waitingOnClient: states.filter((s) => s.status === 'client').length,
+    stuck: states.filter((s) => s.stuck).length,
+    passed: states.filter((s) => s.passed).length,
   };
 }
 
@@ -965,11 +1078,11 @@ export function openItemsFor(person, client, checks, state, now = new Date()) {
       // The detail this item waits for is filled in right on the list (`fields`): the
       // entry stays although it cannot be ticked yet (fieldGap).
       if (s.gap && s.gap.item.key === i.key) {
-        out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1, fields: s.gap.fields });
+        out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, goalAt: s.goalAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1, fields: s.gap.fields });
         continue;
       }
       if (i.optional || isResolved(i, checks[i.key], now) || blockers(i, s.proc.ctx || client, checks)) continue;
-      out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1 });
+      out.push({ client, proc: s.proc, item: i, status: s.status, dueAt: s.dueAt, goalAt: s.goalAt, wait: s.wait, claim: shared ? s.claim : null, shared: shared && s.proc.owners.length > 1 });
     }
   }
   return out;
