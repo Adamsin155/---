@@ -29,18 +29,20 @@ const client = { id: 'c1', name: 'מאפיית שחר', status: 'active', charac
 const itemsOf = (id) => PROCESSES.find((p) => p.id === id).items.filter((i) => !i.optional && !i.when).map((i) => i.key);
 
 test('the protocol: the whole of 6 is Ofir\'s; Lior keeps the broken logins; nothing of it is Ilai\'s', () => {
-  assert.deepEqual(P06.owners(client), ['ofir', 'amit']); // Amit shares it since 17.11.2026 (CHAR_PAIR)
+  // v16 (30.12.2026): 6 is Anna's and Nadia's (the client's editor first, else Anna); it was Ofir's (and Amit's).
+  assert.deepEqual(P06.owners(client), ['anna', 'nadia']);
+  assert.deepEqual(P06.owners({ ...client, editor: 'nadia' }), ['nadia', 'anna']);
   const st = clientState(client, {}, IL(2026, 10, 20, 12));
   const p06 = st.states.find((s) => s.proc.id === 'p06');
   const by = Object.fromEntries(p06.proc.items.map((i) => [i.key, i.owners]));
-  for (const k of [...ACCESS_KEYS, ...PAGE_KEYS]) assert.deepEqual(by[k], ['ofir', 'amit'], k);
+  for (const k of [...ACCESS_KEYS, ...PAGE_KEYS]) assert.deepEqual(by[k], ['anna', 'nadia'], k);
   assert.equal(by['p06.recovered'], undefined); // Lior's broken logins left the protocol in v12 (to nobody)
   assert.ok(!Object.values(by).flat().includes('ilai'));
   // Who owns an item is not a protocol version (app/protocol-versions.js): still 11, no new entry.
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 12 since 3.11.2026 (Lior's four things), 13 since 9.11.2026; this change did not move it
-  assert.equal(PROTOCOL_HISTORY.at(-1).version, 15); // (v15: Eli's two marks, 27.12.2026; v13: what the team marked "מיותר" left, 9.11.2026; v14: the editors', 10.11.2026)
-  // A new network to open is for whoever sets the pages up (Ofir, or Amit on her clients since 15.11.2026): 5's own note says so.
-  assert.match(PROCESSES.find((p) => p.id === 'p05').ownerNote, /אין רשתות: משימה למי שמסדר את העמודים \(עמית או אופיר\) לפתוח/);
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step, docs/ops.md section 166); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 12 since 3.11.2026 (Lior's four things), 13 since 9.11.2026; this change did not move it
+  assert.equal(PROTOCOL_HISTORY.at(-1).version, 16); // (v16: the owners, 30.12.2026; v15: Eli's two marks, 27.12.2026)
+  // A new network to open is for Anna and Nadia (v16): 5's own note says so.
+  assert.match(PROCESSES.find((p) => p.id === 'p05').ownerNote, /אין רשתות: משימה להן לפתוח/);
 });
 
 test('the lists: after the accesses, 6 is on Ofir\'s list and not on Ilai\'s', () => {
@@ -50,7 +52,8 @@ test('the lists: after the accesses, 6 is on Ofir\'s list and not on Ilai\'s', (
   const now = IL(2026, 10, 20, 9, 10);
   const st = clientState(client, checks, now);
   const open = (who) => openItemsFor(who, client, checks, st, now).filter((e) => e.proc.id === 'p06').map((e) => e.item.key);
-  assert.deepEqual(open('ofir'), ['p06.ok']); // v14 (Ofir: "לאחד"): one mark for the nine
+  assert.deepEqual(open('anna'), ['p06.ok']); // v14 (Ofir: "לאחד"): one mark for the nine; v16: Anna's
+  assert.deepEqual(open('ofir'), []);
   assert.deepEqual(open('ilai'), []);
   // Ilai's characterization day: his graphics and the Gantt skeleton only.
   const [card] = charDay({ clients: [client], stateOf: (c) => clientState(c, checks, now), checks: { c1: checks }, now });
@@ -69,23 +72,25 @@ test('who writes 6: the office (Ofir among them); Ilai no more, and still his ow
 test('the hand-off of 5: to Ofir, never to himself; an old record to Ilai keeps its words', () => {
   const point = HANDOFFS.find((p) => p.id === 'access');
   const UNTIL = ['p06.ok', 'p06.verified']; // v14: the one mark, or the old check
-  assert.deepEqual(point.to.map((t) => [t.id, t.person(client), t.proc, t.until]), [['ofir', 'ofir', 'p06', UNTIL], ['amit', null, 'p06', UNTIL]]); // Amit (15.11.2026): only on a client of hers
+  // v16: to Anna, or to Nadia on a client she edits.
+  assert.deepEqual(point.to.map((t) => [t.id, t.person(client), t.proc, t.until]), [['anna', 'anna', 'p06', UNTIL], ['nadia', null, 'p06', UNTIL]]);
   const checks = { 'p05.got': done(IL(2026, 10, 20, 11)) };
   const at = { now: IL(2026, 10, 20, 11, 1) };
-  assert.deepEqual(handoffsFor(client, checks, 'p05.got', { ...at, from: 'irit' }).map((o) => [o.person, o.markKey]), [['ofir', 'p05.handoff.ofir']]);
-  assert.deepEqual(handoffsFor(client, checks, 'p05.got', { ...at, from: 'ofir' }), []);
+  assert.deepEqual(handoffsFor(client, checks, 'p05.got', { ...at, from: 'irit' }).map((o) => [o.person, o.markKey]), [['anna', 'p05.handoff.anna']]);
+  assert.deepEqual(handoffsFor(client, checks, 'p05.got', { ...at, from: 'anna' }), []);
   assert.equal(describeMark('p05.handoff.ofir'), 'גישות התקבלו ← אופיר');
   assert.equal(describeMark('p05.handoff.ilai'), 'גישות התקבלו ← עילאי');
 });
 
 test('the reminders of the accesses go to Ofir; none of them to Ilai', () => {
   // Since 1.11.2026 to the client's characterizer (here Ofir): the steps name the person from the case.
-  const i = { client, checker: 'ofir' };
+  // v16: to Anna or Nadia (pagesOwnerOf); the steps keep their ids.
+  const i = { client, checker: 'anna' };
   const steps = (id) => RULES.find((r) => r.id === id).steps.map((s) => [s.id, typeof s.to === 'function' ? s.to(i) : s.to]);
-  assert.deepEqual(steps('access'), [['now', 'ofir'], ['ofir30', 'ofir'], ['lior', 'lior']]);
-  assert.deepEqual(steps('accessForm'), [['irit', 'irit'], ['ofir', 'ofir'], ['lior', 'lior']]);
-  assert.deepEqual(steps('accessClosed'), [['irit', 'irit'], ['ofir', 'ofir']]);
-  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body(i), 'עברו 30 דקות מקבלת הגישות ואופיר עוד לא סימן שבדק.');
+  assert.deepEqual(steps('access'), [['now', 'anna'], ['ofir30', 'anna'], ['lior', 'lior']]);
+  assert.deepEqual(steps('accessForm'), [['irit', 'irit'], ['ofir', 'anna'], ['lior', 'lior']]);
+  assert.deepEqual(steps('accessClosed'), [['irit', 'irit'], ['ofir', 'anna']]);
+  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body(i), 'עברו 30 דקות מקבלת הגישות ואנה עוד לא סימנה שבדקה.');
 });
 
 test('the vault\'s statuses say how far the check is; since v14 they close nothing (6 is one mark with the pages and Metricool)', () => {

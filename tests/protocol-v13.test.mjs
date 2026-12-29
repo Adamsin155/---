@@ -24,7 +24,7 @@ const done = (at, note = null) => ({ state: 'done', at: at.toISOString(), note }
 const keysOf = (c) => applicableProcesses(c).flatMap((p) => [p.id, ...p.items.map((i) => i.key)]);
 
 test('version 13: every retired key is in protocol.js as retired: 13, and applies to no client (rounds too)', () => {
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, tests/protocol-v14.test.mjs)
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step, docs/ops.md section 166); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, tests/protocol-v14.test.mjs)
   const all = new Map(PROCESSES.flatMap((p) => [[p.id, p], ...p.items.map((i) => [i.key, i])]));
   for (const k of RETIRED) {
     assert.ok(all.has(k), k);

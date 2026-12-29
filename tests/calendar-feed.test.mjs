@@ -190,8 +190,9 @@ test('feed: deadlines of one\'s own open processes: the editor\'s editing, never
   assert.doesNotMatch(yariv[0].description, /התקבל הכונן/);
   assert.match(yariv[0].description, new RegExp(`client\\.html\\?id=${B.id}#p22`));
   // Nadia edits Ron (not Galia) and has no deadline there yet; Anna and Nirel see nothing.
-  assert.equal(feed('nadia').filter((e) => e.kind === 'due').length, 0);
-  assert.deepEqual(feed('anna'), []);
+  assert.equal(feed('nadia').filter((e) => e.kind === 'due' && !/-p0[56]-/.test(e.uid)).length, 0);
+  // v16: the accesses (5, 6) are Anna's and Nadia's: their deadlines are in their feed; nothing of the editing.
+  assert.deepEqual(feed('anna').filter((e) => !/-p0[56]-/.test(e.uid)), []);
   assert.equal(feed('owner').filter((e) => e.kind === 'due').length, 0);
   // Irit's own: her open work on Ron (7) and her part of Galia's editing.
   // (v13: Ron's shoot day has a date in the system, so 11 closed by itself: no deadline for it.)

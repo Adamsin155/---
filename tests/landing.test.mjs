@@ -115,7 +115,7 @@ test('taking in: each person sees only their own items, and the answers are kept
       const owners = i.proc.items.find((x) => x.key === i.key).owners;
       assert.ok(owners.includes(p), `${p} was shown ${i.key}`);
       // The Highlights are asked again although the import marked them (the owner, 15.10.2026): Ofir's, shown ticked.
-      if (i.assumed) assert.deepEqual([p, /^p08b?./.test(i.key), checks[i.key].note, i.choice], ['ofir', true, IMPORT_NOTE, 'done']);
+      if (i.assumed) assert.deepEqual([p, /^p08b?./.test(i.key), checks[i.key].note, i.choice], ['amit', true, IMPORT_NOTE, 'done']);
       else assert.equal(checks[i.key], undefined);
     }
   }
@@ -151,19 +151,20 @@ test('the proposal: what is behind the evident station is proposed as done, show
   const ev = evidentStation(c, checks, NOW);
   assert.equal(STATIONS[ev.index].key, 'post');
   assert.match(ev.why, /יום הצילום כבר היה \(20\.6\)/);
+  // (v16, 30.12.2026: the Highlights are Amit's: she is the example now.)
   // (Lior's shoot day, 15–21, was the example until v12. Ofir: the Highlights are behind the client,
   // the editor's assignment and the graphics' check are still ahead.)
-  const p = proposalFor('ofir', c, checks, {}, NOW);
+  const p = proposalFor('amit', c, checks, {}, NOW);
   assert.ok(p.done.length > 0);
   assert.ok(p.done.every((k) => /^p08b?\./.test(k)), p.done.join());
   assert.ok(p.open.every((k) => /^p2[23]a?\./.test(k)), p.open.join());
   assert.equal(proposalFor('lior', c, checks, {}, NOW), null);
   // Nothing was applied: every item that is not asked again is still unanswered.
-  assert.ok(intakeItems('ofir', c, checks, {}, NOW).every((i) => i.choice === null || i.assumed));
+  assert.ok(intakeItems('amit', c, checks, {}, NOW).every((i) => i.choice === null || i.assumed));
   // No sign beyond the import's guess: no proposal.
   const future = base({ landing: true, shoot_at: '2026-11-20T06:00:00Z' });
   assert.equal(evidentStation(future, checks, NOW).why, null);
-  assert.equal(proposalFor('ofir', future, checks, {}, NOW), null);
+  assert.equal(proposalFor('amit', future, checks, {}, NOW), null);
   // Real work marked in a later station is a sign too.
   const worked = { ...imported('char'), 'p12.written': { state: 'done', at: '2026-10-10T07:00:00Z' } };
   const key = Object.keys(clientState(base(), {}, NOW).states.find((x) => x.proc.id === 'p12').proc.items.reduce((o, i) => ({ ...o, [i.key]: 1 }), {}))[0];
@@ -179,42 +180,42 @@ test('who still has to go over a client, the line of each person, and what stays
   const checksBy = { c1: imported('shoot'), c2: imported('content'), c3: {} };
   // (Lior was the example until v12; his shoot day left the protocol, and he has nothing to take in here.)
   const waiting = waitingPeople(c, checksBy.c1, {}, {}, NOW);
-  assert.ok(waiting.includes('ofir') && !waiting.includes('lior'));
+  assert.ok(waiting.includes('amit') && !waiting.includes('lior'));
   assert.ok(waiting.every((p) => intakeItems(p, c, checksBy.c1, {}, NOW).length > 0));
-  const list = intakeFor('ofir', [c, other, fresh], checksBy, {}, {}, NOW);
+  const list = intakeFor('amit', [c, other, fresh], checksBy, {}, {}, NOW);
   assert.deepEqual(list.map((x) => x.client.id).sort(), ['c1', 'c2']);
   assert.equal(intakeLeft(list), 2);
   // Ofir finished c1 and left one item open.
-  const items = intakeItems('ofir', c, checksBy.c1, {}, NOW);
-  const marks = { c1: Object.fromEntries(items.map((i, n) => [i.key, { choice: n === 0 ? 'open' : 'done', person: 'ofir', at: NOW.toISOString() }])) };
-  const done = { c1: { ofir: { done: true } } };
-  const after = intakeFor('ofir', [c, other, fresh], checksBy, marks, done, NOW);
+  const items = intakeItems('amit', c, checksBy.c1, {}, NOW);
+  const marks = { c1: Object.fromEntries(items.map((i, n) => [i.key, { choice: n === 0 ? 'open' : 'done', person: 'amit', at: NOW.toISOString() }])) };
+  const done = { c1: { amit: { done: true } } };
+  const after = intakeFor('amit', [c, other, fresh], checksBy, marks, done, NOW);
   assert.equal(intakeLeft(after), 1);
   assert.equal(after.at(-1).client.id, 'c1', 'finished clients go last');
-  assert.ok(!waitingPeople(c, checksBy.c1, marks.c1, done.c1, NOW).includes('ofir'));
-  const quiet = quietWork('ofir', [c, other, fresh], checksBy, marks, done, NOW);
+  assert.ok(!waitingPeople(c, checksBy.c1, marks.c1, done.c1, NOW).includes('amit'));
+  const quiet = quietWork('amit', [c, other, fresh], checksBy, marks, done, NOW);
   // What he left open, and what his answers opened next.
   assert.deepEqual(quiet.map((x) => x.client.id), ['c1']);
   assert.ok(quiet[0].items.some((i) => i.key === items[0].key));
   assert.ok(quiet[0].items.every((i) => i.choice !== 'done' && i.choice !== 'na'));
   assert.ok(quiet[0].items.filter((i) => i.key !== items[0].key).every((i) => !items.some((x) => x.key === i.key)));
   // Taking "I finished" back: the client is in the line again.
-  assert.equal(intakeLeft(intakeFor('ofir', [c], checksBy, marks, { c1: { ofir: { done: false } } }, NOW)), 1);
+  assert.equal(intakeLeft(intakeFor('amit', [c], checksBy, marks, { c1: { amit: { done: false } } }, NOW)), 1);
 
   const b = landingBoard([c, other, fresh], checksBy, marks, done, NOW);
   assert.equal(b.total, 2);
-  const ofir = b.people.find((r) => r.key === 'ofir');
+  const ofir = b.people.find((r) => r.key === 'amit');
   assert.deepEqual([ofir.total, ofir.finished, ofir.left.map((x) => x.id)], [2, 1, ['c2']]);
   assert.deepEqual(b.soon.map((x) => x.id), []);
   // Everyone finished c1: it is ready for the one tap.
   const everyone = { c1: Object.fromEntries(TEAM.map((p) => [p, { done: true }])) };
   assert.deepEqual(landingBoard([c, other], checksBy, marks, everyone, NOW).ready.map((x) => x.id), ['c1']);
-  // A client with only recurring work has nothing to take in but Ofir's Highlights line (asked again,
-  // the owner 15.10.2026): ready once Ofir went over it.
+  // A client with only recurring work has nothing to take in but Amit's Highlights line (asked again,
+  // the owner 15.10.2026): ready once Amit went over it.
   const ongoing = base({ id: 'c4', landing: true });
-  assert.deepEqual(intakeItems('ofir', ongoing, imported('ongoing'), {}, NOW).map((i) => [i.key.split('.')[0], i.choice, i.assumed]).filter((x) => x[0] === 'p08')[0], ['p08', 'done', true]);
-  assert.deepEqual(waitingPeople(ongoing, imported('ongoing'), {}, {}, NOW), ['ofir']);
-  assert.deepEqual(landingBoard([ongoing], { c4: { ...imported('ongoing') } }, {}, { c4: { ofir: { done: true } } }, NOW).ready.map((x) => x.id), ['c4']);
+  assert.deepEqual(intakeItems('amit', ongoing, imported('ongoing'), {}, NOW).map((i) => [i.key.split('.')[0], i.choice, i.assumed]).filter((x) => x[0] === 'p08')[0], ['p08', 'done', true]);
+  assert.deepEqual(waitingPeople(ongoing, imported('ongoing'), {}, {}, NOW), ['amit']);
+  assert.deepEqual(landingBoard([ongoing], { c4: { ...imported('ongoing') } }, {}, { c4: { amit: { done: true } } }, NOW).ready.map((x) => x.id), ['c4']);
 });
 
 test('correcting the station marks what is before it as imported, and takes back imported marks from it on', () => {

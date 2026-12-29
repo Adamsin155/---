@@ -442,7 +442,8 @@ export const RULES = [
       // minutes). Until then only Lior was rung, and the checker heard nothing until the next
       // morning's reminder (6 is in OWN_LATE: no "באיחור" of `lateOwn`). Nothing is added for Lior.
       { id: 'ofir30', officeMinutes: 30, to: (i) => i.checker, level: 'ring', exempt: 'clock', overdue: true, title: (i) => `באיחור: לבדוק את הגישות של ${i.name}`, body: () => `עברו 30 דקות מקבלת הגישות. לבדוק אותן מהכספת ולסמן. ${personName('lior')} קיבל הודעה.` },
-      { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', title: (i) => `גישות לא נבדקו: ${i.name}`, body: (i) => `עברו 30 דקות מקבלת הגישות ו${personName(i.checker)} עוד לא סימן שבדק.` },
+      // v16: the checker is Anna or Nadia (pagesOwnerOf), hence the feminine words.
+      { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', title: (i) => `גישות לא נבדקו: ${i.name}`, body: (i) => `עברו 30 דקות מקבלת הגישות ו${personName(i.checker)} עוד לא סימנה שבדקה.` },
     ],
   },
 

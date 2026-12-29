@@ -895,7 +895,7 @@ export const PROCESSES = [
     ],
   },
   {
-    id: 'p08b', num: '8ב', phase: 'parallel', title: 'העלאת ה־Highlights לרשתות', owners: (c) => withPair([pagesOwnerOf(c)]), retired: 14,
+    id: 'p08b', num: '8ב', phase: 'parallel', title: 'העלאת ה־Highlights לרשתות', owners: ['amit'], retired: 14, // v16: the Highlights are Amit's (8)
     sla: 'עד 30 דקות עבודה מרגע שה־Highlights הוכנו',
     // v7: the Highlights are ready (process 8 complete: prepared and saved): Ofir uploaded them; since 1.11.2026 the characterizer (Noam or Ofir).
     start: { from: 'p08' }, due: { from: 'p08', minutes: 30 },

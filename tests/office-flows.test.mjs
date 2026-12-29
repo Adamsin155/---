@@ -424,7 +424,7 @@ test('Ilai\'s characterization day: one line per client with the nearest due; th
   // Process 6 open in full does not keep his card: it is not his.
   marks(w, c, ['p07.made', ...GANTT_KEYS, 'p05.newlogo'], IL(2026, 10, 20, 13));
   assert.equal(charDay({ clients: w.clients, stateOf: stateOfW(w, now), checks: w.checks, now }).length, 0);
-  assert.ok(openItemsFor('ofir', c, w.checks[c.id], stateOfW(w, now)(c), now).some((e) => e.item.key === 'p06.ok')); // v14: one mark
+  assert.ok(openItemsFor('anna', c, w.checks[c.id], stateOfW(w, now)(c), now).some((e) => e.item.key === 'p06.ok')); // v14: one mark; v16: Anna's
   assert.deepEqual(openItemsFor('ilai', c, w.checks[c.id], stateOfW(w, now)(c), now).filter((e) => e.proc.id === 'p06'), []);
   // Everything done: still no card.
   marks(w, c, ['p06.ok', ...PAGE_KEYS], IL(2026, 10, 20, 13));
@@ -528,7 +528,7 @@ test('broken login: closed partly stops the rings to Lior (the owner still follo
   const irit = one(list, 'accessClosed', 'irit', 'irit');
   assert.equal(irit.title, 'גישה תוקנה חלקית: גישה');
   assert.equal(irit.body, 'Instagram. עדיין חסר: קוד אימות');
-  one(list, 'accessClosed', 'ofir', 'ofir');
+  one(list, 'accessClosed', 'ofir', 'anna'); // v16: the accesses are Anna's and Nadia's
   none(list.filter((r) => r.person === 'ilai'), 'accessClosed');
 });
 

@@ -196,16 +196,16 @@ test('"the meeting ended" starts the clocks of 6–10: one message each, and 30 
   assert.equal(ilai.exempt, 'clock');
   // 9 has no clock since 11.11.2026 (the owner): it is in the message, without a time.
   assert.match(ilai.body, /הכנת 9 גרפיקות ראשונות עד היום 14:30 · פתיחת גאנט שנתי \(בלי זמן קצוב\)/);
-  one(at, 'started', 'start', 'ofir');
+  one(at, 'started', 'start', 'amit'); // v16: the Highlights (8) are Amit's
   // v12: Lior's Meta check (10) left the protocol: no clock of his starts here.
   none(at.filter((r) => r.person === 'lior'), 'started');
   none(due(w, IL(2026, 10, 6, 13, 59)), 'started', 'pre30');
   const pre = due(w, IL(2026, 10, 6, 14));
-  for (const p of ['ilai', 'ofir']) one(pre, 'started', 'pre30', p);
+  for (const p of ['ilai', 'amit']) one(pre, 'started', 'pre30', p);
   none(pre.filter((r) => r.person === 'lior'), 'started');
-  // Ofir's highlights are done: no reminder for him.
+  // Amit's highlights (v16) are done: no reminder for him.
   marks(w, c, itemsOf('p08'), IL(2026, 10, 6, 13));
-  none(due(w, IL(2026, 10, 6, 14)).filter((r) => r.person === 'ofir'), 'started');
+  none(due(w, IL(2026, 10, 6, 14)).filter((r) => r.person === 'amit'), 'started');
   // Ilai's graphics (7) are done and only the gantt (9) is open: no "30 minutes left", no late, ever.
   marks(w, c, itemsOf('p07'), IL(2026, 10, 6, 13));
   none(due(w, IL(2026, 10, 6, 14)).filter((r) => r.person === 'ilai'), 'started', 'pre30');
@@ -229,13 +229,13 @@ test('access received: Ofir at once (30 minutes); Lior after 30 office minutes; 
   const c = client(w, { char_at: IL(2026, 10, 6, 10).toISOString() });
   importTo(w, c, 'char');
   mark(w, c, 'p05.access', IL(2026, 10, 6, 12));
-  const now = one(due(w, IL(2026, 10, 6, 12)), 'access', 'now', 'ofir');
+  const now = one(due(w, IL(2026, 10, 6, 12)), 'access', 'now', 'anna'); // v16: the accesses are Anna's and Nadia's
   assert.equal(now.exempt, 'clock');
   assert.match(now.body, /יעד היום 12:30/);
   assert.equal(due(w, IL(2026, 10, 6, 12)).filter((r) => r.rule === 'access' && r.person === 'ilai').length, 0);
   none(due(w, IL(2026, 10, 6, 12, 29)), 'access', 'lior');
   const lior = one(due(w, IL(2026, 10, 6, 12, 30)), 'access', 'lior', 'lior');
-  assert.equal(lior.body, 'עברו 30 דקות מקבלת הגישות ואופיר עוד לא סימן שבדק.');
+  assert.equal(lior.body, 'עברו 30 דקות מקבלת הגישות ואנה עוד לא סימנה שבדקה.');
   mark(w, c, 'p06.verified', IL(2026, 10, 6, 12, 20));
   none(due(w, IL(2026, 10, 6, 12, 30)), 'access');
 });
@@ -522,7 +522,7 @@ test('Ofir approved (25): Irit rings "send now", Lior quietly "campaign"; the re
   mark(w, c, 'p25.approved', IL(2026, 10, 21, 12));
   const at = due(w, IL(2026, 10, 21, 12));
   assert.equal(one(at, 'approved', 'irit', 'irit').level, 'ring');
-  assert.equal(one(at, 'approved', 'lior', 'lior').level, 'quiet');
+  assert.equal(one(at, 'approved', 'lior', 'anna').level, 'quiet'); // v16: the campaign is Anna's or Nadia's
   mark(w, c, 'p26.sent', IL(2026, 10, 21, 12, 10));
   none(due(w, IL(2026, 10, 21, 12, 30)), 'approved', 'irit');
   // p23: Ilai marks ready → Ofir (his fast ladder, protocol v9); Ofir approves → Irit.
@@ -709,7 +709,8 @@ test('ordinary task: quiet when created, the morning it is due; a day late: Ofir
   assert.equal(pick(onScreen(w, IL(2026, 10, 7, 9, 15)), 'task', 'late', 'lior').length, 1);
   // 8.10.2026 (docs/ops.md, section 48): its owner rings "באיחור" at the same moment, not a quiet line.
   assert.equal(pick(late, 'task', 'late', 'irit').length, 0);
-  assert.deepEqual([one(late, 'lateOwn', 'own', 'irit').level, one(late, 'lateOwn', 'own', 'irit').batch], ['ring', true]);
+  // v16: late since the night before, so it is told in the 08:30 morning message, not rung again at 09:15.
+  none(late, 'lateOwn', 'own');
   // No per-item list for Lior two days later: from 24 hours late it is in the owner's summary.
   none(due(w, IL(2026, 10, 8, 8, 30)), 'task', 'lior');
   // Her own task: no "new task" note to herself.
@@ -765,7 +766,7 @@ test('lateness (3.10.2026; since 5.11.2026 on Lior screen only): every late item
   }
   none(at, 'late', 'board');
   const scr = onScreen(w, IL(2026, 10, 6, 14, 16));
-  assert.match(pick(scr, 'late', 'lior').find((r) => r.key.includes(':p08@')).title, /באיחור: .* · 8 · הכנת Highlights · אופיר/);
+  assert.match(pick(scr, 'late', 'lior').find((r) => r.key.includes(':p08@')).title, /באיחור: .* · 8 · הכנת Highlights · עמית/);
   // Editing late: on Lior's screen, naming the editor; nothing sent to Ofir or Lior (5.11.2026).
   const w2 = world();
   const e = client(w2, { shoot_at: IL(2026, 10, 15, 11).toISOString(), editor: 'anna' });
@@ -884,7 +885,7 @@ test('client notes by day 4 (Irit), campaign the next business day and Tuesday\'
   mark(w, c, 'p26.sent', IL(2026, 10, 21, 13));
   one(due(w, IL(2026, 10, 22, 8, 30)), 'clientNotes', 'day4', 'irit');
   mark(w, c, 'p25.approved', IL(2026, 10, 21, 12));
-  one(due(w, IL(2026, 10, 22, 8, 30)), 'campaign', 'next', 'lior');
+  one(due(w, IL(2026, 10, 22, 8, 30)), 'campaign', 'next', 'nadia'); // v16: the campaign goes to the client's editor when she is Anna or Nadia
   const w2 = world();
   const d = client(w2, { name: 'שוטף' });
   importTo(w2, d, 'ongoing');

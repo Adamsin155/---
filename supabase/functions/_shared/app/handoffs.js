@@ -130,8 +130,8 @@ export const HANDOFFS = [
         due: [{ label: 'יעד', proc: 'p26' }],
       },
       {
-        // v16 (30.12.2026): the campaigns are Anna's and Nadia's; the record keeps its id 'lior'.
-        id: 'lior', person: (ctx) => accessOwnerOf(ctx), who: 'מי שמטפלת בקמפיין', proc: 'p30',
+        // v16 (30.12.2026): the campaigns are Anna's and Nadia's (Lior's before: p25.handoff.lior, RETIRED).
+        id: 'campaign', person: (ctx) => accessOwnerOf(ctx), who: 'מי שמטפלת בקמפיין', proc: 'p30',
         text: 'אופיר אישר את הסרטונים של {client}. אפשר לבחור סרטונים ולבנות קמפיין.',
         due: [{ label: 'יעד', proc: 'p30' }],
       },
@@ -184,6 +184,7 @@ const RETIRED = {
   'p05.handoff.noam': 'גישות התקבלו ← נעם', // Noam left on 10.11.2026: her old records keep their words
   // v16 (30.12.2026): the accesses left Ofir and Amit for Anna and Nadia; their records keep their words.
   'p05.handoff.ofir': 'גישות התקבלו ← אופיר', 'p05.handoff.amit': 'גישות התקבלו ← עמית',
+  'p25.handoff.lior': 'אופיר אישר את הסרטונים ← ליאור', // the campaigns were Lior's until v16
   'p19.handoff.assigner': (note) => `יום הצילום הסתיים ← ${nameOf(note) || 'אופיר'}`,
 };
 export function describeMark(key, note = null) {

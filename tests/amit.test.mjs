@@ -1,3 +1,5 @@
+// v16 (the owner, 30.12.2026; docs/ops.md, section 166): Amit designs the pages (8) only; 4 is Ofir's,
+// 5 and 6 are Anna's and Nadia's. The history below is kept for the record.
 // Amit (the owner's decision of 15.11.2026; docs/ops.md, section 132): exactly what Noam did (sections
 // 86, 87 and 91; she left on 10.11.2026), beside Ofir. Per client, when Irit picks her as the
 // characterizer: the meeting (4), the logins taken there (5), checking them and setting the pages up
@@ -67,20 +69,23 @@ function allWeek(w, from, days = 5) {
   return out;
 }
 
-test('the people: Amit on the team, an own screen, a characterizer Irit can pick everywhere; the default stays Ofir', () => {
-  assert.deepEqual(PEOPLE.amit, { key: 'amit', name: 'עמית', role: 'אפיונים, הקמת דפים ו־Highlights' });
+test('the people: Amit on the team, an own screen; since v16 (30.12.2026) the pages only, not a characterizer', () => {
+  assert.deepEqual(PEOPLE.amit, { key: 'amit', name: 'עמית', role: 'עיצוב עמודים' });
   assert.equal(SCOPE.amit, 'office'); // every client as the office, 14.12.2026 (20261231130000_amit_office.sql)
   assert.ok(TEAM_PEOPLE().some((p) => p.key === 'amit'), 'the team screen has her row');
   assert.ok(STAFF_PEOPLE().some((p) => p.key === 'amit'));
   assert.deepEqual(PERSONS, TEAM_PEOPLE().map((p) => p.key));
-  assert.deepEqual(CHARACTERIZERS, ['amit', 'ofir', 'shiel', 'lior']);
+  // v16: "the characterization is Ofir's only": Shiel and Lior keep their own meetings; Amit left the list.
+  assert.deepEqual(CHARACTERIZERS, ['ofir', 'shiel', 'lior']);
   assert.deepEqual(MEET_PEOPLE, CHARACTERIZERS); // "קביעת מועד" and "פגישה חדשה"
   assert.equal(DEFAULT_CHARACTERIZER, 'ofir');
-  assert.deepEqual([amits, ofirs, shiels, liors, nobodys, noams].map(characterizerOf), ['amit', 'ofir', 'shiel', 'lior', 'ofir', 'ofir']);
-  assert.deepEqual([amits, ofirs, shiels, liors, nobodys, noams].map(pagesOwnerOf), ['amit', 'ofir', 'ofir', 'ofir', 'ofir', 'ofir']);
-  // The pickers written in the pages: the card's edit form and "קביעת מועד" (Lior stays last).
-  assert.match(src('client.html'), /<option value="">טרם נקבע<\/option><option value="amit">עמית<\/option><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
-  assert.match(src('clients.html'), /id="meet-who"><option value="amit">עמית<\/option><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
+  // A client that was set to her is Ofir's meeting now; the accesses and the pages' setup are Anna's.
+  assert.deepEqual([amits, ofirs, shiels, liors, nobodys, noams].map(characterizerOf), ['ofir', 'ofir', 'shiel', 'lior', 'ofir', 'ofir']);
+  assert.deepEqual([amits, ofirs, shiels, liors, nobodys, noams].map(pagesOwnerOf), ['anna', 'anna', 'anna', 'anna', 'anna', 'anna']);
+  // The pickers written in the pages: the card's edit form and "קביעת מועד" (Lior stays last), no Amit.
+  assert.match(src('client.html'), /<option value="">טרם נקבע<\/option><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
+  assert.match(src('clients.html'), /id="meet-who"><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
+  assert.doesNotMatch(src('client.html') + src('clients.html'), /<option value="amit">/);
   // She sees every client in the database, as Ilai and Shiel (public.is_office()): only the owner makes her sign-in link.
   assert.ok(OFFICE_PERSONS.includes('amit'));
   assert.deepEqual(FN_OFFICE, OFFICE_PERSONS);
@@ -99,123 +104,92 @@ test('she is told everything and can be given work, as any employee (not silent 
   assert.ok(ASK_PEOPLE.includes('amit'));
 });
 
-test('the owners: Ofir and Amit share 4, 5, 6 and 8 of every client one of them owns (17.11.2026); Shiel\'s and Lior\'s meetings stay theirs', () => {
-  // The same characterization permission as Ofir (the owner, 17.11.2026; docs/ops.md, section 139).
-  for (const c of [amits, ofirs, noams]) {
-    assert.deepEqual(ownersOf(c, 'p04').filter((p) => p !== 'irit'), ['amit', 'ofir'], `${c.name} 4`);
-    assert.ok(ownersOf(c, 'p05').includes('amit') && ownersOf(c, 'p05').includes('ofir'), `${c.name} 5`);
-    assert.deepEqual(ownersOf(c, 'p06'), ['amit', 'ofir'], `${c.name} 6`);
-    assert.deepEqual(ownersOf(c, 'p08'), ['amit', 'ofir'], `${c.name} 8`);
-  }
-  // The client's characterizer stays first: the reminders and the lateness are theirs.
-  const first = (c, id) => { const p = applicableProcesses(c).find((x) => x.id === id); return (typeof p.owners === 'function' ? p.owners(c) : p.owners)[0]; };
-  assert.deepEqual(['p04', 'p06', 'p08'].map((id) => first(ofirs, id)), ['ofir', 'ofir', 'ofir']);
-  assert.deepEqual(['p04', 'p06', 'p08'].map((id) => first(amits, id)), ['amit', 'amit', 'amit']);
-  assert.deepEqual(answersFor(['ofir', 'amit']), ['ofir']);
-  assert.deepEqual(answersFor(['amit', 'ofir']), ['amit']);
-  assert.deepEqual(answersFor(['ilai', 'irit', 'ofir']), ['ilai', 'irit', 'ofir'], 'other shared steps are as before');
-  // Shiel's and Lior's clients: 6 and 8 are Ofir's, so Amit's too; 4 and 5 are the meeting's own person only.
-  for (const c of [shiels, liors, nobodys]) {
-    for (const id of ['p06', 'p08']) assert.deepEqual(ownersOf(c, id), ['amit', 'ofir'], `${c.name} ${id}`);
-  }
+test('the owners (v16, 30.12.2026): 4 is Ofir\'s (Shiel\'s and Lior\'s meetings stay theirs), 5 and 6 Anna\'s and Nadia\'s, 8 Amit\'s', () => {
+  for (const c of [amits, ofirs, noams, nobodys]) assert.deepEqual(ownersOf(c, 'p04').filter((p) => p !== 'irit'), ['ofir'], `${c.name} 4`);
   assert.deepEqual(ownersOf(shiels, 'p04').filter((p) => p !== 'irit'), ['shiel']);
   assert.deepEqual(ownersOf(liors, 'p04').filter((p) => p !== 'irit'), ['lior']);
-  for (const c of [shiels, liors]) assert.ok(!ownersOf(c, 'p05').includes('amit') && !ownersOf(c, 'p05').includes('ofir'), `${c.name} 5`);
-  // A client nobody was set for: 5 is Irit's (from the client), as before.
-  assert.ok(!ownersOf(nobodys, 'p05').includes('amit'));
-  // Nothing else moved: the graphics' checks are Ofir's for her client too.
+  for (const c of [amits, ofirs, shiels, liors, nobodys]) {
+    assert.deepEqual(ownersOf(c, 'p05'), ['anna', 'nadia'], `${c.name} 5`);
+    assert.deepEqual(ownersOf(c, 'p06'), ['anna', 'nadia'], `${c.name} 6`);
+    assert.deepEqual(ownersOf(c, 'p08'), ['amit'], `${c.name} 8`);
+  }
+  // The client's editor goes first when she is Anna or Nadia: the reminders and the lateness are hers.
+  const first = (c, id) => { const p = applicableProcesses(c).find((x) => x.id === id); return (typeof p.owners === 'function' ? p.owners(c) : p.owners)[0]; };
+  assert.deepEqual(['p04', 'p06', 'p08'].map((id) => first(ofirs, id)), ['ofir', 'anna', 'amit']);
+  assert.equal(first({ ...ofirs, editor: 'nadia' }, 'p06'), 'nadia');
+  assert.deepEqual(CHAR_PAIR, ['ofir']);
+  assert.deepEqual(answersFor(['anna', 'nadia']), ['anna']);
+  assert.deepEqual(answersFor(['nadia', 'anna']), ['nadia']);
+  assert.deepEqual(answersFor(['ilai', 'irit', 'ofir']), ['ilai', 'irit', 'ofir'], 'other shared steps are as before');
+  // Nothing else moved: the graphics' checks are Ofir's.
   const p07 = applicableProcesses(amits).find((p) => p.id === 'p07');
   assert.deepEqual(p07.items.find((i) => i.key === 'p07.ofir').owners, ['ofir']);
-  // The words: 3 asks for Amit, Ofir or Shiel; 8 names the one who characterizes.
+  // The words: 3 asks for Ofir or Shiel; 8 names Amit.
   const p03 = PROCESSES.find((p) => p.id === 'p03');
-  assert.match(p03.what, /מבצע האפיון \(עמית, אופיר או שיאל\)/);
-  assert.match(p03.ownerNote, /^מבצע האפיון הוא עמית, אופיר או שיאל\./);
-  assert.match(PROCESSES.find((p) => p.id === 'p08').what, /^מבצע האפיון \(עמית או אופיר\) מכין/);
-  // Not Ofir's meeting: his fast ladder does not wait for it.
-  assert.equal(ofirMeetings([{ ...amits, char_at: IL(2026, 11, 16, 10).toISOString() }], () => ({})).length, 0);
+  assert.match(p03.what, /מבצע האפיון \(אופיר או שיאל\)/);
+  assert.match(p03.ownerNote, /^מבצע האפיון הוא אופיר או שיאל\./);
+  assert.match(PROCESSES.find((p) => p.id === 'p08').what, /^עמית מכינה/);
 });
 
-test('her work list: 4 and then 6 of her client; never 6 of Ofir\'s or Shiel\'s', () => {
+test('her work list (v16): 8 of every client, never the meeting (4) or the accesses (6)', () => {
   const checks = {};
   for (const id of ['p01', 'p02', 'p03']) for (const i of PROCESSES.find((p) => p.id === id).items.filter((x) => !x.optional && !x.when)) checks[i.key] = done(i.key, IL(2026, 11, 16, 8));
   const now = IL(2026, 11, 16, 9);
   const at = (c) => ({ ...c, char_at: IL(2026, 11, 16, 8, 30).toISOString() });
   const open = (who, c, ck = checks, t = now) => openItemsFor(who, at(c), ck, clientState(at(c), ck, t), t).map((e) => e.proc.id);
-  assert.ok(open('amit', amits).includes('p04'));
-  // 17.11.2026: Ofir's client's meeting is in her list too (and hers in his); Shiel's is his alone.
-  assert.ok(open('amit', ofirs).includes('p04'));
+  assert.ok(!open('amit', amits).includes('p04'));
   assert.ok(open('ofir', amits).includes('p04'));
-  assert.ok(!open('amit', shiels).includes('p04'));
-  const after = { ...checks, 'p05.got': done('p05.got', IL(2026, 11, 16, 10, 30), 'amit@x') };
-  for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) after[i.key] = done(i.key, IL(2026, 11, 16, 10, 30), 'amit@x');
-  after[CHAR_ENDED] = done(CHAR_ENDED, IL(2026, 11, 16, 10, 30), 'amit@x');
+  const after = { ...checks, 'p05.got': done('p05.got', IL(2026, 11, 16, 10, 30), 'anna@x') };
+  for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) after[i.key] = done(i.key, IL(2026, 11, 16, 10, 30), 'ofir@x');
+  after[CHAR_ENDED] = done(CHAR_ENDED, IL(2026, 11, 16, 10, 30), 'ofir@x');
   const t = IL(2026, 11, 16, 10, 40);
-  assert.ok(open('amit', amits, after, t).includes('p06'));
-  assert.ok(open('amit', amits, after, t).includes('p08'));
-  assert.ok(open('ofir', amits, after, t).includes('p06'));
-  assert.ok(open('amit', ofirs, after, t).includes('p06'));
-  assert.ok(open('amit', ofirs, after, t).includes('p08'));
-  assert.ok(open('amit', shiels, after, t).includes('p06'));
-  assert.ok(open('ofir', shiels, after, t).includes('p06'));
+  for (const c of [amits, ofirs, shiels]) {
+    assert.ok(open('amit', c, after, t).includes('p08'), `${c.name} 8`);
+    assert.ok(!open('amit', c, after, t).includes('p06'), `${c.name} 6`);
+    assert.ok(open('anna', c, after, t).includes('p06'), `${c.name} 6 anna`);
+  }
 });
 
-test('17.11.2026: Ofir\'s client: she sees it and either marks; the reminders and the lateness stay Ofir\'s', () => {
-  // The owner: "the same permission as Ofir in the characterization" (docs/ops.md, section 139).
-  assert.deepEqual(CHAR_PAIR, ['ofir', 'amit']);
-  const late = world(ofirs, IL(2026, 11, 9, 10)); // a week before: the meeting is long late
-  // Her work list has it (the client card's "שלי" and "המשימות שלי" read the same owners).
+test('v16: a client once set to her is Ofir\'s meeting: his list, his reminders, his lateness', () => {
+  const late = world(amits, IL(2026, 11, 9, 10)); // a week before: the meeting is long late
   const env = buildEnv({ ...late, now: IL(2026, 11, 16, 9) });
   const st = env.stateOf(late.client);
-  assert.ok(openItemsFor('amit', late.client, late.checks[late.client.id], st, IL(2026, 11, 16, 9)).some((e) => e.proc.id === 'p04'));
-  // The 19:00 table: the meeting is Ofir's to be late for, not hers (nobody took it).
+  assert.ok(openItemsFor('ofir', late.client, late.checks[late.client.id], st, IL(2026, 11, 16, 9)).some((e) => e.proc.id === 'p04'));
+  assert.ok(!openItemsFor('amit', late.client, late.checks[late.client.id], st, IL(2026, 11, 16, 9)).some((e) => e.proc.id === 'p04'));
   const at19 = IL(2026, 11, 16, 19);
   const e19 = buildEnv({ ...late, now: at19 });
   const sum = daySummary({ clients: e19.clients, checksOf: e19.checksOf, stateOf: e19.stateOf, tasks: [], personOf: e19.personOf, now: at19 });
-  assert.ok(sum.rows.some((r) => r.person === 'ofir'), JSON.stringify(sum.rows));
-  assert.ok(!sum.rows.some((r) => r.person === 'amit'), JSON.stringify(sum.items.map((i) => [i.procId, i.who, i.cid])));
-  // The meeting's reminders: Ofir, as before; she is not rung for his meeting.
-  const rung = allWeek(world(ofirs, IL(2026, 11, 16, 10)), IL(2026, 11, 15, 18), 2);
+  assert.deepEqual(sum.items.find((i) => i.procId === 'p04')?.who, ['ofir']);
+  const rung = allWeek(world(amits, IL(2026, 11, 16, 10)), IL(2026, 11, 15, 18), 2);
   assert.ok(rung.some((r) => r.rule === 'char' && r.person === 'ofir'));
-  assert.ok(!rung.some((r) => r.person === 'amit'), JSON.stringify(rung.filter((r) => r.person === 'amit').map((r) => r.key)));
-  // Once she takes 4 ("אני על זה"), it is hers: in the 19:00 table she is the one late for it (5 and 8 stay Ofir's).
-  const taken = world(ofirs, IL(2026, 11, 9, 10));
-  taken.checks[taken.client.id]['p04.claim'] = { ...done('p04.claim', IL(2026, 11, 9, 9), 'amit@x'), client_id: taken.client.id, note: 'amit' };
-  const t19 = buildEnv({ ...taken, now: at19 });
-  const sum2 = daySummary({ clients: t19.clients, checksOf: t19.checksOf, stateOf: t19.stateOf, tasks: [], personOf: t19.personOf, now: at19 });
-  const late4 = (x) => x.items.find((i) => i.procId === 'p04')?.who;
-  assert.deepEqual(late4(sum), ['ofir']);
-  assert.deepEqual(late4(sum2), ['amit'], JSON.stringify(sum2.items));
-  assert.equal(sum2.rows.find((r) => r.person === 'amit')?.late, 1);
-  // Marks: the writers go by the key, so she marks 4, 5, 6 and 8 of Ofir's client (the database too).
+  assert.ok(!rung.some((r) => r.rule === 'char' && r.person === 'amit'));
+  // Marks: the writers go by the key; she is the office since 14.12.2026, so she still may write them.
   for (const key of ['p04.saved', 'p05.got', 'p06.ok', 'p08.ok']) assert.equal(mayWrite({ person: 'amit', client: ofirs, key }), true, key);
-  // The calendar: she sees Ofir's meetings (and he hers), with the address; never Shiel's.
+  // The calendar: Ofir's meetings are his; she sees none.
   const range = { from: IL(2026, 11, 15), until: IL(2026, 11, 20) };
   const meet = (person, c) => feedEvents({ person, clients: [{ ...c, char_at: IL(2026, 11, 17, 10).toISOString(), address: 'רחוב 1' }], range, now: IL(2026, 11, 16, 9) }).filter((e) => e.kind === 'char');
-  assert.equal(meet('amit', ofirs).length, 1);
-  assert.equal(meet('amit', ofirs)[0].location, 'רחוב 1');
-  assert.match(meet('amit', ofirs)[0].description, /מבצע\/ת האפיון: אופיר/);
   assert.equal(meet('ofir', amits).length, 1);
+  assert.equal(meet('amit', ofirs).length, 0);
   assert.equal(meet('amit', shiels).length, 0);
-  assert.equal(meet('ilai', ofirs).length, 0);
 });
 
-test('the hand-off of 5: to her for her client, never to herself; each record names its person', () => {
+test('the hand-off of 5 (v16): to Anna or Nadia, never to oneself; the old records keep their words', () => {
   const checks = { 'p05.got': done('p05.got', IL(2026, 11, 16, 11)) };
   const offers = (c, from) => handoffsFor(c, checks, 'p05.got', { now: IL(2026, 11, 16, 11, 1), from }).map((o) => [o.person, o.markKey]);
-  assert.deepEqual(offers(amits, 'irit'), [['amit', 'p05.handoff.amit']]);
-  assert.deepEqual(offers(amits, 'amit'), []);
-  assert.deepEqual(offers(ofirs, 'irit'), [['ofir', 'p05.handoff.ofir']]);
-  assert.deepEqual(offers(shiels, 'shiel'), [['ofir', 'p05.handoff.ofir']]);
+  assert.deepEqual(offers(amits, 'irit'), [['anna', 'p05.handoff.anna']]);
+  assert.deepEqual(offers({ ...amits, editor: 'nadia' }, 'irit'), [['nadia', 'p05.handoff.nadia']]);
+  assert.deepEqual(offers(amits, 'anna'), []);
   assert.equal(describeMark('p05.handoff.amit'), 'גישות התקבלו ← עמית');
+  assert.equal(describeMark('p05.handoff.ofir'), 'גישות התקבלו ← אופיר');
   assert.equal(describeMark('p05.handoff.noam'), 'גישות התקבלו ← נעם');
 });
 
-test('the reminders of 6 and 8 go to her for her client; Ofir and Lior still hear what is late', () => {
+test('the reminders of 6 go to Anna or Nadia, 8 to Amit; Ofir and Lior still hear what is late', () => {
   const to = (rule, step, i) => {
     const s = RULES.find((r) => r.id === rule).steps.find((x) => x.id === step);
     return typeof s.to === 'function' ? s.to(i) : s.to;
   };
-  for (const [c, who] of [[amits, 'amit'], [ofirs, 'ofir'], [shiels, 'ofir']]) {
+  for (const [c, who] of [[amits, 'anna'], [ofirs, 'anna'], [{ ...shiels, editor: 'nadia' }, 'nadia']]) {
     const i = { client: c, checker: pagesOwnerOf(c) };
     assert.equal(to('access', 'now', i), who);
     assert.equal(to('access', 'ofir30', i), who);
@@ -223,24 +197,24 @@ test('the reminders of 6 and 8 go to her for her client; Ofir and Lior still hea
     assert.equal(to('accessForm', 'ofir', i), who);
     assert.equal(to('accessClosed', 'ofir', i), who);
   }
-  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'amit' }), 'עברו 30 דקות מקבלת הגישות ועמית עוד לא סימן שבדק.');
+  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'anna' }), 'עברו 30 דקות מקבלת הגישות ואנה עוד לא סימנה שבדקה.');
   assert.deepEqual(LATE_WATCHERS, ['ofir', 'lior']);
-  assert.equal(lateRungOf('p08b', amits), 'amit');
+  assert.equal(lateRungOf('p08b', amits), 'anna'); // 8ב left in v14; its old ring follows the pages' setup
 });
 
-test('after her meeting she is rung: the logins to check and the Highlights\' clock', () => {
+test('after the meeting (v16): Anna is rung for the logins, Amit for the Highlights\' clock', () => {
   const w = world(amits, IL(2026, 11, 16, 10));
   const ck = w.checks[w.client.id];
-  for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) ck[i.key] = { ...done(i.key, IL(2026, 11, 16, 11, 30), 'amit@x'), client_id: w.client.id };
-  ck[CHAR_ENDED] = { ...done(CHAR_ENDED, IL(2026, 11, 16, 11, 30), 'amit@x'), client_id: w.client.id };
+  for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) ck[i.key] = { ...done(i.key, IL(2026, 11, 16, 11, 30), 'ofir@x'), client_id: w.client.id };
+  ck[CHAR_ENDED] = { ...done(CHAR_ENDED, IL(2026, 11, 16, 11, 30), 'ofir@x'), client_id: w.client.id };
   ck['p05.access'] = { ...done('p05.access', IL(2026, 11, 16, 11, 30), 'irit@x'), client_id: w.client.id };
   const at = candidates(buildEnv({ ...w, now: IL(2026, 11, 16, 11, 31) }));
-  assert.ok(at.some((r) => r.rule === 'access' && r.step === 'now' && r.person === 'amit'), JSON.stringify(at.map((r) => r.key)));
+  assert.ok(at.some((r) => r.rule === 'access' && r.step === 'now' && r.person === 'anna'), JSON.stringify(at.map((r) => r.key)));
   assert.ok(at.some((r) => r.rule === 'started' && r.person === 'amit'));
-  assert.ok(!at.some((r) => r.rule === 'access' && r.step === 'now' && r.person === 'ofir'));
-  // Her meeting not marked: she is told, and Irit too (unlike Shiel's).
+  assert.ok(!at.some((r) => r.rule === 'access' && r.person === 'amit'));
+  // The meeting not marked: Ofir is told, and Irit too.
   const late = allWeek(world(amits, IL(2026, 11, 16, 10)), IL(2026, 11, 15, 18), 2);
-  assert.ok(late.some((r) => r.rule === 'char' && r.person === 'amit'), 'she hears of her meeting');
+  assert.ok(late.some((r) => r.rule === 'char' && r.person === 'ofir'));
   assert.ok(late.some((r) => r.rule === 'char' && r.step === 'irit' && r.person === 'irit'));
 });
 
@@ -286,7 +260,9 @@ test('the screens: the meeting\'s form, every client, the Gantt index with Metri
   assert.ok(LINK_MANAGERS.includes('amit'));
   assert.equal(canManageAccessLinks(amit), true);
   assert.equal(seesAccessLinks(amit), true);
-  assert.ok(flowNeeds(amit).includes('metricool'));
+  // v16: connecting Metricool (6) is Anna's and Nadia's; she may still connect when asked.
+  assert.ok(!flowNeeds(amit).includes('metricool'));
+  assert.ok(flowNeeds({ me: 'anna', scope: 'own' }).includes('metricool'));
   assert.ok(METRICOOL_OFFICE.includes('amit'));
   assert.equal(mayCall('brands', { person: 'amit' }), true);
   // Not the money: her menu. The quotes and contracts are hers since 22.11.2026 (tests/amit-quotes.test.mjs).

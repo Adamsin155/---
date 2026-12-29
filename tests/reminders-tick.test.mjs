@@ -16,7 +16,7 @@ import { encryptPayload, b64uEncode, MAX_PAYLOAD } from '../supabase/functions/r
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const KEY = 'B' + 'A'.repeat(86);
-const STAFF = [{ email: 'owner@x', person: null }, { email: 'irit@x', person: 'irit' }, { email: 'lior@x', person: 'lior' }, { email: 'ofir@x', person: 'ofir' }];
+const STAFF = [{ email: 'owner@x', person: null }, { email: 'irit@x', person: 'irit' }, { email: 'lior@x', person: 'lior' }, { email: 'ofir@x', person: 'ofir' }, { email: 'amit@x', person: 'amit' }];
 
 function fakeDb({ clients = [], checks = [], tasks = [], subs = [] } = {}) {
   let clock = new Date();
@@ -34,7 +34,7 @@ function fakeDb({ clients = [], checks = [], tasks = [], subs = [] } = {}) {
       for (const r of rows) {
         const bad = !(r.title.length <= 300) || !(String(r.body ?? '').length <= 2000) || !(r.reason == null || r.reason.length <= 200)
           || !['pending', 'sent', 'queued', 'suppressed', 'failed'].includes(r.status)
-          || !['owner', 'irit', 'lior', 'ofir', 'ilai', 'nirel', 'nadia', 'yariv', 'anna', 'eli'].includes(r.person) || db.refuse(r);
+          || !['owner', 'irit', 'lior', 'ofir', 'ilai', 'nirel', 'nadia', 'yariv', 'anna', 'eli', 'amit'].includes(r.person) || db.refuse(r);
         if (bad) throw Object.assign(new Error('new row violates check constraint'), { code: '23514' });
       }
       const out = [];
@@ -148,8 +148,9 @@ test('first run on old data: nothing late is sent, it is recorded as stale', asy
   // slot): on the first run after a deploy a person gets one such message, never one per item.
   // (Until v12 Lior held 2 too and got his own "עדיין באיחור" about it; his items of 2 left the protocol.)
   // (v13: the group, 2, left the protocol, so what she holds late is 1 alone: its own one-line reminder.)
-  assert.deepEqual(sent.filter((s) => /פיצה/.test(s.payload.title)).map((s) => s.payload.title).sort(), ['עדיין באיחור: פיצה · 1 · הכנת חוזה', 'עוד אין מועד לפגישת האפיון: פיצה'].sort());
-  assert.deepEqual(sent.filter((s) => s.payload.title === 'עדיין באיחור: פיצה · 1 · הכנת חוזה').map((s) => s.endpoint), ['https://push.test/phone']);
+  // (v16, 30.12.2026: the 09:00 reminder is folded into the 08:30 morning message, so a first run at
+  // 10:00 says nothing of what is late; the 14:00 reminder will.)
+  assert.deepEqual(sent.filter((s) => /פיצה/.test(s.payload.title)).map((s) => s.payload.title).sort(), ['עוד אין מועד לפגישת האפיון: פיצה']);
   assert.ok(stats.stale >= 4);
   const today = (r) => r.key === 'meetingDate:c1:p03:d2026-10-05@irit';
   assert.ok(db.log.filter((r) => r.client_id === 'c1' && !today(r)).every((r) => r.status === 'suppressed' && r.reason === 'stale'));
@@ -172,13 +173,13 @@ test('overnight: a deal at 22:00 waits; the 08:30 digest carries it and the 09:0
   assert.ok(stats.digests >= 1); // Irit's (with her pass over the clients, control 33, since 26.10.2026), and Lior's
   const digest = sent.find((s) => s.payload.tag === 'digest:morning:irit:2026-10-05');
   assert.ok(digest, JSON.stringify(sent.map((s) => s.payload.tag)));
-  assert.equal(digest.payload.title, 'תקציר בוקר');
+  assert.equal(digest.payload.title, 'הבוקר שלך: 2 להיום'); // v16: the morning message says its numbers
   // Both steps of the deal are in it, as one line (the latest says it; v13: no 09:10 contract step any more).
   assert.match(digest.payload.body, /^עברו 5 דקות: לילה$/m);
   // Her pass over the clients (33) is due that day too (hers since 26.10.2026); the day's work is
   // the last line, or behind "ועוד" when the digest is full (five lines at most).
   assert.match(digest.payload.body, /^מעבר על הלקוחות \(33\) היום$/m);
-  assert.match(digest.payload.body, /^(היום: לילה \(2\)|ועוד \d נושאים ב״המשימות שלי״)$/m);
+  assert.match(digest.payload.body, /^להיום \(2\):$/m); // v16: the morning message lists today's work
   assert.equal(digest.opts.urgency, 'normal');
   const queued = db.log.find((r) => r.key === 'deal:c1:deal:now@irit');
   assert.deepEqual([queued.status, queued.channel, queued.digest_key], ['sent', 'digest', 'digest:morning:irit:2026-10-05']);
@@ -440,7 +441,7 @@ test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own la
   const c = { ...deal(IL(2026, 9, 1, 10), 'מאחר'), char_at: IL(2026, 10, 6, 10).toISOString() };
   const checks = importKeys('char').map((k) => ({ client_id: 'c1', item_key: k, state: 'done', note: IMPORT_NOTE, at: IL(2026, 9, 1, 9).toISOString() }));
   for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) checks.push({ client_id: 'c1', item_key: i.key, state: 'done', note: null, at: IL(2026, 10, 6, 12).toISOString() });
-  const db = fakeDb({ clients: [c], checks, subs: [{ email: 'ofir@x', endpoint: 'https://push.test/ofir' }, { email: 'lior@x', endpoint: 'https://push.test/lior' }] });
+  const db = fakeDb({ clients: [c], checks, subs: [{ email: 'amit@x', endpoint: 'https://push.test/ofir' }, { email: 'lior@x', endpoint: 'https://push.test/lior' }] }); // v16: the Highlights (8) are Amit's
   const { push, sent } = fakePush();
   // 14:00 the deadlines pass; 14:15 the grace is over. A tick every minute, twice (overlapping).
   for (let t = IL(2026, 10, 6, 14, 10).getTime(); t <= IL(2026, 10, 6, 14, 50).getTime(); t += 6e4) {
@@ -451,11 +452,11 @@ test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own la
   // no row of the rule `late` at all. Ofir's own Highlights (8) rings him as everyone's own
   // lateness does (`lateOwn.own`), in one batch; Lior hears nothing.
   assert.deepEqual(db.log.filter((r) => r.rule === 'late'), []);
-  const own = db.log.filter((r) => r.rule === 'lateOwn' && r.person === 'ofir');
+  const own = db.log.filter((r) => r.rule === 'lateOwn' && r.person === 'amit');
   assert.ok(own.length >= 1 && own.every((r) => r.status === 'sent' && r.channel === 'digest' && r.reason === 'batch'), JSON.stringify(own.map((r) => r.key)));
-  const batches = db.log.filter((r) => r.key.startsWith('digest:late:ofir:'));
+  const batches = db.log.filter((r) => r.key.startsWith('digest:late:amit:'));
   assert.equal(batches.length, 1);
-  assert.equal(sent.filter((s) => s.endpoint === 'https://push.test/ofir' && s.payload.tag === 'digest:late:ofir').length, 1);
+  assert.equal(sent.filter((s) => s.endpoint === 'https://push.test/ofir' && s.payload.tag === 'digest:late:amit').length, 1);
   assert.deepEqual(sent.filter((s) => s.endpoint === 'https://push.test/lior' && /איחור/.test(`${s.payload.title} ${s.payload.body}`)), []);
 });
 

@@ -47,7 +47,7 @@ test('no picker, list or menu offers Noam', () => {
   assert.equal(isFormer('noam'), true);
   assert.equal(isFormer('ofir'), false);
   assert.deepEqual(FORMER_PEOPLE, { noam: 'ofir' });
-  assert.deepEqual(CHARACTERIZERS, ['amit', 'ofir', 'shiel', 'lior']); // Amit since 15.11.2026 (tests/amit.test.mjs)
+  assert.deepEqual(CHARACTERIZERS, ['ofir', 'shiel', 'lior']); // v16: Amit left the list (the pages only)
   assert.equal(DEFAULT_CHARACTERIZER, 'ofir');
   assert.deepEqual(MEET_PEOPLE, CHARACTERIZERS);
   // The characterizer pickers written in the pages: the card's edit form and "קביעת מועד".
@@ -96,15 +96,15 @@ test('the history keeps her name: an old client, an old hand-off, a note to her'
 
 test('the work of an old client still set to her is Ofir\'s', () => {
   assert.equal(characterizerOf(noams), 'ofir');
-  assert.equal(pagesOwnerOf(noams), 'ofir');
+  assert.equal(pagesOwnerOf(noams), 'anna'); // v16: the pages' setup is Anna's and Nadia's
   // (v14: 8ב left, one mark in 8.)
-  for (const id of ['p04', 'p06', 'p08']) assert.deepEqual(ownersOf(noams, id).filter((p) => p !== 'irit'), ['amit', 'ofir'], id); // Amit shares them since 17.11.2026 (CHAR_PAIR)
-  assert.ok(ownersOf(noams, 'p05').includes('ofir'));
+  for (const id of ['p04', 'p06', 'p08']) assert.deepEqual(ownersOf(noams, id).filter((p) => p !== 'irit'), ({ p04: ['ofir'], p06: ['anna', 'nadia'], p08: ['amit'] })[id], id); // v16
+  assert.ok(ownersOf(noams, 'p05').includes('anna'));
   assert.ok(!ownersOf(noams, 'p05').includes('noam'));
-  assert.equal(lateRungOf('p08b', noams), 'ofir');
+  assert.equal(lateRungOf('p08b', noams), 'anna');
   // v14: offered when 5 is complete, by its one mark (p05.got).
   const checks = { 'p05.got': { state: 'done', at: '2026-11-02T09:00:00.000Z', by_email: 'irit@x', note: null } };
-  assert.deepEqual(handoffsFor(noams, checks, 'p05.got', { now: new Date('2026-11-02T09:01:00.000Z'), from: 'irit' }).map((o) => [o.person, o.markKey]), [['ofir', 'p05.handoff.ofir']]);
+  assert.deepEqual(handoffsFor(noams, checks, 'p05.got', { now: new Date('2026-11-02T09:01:00.000Z'), from: 'irit' }).map((o) => [o.person, o.markKey]), [['anna', 'p05.handoff.anna']]);
   // Ofir's fast ladder waits for her old clients' meetings, and for a client with nobody set.
   const meet = (characterizer) => ({ ...base, characterizer, char_at: '2026-11-10T08:00:00.000Z' });
   assert.equal(ofirMeetings([meet('noam'), meet(null), meet('ofir')], () => ({})).length, 3);

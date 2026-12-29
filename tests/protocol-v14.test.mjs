@@ -38,7 +38,7 @@ const base = {
 const done = (at, note = null, by = 'nadia@x') => ({ state: 'done', at: at.toISOString(), note, by_email: by });
 
 test('version 14: each line of the owner\'s list is one item, retired: 14, and applies to no client (rounds, any version)', () => {
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs);
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step, docs/ops.md section 166); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs);
   const items = new Map(PROCESSES.flatMap((p) => p.items.map((i) => [i.key, i])));
   assert.deepEqual(MAPPING.map(([, k]) => k).sort(), RETIRED.filter((k) => /^p2[24]\./.test(k)).sort()); // the editors' list
   for (const [label, key] of MAPPING) {
@@ -147,7 +147,8 @@ test('old marks: all of them done → the process is done; one missing → the o
     const less = { ...all };
     delete less[required[required.length - 1]];
     assert.equal(proc(cz, less, now, pid).complete, false, `${k}: one old mark missing`);
-    assert.ok(openItemsFor('ofir', cz, less, stOf(cz, less, now), now).some((o) => o.item.key === k), `${k} asked of the characterizer`);
+    const asked = pid === 'p08' ? 'amit' : 'anna'; // v16: 5 and 6 Anna's and Nadia's, 8 Amit's
+    assert.ok(openItemsFor(asked, cz, less, stOf(cz, less, now), now).some((o) => o.item.key === k), `${k} asked of ${asked}`);
     assert.equal(proc(cz, { ...base0, [k]: done(at, null, 'noam@x') }, now, pid).complete, true, `${k}: the one mark`);
   }
   // A client of version 7 imported without "אין עוד" (p05.allnets came in version 8): not reopened.
@@ -161,11 +162,11 @@ test('old marks: all of them done → the process is done; one missing → the o
 test('the hand-off of 5 and the reminders of 6 follow the one marks; nothing of 8ב rings', () => {
   const at = IL(2026, 11, 2, 12);
   const cs = { 'p04.ended': done(IL(2026, 11, 2, 11)), 'p05.got': done(at, null, 'irit@x') };
-  assert.deepEqual(handoffsFor(cz, cs, 'p05.got', { now: IL(2026, 11, 2, 12, 1), from: 'irit' }).map((o) => [o.person, o.markKey]), [['ofir', 'p05.handoff.ofir']]); // Noam left on 10.11.2026: her old client is Ofir's
-  const staff = [{ email: 'irit@x', person: 'irit' }, { email: 'ofir@x', person: 'ofir' }, { email: 'lior@x', person: 'lior' }, { email: 'noam@x', person: 'noam' }];
+  assert.deepEqual(handoffsFor(cz, cs, 'p05.got', { now: IL(2026, 11, 2, 12, 1), from: 'irit' }).map((o) => [o.person, o.markKey]), [['anna', 'p05.handoff.anna']]); // v16: the accesses are Anna's and Nadia's
+  const staff = [{ email: 'irit@x', person: 'irit' }, { email: 'ofir@x', person: 'ofir' }, { email: 'lior@x', person: 'lior' }, { email: 'noam@x', person: 'noam' }, { email: 'anna@x', person: 'anna' }];
   const w = (checks) => ({ clients: [cz], checks: { c1: checks }, tasks: [], access: [], reviews: [], statusNotes: [], messages: [], subscriptions: [], staff });
   const rings = (checks, now) => computeReminders({ ...w(checks), now, log: [] }).filter((r) => r.rule === 'access').map((r) => `${r.step}@${r.person}`);
-  assert.deepEqual(rings(cs, at), ['now@ofir']);
+  assert.deepEqual(rings(cs, at), ['now@anna']);
   assert.deepEqual(rings({ ...cs, 'p06.ok': done(IL(2026, 11, 2, 12, 10), null, 'noam@x') }, IL(2026, 11, 2, 12, 30)), [], '6 done: nothing more');
   const all = computeReminders({ ...w({ ...cs, 'p08.done': done(at), 'p08.saved': done(at) }), now: IL(2026, 11, 2, 13), log: [] });
   assert.deepEqual(all.filter((r) => r.rule === 'highlightsUpload'), []);

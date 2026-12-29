@@ -28,7 +28,7 @@ import { dateIL, partsIL, dayKeyIL } from '../app/tz.js';
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
 const itemsOf = (id) => PROCESSES.find((p) => p.id === id).items.filter((i) => !i.optional).map((i) => i.key);
-const STAFF = ['irit', 'lior', 'ofir', 'ilai', 'nadia', 'eli'].map((p) => ({ email: `${p}@x`, person: p })).concat([{ email: 'owner@x', person: null }]);
+const STAFF = ['irit', 'lior', 'ofir', 'ilai', 'nadia', 'eli', 'anna', 'amit'].map((p) => ({ email: `${p}@x`, person: p })).concat([{ email: 'owner@x', person: null }]);
 
 let seq = 0;
 function client(o = {}) {
@@ -100,7 +100,7 @@ test('"ended" starts the clocks of Ilai and Ofir (8) at once, before the full fo
   const ilai = one(at, 'started', 'start', 'ilai');
   assert.match(ilai.body, /הכנת 9 גרפיקות ראשונות עד היום 13:20/);
   assert.match(ilai.body, /פתיחת גאנט שנתי \(בלי זמן קצוב\)/);
-  one(at, 'started', 'start', 'ofir');
+  one(at, 'started', 'start', 'amit'); // v16: the Highlights (8) are Amit's
   none(at.filter((r) => r.person === 'lior'), 'started');
   // "האפיון הסתיים?" does not ring any more once it was tapped.
   none(due(world(c, checks), IL(2026, 10, 6, 12, 15)), 'char', 'end');
@@ -113,17 +113,17 @@ test('"ended" starts the clocks of Ilai and Ofir (8) at once, before the full fo
   none(due(world(c, sent), IL(2026, 10, 6, 12, 45)), 'char', 'irit');
 });
 
-// Process 6 is Ofir's since 28.10.2026 (the owner; it was Ilai's).
+// Process 6 is Anna's and Nadia's since v16 (30.12.2026); Ofir's from 28.10.2026, Ilai's before.
 test('the access given at the end goes straight to Ofir (30 minutes); the vault check closes by itself', () => {
   const c = client({ char_at: IL(2026, 10, 6, 10).toISOString() });
   const ended = IL(2026, 10, 6, 11, 30);
   const v = { address: 'הרצל 1', phone: '03-1234567', has_logo: true, networks: [{ network: 'instagram', status: 'ok' }] };
   const checks = { ...imported('char'), ...done(CHAR_ENDED, ended), ...Object.assign({}, ...endedChecks(v).map((x) => done(x.key, ended, x.note, x.state))) };
-  one(due(world(c, checks), ended), 'access', 'now', 'ofir');
-  // Ofir pressed "האפיון הסתיים" himself: he is not told of the accesses he just gave; his 30 minutes run.
-  const byOfir = { ...checks, 'p05.access': { ...checks['p05.access'], by_email: 'ofir@x' } };
+  one(due(world(c, checks), ended), 'access', 'now', 'anna'); // v16: the accesses are Anna's and Nadia's
+  // Anna marked the accesses herself: she is not told of what she just gave; her 30 minutes run.
+  const byOfir = { ...checks, 'p05.access': { ...checks['p05.access'], by_email: 'anna@x' } };
   none(due(world(c, byOfir), ended), 'access', 'now');
-  one(due(world(c, byOfir), IL(2026, 10, 6, 12)), 'access', 'ofir30', 'ofir');
+  one(due(world(c, byOfir), IL(2026, 10, 6, 12)), 'access', 'ofir30', 'anna');
   none(due(world(c, checks), IL(2026, 10, 6, 12, 5)), 'vault', 'irit');
   // (v13: "הכול בכספת" left the protocol as Irit's item, and with it her "not in the vault" ring.)
   const noVault = { ...imported('char'), ...done(CHAR_ENDED, ended) };

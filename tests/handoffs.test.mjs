@@ -56,15 +56,15 @@ test('who is next at each point', () => {
   const now = '2026-10-29T10:05:00+02:00';
   const when = '2026-10-29T10:00:00+02:00';
   const next = (key, extra = {}) => people(offer(c, { [key]: done(when), ...extra }, key, now));
-  // The accesses go to Ofir (process 6 is his since 28.10.2026, the owner; it was Ilai's).
-  assert.deepEqual(next('p05.got'), ['ofir']);
+  // The accesses go to Anna or Nadia (v16, 30.12.2026; Ofir's from 28.10.2026, Ilai's before).
+  assert.deepEqual(next('p05.got'), ['anna']);
   // Protocol v9: the first 9 graphics go to Ofir's check, and to Irit once he approved.
   assert.deepEqual(next('p07.made'), ['ofir']);
   assert.deepEqual(next('p07.ofir'), ['irit']);
   assert.deepEqual(next('p23.made'), ['ofir']);
   assert.deepEqual(next('p23.ofir'), ['irit']);
   assert.deepEqual(next('p24.notify'), ['ofir']);
-  assert.deepEqual(next('p25.approved'), ['irit', 'lior']);
+  assert.deepEqual(next('p25.approved'), ['irit', 'anna']); // v16: the campaign is Anna's or Nadia's
   assert.deepEqual(next('p27.final'), ['ilai']);
   assert.deepEqual(next('p28.auto'), ['irit']);
   // Until v12 the closing of the shoot day (19) handed the client to Ofir's assignment. Nobody closes
@@ -98,7 +98,7 @@ test('the message: client, what is needed, the due time in Israel time, and the 
   const c = client();
   const [o] = offer(c, { 'p05.got': done('2026-10-20T11:00:00+03:00') }, 'p05.got', '2026-10-20T11:01:00+03:00');
   assert.equal(msg(o, '2026-10-20T11:01:00+03:00'), [
-    'היי אופיר,',
+    'היי אנה,',
     'גישות התקבלו למספרת רון. יש לך 30 דק׳ לבדוק אותן מהכספת במערכת ולסדר את העמודים.',
     'יעד: היום 11:30',
     'כרטיס הלקוח: https://app.astrateg.tech/client.html?id=c-1#p06',
@@ -168,12 +168,12 @@ test('nothing to offer: another item, an unchecked one, a mark, or a message to 
   assert.deepEqual(offer(c, {}, 'p05.got', when), []);
   assert.deepEqual(offer(c, { 'p05.got': { state: 'na', at: when } }, 'p05.got', when), []);
   assert.deepEqual(offer(c, { ...all('p19', when), 'p19.claim': done(when, 'lior') }, 'p19.claim', when), []);
-  assert.deepEqual(offer(c, { 'p05.handoff.ofir': done(when) }, 'p05.handoff.ofir', when), []);
-  // Ofir took the accesses himself (he runs the characterization): no message to himself.
-  assert.deepEqual(offer(c, { 'p05.got': done(when) }, 'p05.got', when, { from: 'ofir' }), []);
-  assert.deepEqual(people(offer(c, { 'p05.got': done(when) }, 'p05.got', when, { from: 'irit' })), ['ofir']);
+  assert.deepEqual(offer(c, { 'p05.handoff.anna': done(when) }, 'p05.handoff.anna', when), []);
+  // Anna took the accesses herself: no message to herself.
+  assert.deepEqual(offer(c, { 'p05.got': done(when) }, 'p05.got', when, { from: 'anna' }), []);
+  assert.deepEqual(people(offer(c, { 'p05.got': done(when) }, 'p05.got', when, { from: 'irit' })), ['anna']);
   assert.deepEqual(offer(c, { 'p28.auto': done(when) }, 'p28.auto', when, { from: 'irit' }), []);
-  assert.deepEqual(people(offer(c, { 'p25.approved': done(when) }, 'p25.approved', when, { from: 'lior' })), ['irit']);
+  assert.deepEqual(people(offer(c, { 'p25.approved': done(when) }, 'p25.approved', when, { from: 'anna' })), ['irit']);
   assert.deepEqual(offer(c, { 'p05.got': done(when) }, 'nonsense', when), []);
 });
 
@@ -183,9 +183,9 @@ test('the card\'s "העברות" line: what went to whom, and whether WhatsApp w
   const checks = { 'p05.got': done('2026-10-20T11:00:00+03:00') };
   const line = (ch, id) => { const s = clientState(c, ch, now); return handoffsOf(c, ch, s, s.states.find((x) => x.proc.id === id), now); };
   const [o] = line(checks, 'p05');
-  assert.deepEqual([o.person, o.done, o.sent, o.triggerKey], ['ofir', true, null, 'p05.got']);
+  assert.deepEqual([o.person, o.done, o.sent, o.triggerKey], ['anna', true, null, 'p05.got']);
   assert.deepEqual(line(checks, 'p06'), []);
-  const sent = { ...checks, 'p05.handoff.ofir': done('2026-10-20T11:02:00+03:00') };
+  const sent = { ...checks, 'p05.handoff.anna': done('2026-10-20T11:02:00+03:00') };
   assert.equal(line(sent, 'p05')[0].sent.at, '2026-10-20T11:02:00+03:00');
   // (The one process trigger, 19's closing of the shoot day, left with v12: no card shows it.)
   assert.equal(clientState(c, all('p19', '2026-10-08T19:00:00+03:00'), now).states.find((x) => x.proc.id === 'p19'), undefined);
@@ -232,11 +232,11 @@ test('closed clients and finished work: nothing to hand over', () => {
     assert.deepEqual(line(c, finished, 'p05'), [], status);
     assert.deepEqual(line(c, finished, 'p07'), [], status);
     // What was opened in WhatsApp stays as a record, without a button.
-    const sent = { ...finished, 'p05.handoff.ofir': done(when, 'ofir') };
-    assert.deepEqual(line(c, sent, 'p05').map((o) => [o.markKey, o.live]), [['p05.handoff.ofir', false]], status);
+    const sent = { ...finished, 'p05.handoff.anna': done(when, 'anna') };
+    assert.deepEqual(line(c, sent, 'p05').map((o) => [o.markKey, o.live]), [['p05.handoff.anna', false]], status);
   }
   const c = client({ status: 'ending' });
-  assert.deepEqual(people(offer(c, { 'p05.got': done(when) }, 'p05.got', when)), ['ofir'], 'a client in its last month is still in work');
+  assert.deepEqual(people(offer(c, { 'p05.got': done(when) }, 'p05.got', when)), ['anna'], 'a client in its last month is still in work');
   // The next person already did their part: Ofir checked the access (6), Irit sent
   // the graphics (7), the editor was assigned (22א), the gantt went out (29).
   const active = client();
@@ -253,9 +253,9 @@ test('closed clients and finished work: nothing to hand over', () => {
   assert.deepEqual(line(r, { 'r2.p28.auto': done(when), 'r2.p29.sent': done(when) }, 'r2-p28'), [], 'a round\'s own items');
   assert.deepEqual(line(r, { 'r2.p28.auto': done(when), 'p29.sent': done(when) }, 'r2-p28').length, 1, 'not the first round\'s');
   // Still open: the line offers it, with a button.
-  assert.deepEqual(line(active, { 'p05.got': done(when) }, 'p05').map((o) => [o.person, o.live]), [['ofir', true]]);
+  assert.deepEqual(line(active, { 'p05.got': done(when) }, 'p05').map((o) => [o.person, o.live]), [['anna', true]]);
   // Undone after WhatsApp was opened: the record stays, the button goes.
-  assert.deepEqual(line(active, { 'p05.handoff.ofir': done(when, 'ofir') }, 'p05').map((o) => [o.done, o.live]), [[false, false]]);
+  assert.deepEqual(line(active, { 'p05.handoff.anna': done(when, 'anna') }, 'p05').map((o) => [o.done, o.live]), [[false, false]]);
 });
 
 test('an offer stands while its check does', () => {

@@ -106,7 +106,7 @@ test('1. who: the employee who marked the wait; the owner\'s mark goes to the pr
 });
 
 test("2. version 11: 'כל הרשתות חוברו ל־Metricool' is Ofir's, right after he took the accesses; Ilai no longer has it", () => {
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 12 since 3.11.2026 (Lior's four things), 13 since 9.11.2026
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step, docs/ops.md section 166); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 12 since 3.11.2026 (Lior's four things), 13 since 9.11.2026
   const v11 = PROTOCOL_HISTORY.find((v) => v.version === 11);
   assert.equal(v11.version, 11);
   assert.equal(v11.items, undefined, 'nothing added: the same key, another owner');
@@ -116,9 +116,9 @@ test("2. version 11: 'כל הרשתות חוברו ל־Metricool' is Ofir's, rig
   const p06 = PROCESSES.find((p) => p.id === 'p06');
   // Since 1.11.2026 the client's characterizer's: Ofir for a client he characterizes (tests/noam.test.mjs).
   const ofirs = { characterizer: 'ofir' };
-  assert.deepEqual((p06.items.find((i) => i.key === 'p06.metricool').owners ?? p06.owners)(ofirs), ['ofir', 'amit']); // Amit shares 6 since 17.11.2026 (CHAR_PAIR)
+  assert.deepEqual((p06.items.find((i) => i.key === 'p06.metricool').owners ?? p06.owners)(ofirs), ['anna', 'nadia']); // v16: Anna's and Nadia's
   // Since 28.10.2026 the rest of 6 is Ofir's too (the owner; tests/p06-ofir.test.mjs).
-  assert.deepEqual(p06.owners(ofirs), ['ofir', 'amit']);
+  assert.deepEqual(p06.owners(ofirs), ['anna', 'nadia']);
   // Ofir took the accesses at the characterization (Monday 5.10 12:30): the item is on his list, not on Ilai's.
   const w = world();
   const c = afterMeeting(w, { name: 'גמא' });
@@ -127,7 +127,7 @@ test("2. version 11: 'כל הרשתות חוברו ל־Metricool' is Ofir's, rig
   const st = clientState(c, w.checks[c.id], now);
   const open = (who) => openItemsFor(who, c, w.checks[c.id], st, now).map((e) => e.item.key);
   // v14 (Ofir: "לאחד"): Metricool is part of 6's one mark, p06.ok.
-  assert.ok(open('ofir').includes('p06.ok'));
+  assert.ok(open('anna').includes('p06.ok')); // v16: Anna's
   assert.ok(!open('ilai').includes('p06.ok'));
   // Its deadline is 6's: 30 minutes from the accesses.
   assert.equal(hhmm(st.states.find((s) => s.proc.id === 'p06').dueAt), '5.10 13:00');

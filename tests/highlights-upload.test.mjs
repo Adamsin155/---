@@ -57,14 +57,14 @@ test('8ב in the protocol: right after 8, Ofir\'s, in "אפיון", one new key,
   assert.equal(PROCESSES[i - 1].id, 'p08');
   assert.deepEqual([p.num, p.title, p.phase], ['8ב', 'העלאת ה־Highlights לרשתות', 'parallel']);
   // Since 1.11.2026 the client's characterizer's: Ofir or Noam, Noam when none was set, Ofir when Lior ran the meeting.
-  assert.deepEqual(['ofir', 'noam', null, 'lior'].map((characterizer) => p.owners({ characterizer })), [['ofir', 'amit'], ['ofir', 'amit'], ['ofir', 'amit'], ['ofir', 'amit']]); // Amit shares it since 17.11.2026 (CHAR_PAIR)
+  assert.deepEqual(['ofir', 'noam', null, 'lior'].map((characterizer) => p.owners), [['amit'], ['amit'], ['amit'], ['amit']]); // v16: Amit's, as 8
   assert.deepEqual(p.items.map((x) => [x.key, x.label, !!x.optional]), [['p08b.posted', 'ה־Highlights הועלו לעמודי הלקוח ברשתות', false]]);
   assert.equal(p.what, 'אחרי שה־Highlights מוכנים, אופיר מעלה אותם לעמודי הלקוח ומסמן. חצי שעה מרגע שהוכנו.');
   assert.deepEqual([p.start, p.due], [{ from: 'p08' }, { from: 'p08', minutes: 30 }]);
   assert.equal(onOfficeTime(p.due), true, '30 office minutes');
   const char = STATIONS.find((s) => s.key === 'char').procs;
   assert.equal(char[char.indexOf('p08') + 1], 'p08b');
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026 (docs/ops.md section 119); 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (Ofir connects to Metricool); this feature itself did not move it
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step, docs/ops.md section 166); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026 (docs/ops.md section 119); 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (Ofir connects to Metricool); this feature itself did not move it
   assert.equal(itemSince('p08b.posted'), 7);
   assert.deepEqual(PROTOCOL_HISTORY.find((v) => v.version === 7).items, ['p08b.posted']);
 });
@@ -82,7 +82,7 @@ test('v14: 8ב left; one mark in 8 (p08.ok), passed by the old three; nothing of
   const c = inChar(w);
   const now = IL(2026, 10, 5, 12);
   assert.equal(state(w, c, now), undefined, '8ב applies to nobody');
-  assert.deepEqual(openItemsFor('ofir', c, w.checks[c.id], clientState(c, w.checks[c.id], now), now).filter((o) => /^p08/.test(o.item.key)).map((o) => o.item.key), ['p08.ok']);
+  assert.deepEqual(openItemsFor('amit', c, w.checks[c.id], clientState(c, w.checks[c.id], now), now).filter((o) => /^p08/.test(o.item.key)).map((o) => o.item.key), ['p08.ok']);
   // The old two of 8 done: 8 stays open until the upload too (p08b.posted, or the one mark).
   marks(w, c, ['p08.done', 'p08.saved'], IL(2026, 10, 5, 12));
   const s8 = (at) => clientState(c, w.checks[c.id], at).states.find((s) => s.proc.id === 'p08');

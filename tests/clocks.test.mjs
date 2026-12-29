@@ -127,7 +127,7 @@ test('deadlines within the hour join the bar; end-of-day deadlines and waits do 
   assert.equal(soon('ofir', '2026-10-05T11:00:00+03:00').filter((x) => x.proc.id === 'p04').length, 1); // 60
   const list = soon('ofir', '2026-10-05T11:05:00+03:00');
   const p04 = list.find((x) => x.proc.id === 'p04');
-  assert.deepEqual([iso(p04.deadline), p04.state, p04.remaining, p04.office, p04.people, p04.what], [iso(at('2026-10-05T12:00:00+03:00')), 'running', 55 * 6e4, false, ['ofir', 'amit'], 'ביצוע פגישת אפיון']); // Amit shares 4 since 17.11.2026 (CHAR_PAIR)
+  assert.deepEqual([iso(p04.deadline), p04.state, p04.remaining, p04.office, p04.people, p04.what], [iso(at('2026-10-05T12:00:00+03:00')), 'running', 55 * 6e4, false, ['ofir'], 'ביצוע פגישת אפיון']); // v16: 4 is Ofir's only (CHAR_PAIR)
   assert.ok(list.every((x) => x.people.includes('ofir')));
   assert.equal(soon('ilai', '2026-10-05T11:05:00+03:00').length, 0);
   // Ran out at 12:00: an hour in the bar, then only in "overdue".
@@ -141,13 +141,13 @@ test('deadlines within the hour join the bar; end-of-day deadlines and waits do 
 });
 
 test('an office-time deadline within the hour is stopped before 09:00', () => {
-  // Access arrived at 17:50: Ofir's 30 office minutes end Tuesday 09:20 (process 6 is his since
+  // Access arrived at 17:50: Ofir's 30 office minutes end Tuesday 09:20 (process 6 is his since v16: Anna's and Nadia's.
   // 28.10.2026; Ilai's until then, who has no clock of it any more).
   const c = { ...mid, id: 'd', char_at: '2026-10-05T10:00:00+03:00' };
   const checks = { ...early, ...done(['p05.access'], '2026-10-05T17:50:00+03:00') };
-  assert.equal(clocks('ofir', c, checks, '2026-10-05T17:55:00+03:00', 'soon').filter((x) => x.proc.id === 'p06').length, 0);
+  assert.equal(clocks('anna', c, checks, '2026-10-05T17:55:00+03:00', 'soon').filter((x) => x.proc.id === 'p06').length, 0);
   assert.equal(clocks('ilai', c, checks, '2026-10-06T08:30:00+03:00', 'soon').filter((x) => x.proc.id === 'p06').length, 0);
-  const p06 = clocks('ofir', c, checks, '2026-10-06T08:30:00+03:00', 'soon').find((x) => x.proc.id === 'p06');
+  const p06 = clocks('anna', c, checks, '2026-10-06T08:30:00+03:00', 'soon').find((x) => x.proc.id === 'p06');
   assert.deepEqual([iso(p06.deadline), p06.office, p06.paused, p06.remaining, iso(p06.resumeAt)],
     [iso(at('2026-10-06T09:20:00+03:00')), true, true, 20 * 6e4, iso(at('2026-10-06T09:00:00+03:00'))]);
 });

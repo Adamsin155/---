@@ -133,12 +133,13 @@ test('each new step rings Irit when it opens, and from its deadline it is on the
   const late = due(w, IL(2026, 10, 5, 12, 45)).filter((r) => / 5ב · /.test(r.title));
   assert.deepEqual(late.filter((r) => r.rule === 'lateOwn').map((r) => `${r.step}@${r.person}:${r.level}`), ['own@irit:ring']);
   assert.deepEqual(late.filter((r) => r.rule === 'late').map((r) => r.person).sort(), []);
-  // And the reminder of the next morning, until it is marked.
-  const nine = due(w, IL(2026, 10, 6, 9, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit');
+  // And the reminder of the next day, until it is marked (v16: the 09:00 nag is in the 08:30 morning message; 14:00 stays).
+  assert.equal(due(w, IL(2026, 10, 6, 9, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit').length, 0);
+  const nine = due(w, IL(2026, 10, 6, 14, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit');
   assert.equal(nine.length, 1);
   assert.match(`${nine[0].title} ${nine[0].body}`, /5ב · קישור ללקוח למילוי פרטי הכניסה לרשתות/);
-  mark(w, c, 'p05b.sent', IL(2026, 10, 6, 9, 30));
-  assert.ok(!due(w, IL(2026, 10, 6, 14, 0)).some((r) => /5ב/.test(`${r.title} ${r.body}`)));
+  mark(w, c, 'p05b.sent', IL(2026, 10, 6, 14, 30));
+  assert.ok(!due(w, IL(2026, 10, 7, 14, 0)).some((r) => /5ב/.test(`${r.title} ${r.body}`)));
   // The status link (7א) left the protocol in v13: no ring when Ofir approved the graphics, and never late.
   mark(w, c, 'p07.made', IL(2026, 10, 6, 9, 55));
   assert.deepEqual(of(due(w, IL(2026, 10, 6, 9, 56)), 'clientLink'), [], 'not while they are with Ofir');
@@ -157,8 +158,9 @@ test('process 5 does not close on one network: it asks, names what was saved, an
   const p5 = proc(w, c, 'p05', noon);
   assert.equal(p5.complete, false);
   // v14 (Ofir: "לאחד"): no separate "אין עוד": he has the one mark of 5 (p05.got); the old marks, all of them, pass it.
-  assert.ok(mine(w, c, 'ofir', noon).includes('p05.got'), 'whoever took the access has the one mark');
-  assert.ok(!mine(w, c, 'ofir', noon).includes('p05.allnets'));
+  // v16: the accesses are Anna's and Nadia's.
+  assert.ok(mine(w, c, 'anna', noon).includes('p05.got'), 'whoever took the access has the one mark');
+  assert.ok(!mine(w, c, 'anna', noon).includes('p05.allnets'));
   assert.equal(accessGapQuestion(w.checks[c.id]['p05.access']), 'נשמרה גישה ל־Instagram בלבד. יש עוד רשתות?');
   assert.equal(accessGapQuestion({ note: 'מהלקוח, בטופס פרטי הכניסה: Instagram, Facebook' }), 'נשמרה גישה ל־Instagram, Facebook. יש עוד רשתות?');
   assert.equal(accessGapQuestion({ note: null }), 'יש ללקוח עוד רשתות שחסרה להן גישה?');

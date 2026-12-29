@@ -77,17 +77,18 @@ test('the people: Shiel on the team, an own screen, a characterizer Irit can pic
   assert.equal(isSilent('noam'), false);
 });
 
-test('the owners: the meeting (4) and the logins (5) are his; the pages and the Highlights (6, 8, 8ב) are Ofir\'s', () => {
+test('the owners (v16, 30.12.2026): the meeting (4) is his; the logins and the pages (5, 6) Anna\'s and Nadia\'s; the Highlights (8) Amit\'s', () => {
   assert.equal(characterizerOf(shiels), 'shiel');
-  assert.equal(pagesOwnerOf(shiels), 'ofir');
+  assert.equal(pagesOwnerOf(shiels), 'anna');
   assert.deepEqual(ownersOf(shiels, 'p04').filter((p) => p !== 'irit'), ['shiel']);
-  assert.ok(ownersOf(shiels, 'p05').includes('shiel'));
-  for (const id of ['p06', 'p08']) assert.deepEqual(ownersOf(shiels, id), ['amit', 'ofir'], id); // Amit shares Ofir's since 17.11.2026 (CHAR_PAIR) // (v14: 8ב left, one mark in 8)
-  assert.equal(lateRungOf('p08b', shiels), 'ofir');
-  // Everyone else's client: Ofir's.
-  assert.equal(pagesOwnerOf(noams), 'ofir');
-  assert.equal(pagesOwnerOf({ characterizer: 'lior' }), 'ofir');
-  assert.equal(pagesOwnerOf({ characterizer: 'ofir' }), 'ofir');
+  assert.deepEqual(ownersOf(shiels, 'p05'), ['anna', 'nadia']);
+  assert.deepEqual(ownersOf(shiels, 'p06'), ['anna', 'nadia']);
+  assert.deepEqual(ownersOf(shiels, 'p08'), ['amit']); // (v14: 8ב left, one mark in 8)
+  assert.equal(lateRungOf('p08b', shiels), 'anna');
+  // Everyone's client: the same.
+  assert.equal(pagesOwnerOf(noams), 'anna');
+  assert.equal(pagesOwnerOf({ characterizer: 'lior' }), 'anna');
+  assert.equal(pagesOwnerOf({ characterizer: 'ofir', editor: 'nadia' }), 'nadia');
   // Not Ofir's meeting: his fast ladder does not wait for it.
   assert.equal(ofirMeetings([{ ...shiels, char_at: IL(2026, 11, 2, 10).toISOString() }], () => ({})).length, 0);
   // His list: process 4 of his client; never 6.
@@ -100,12 +101,12 @@ test('the owners: the meeting (4) and the logins (5) are his; the pages and the 
   assert.ok(!mine.includes('p06'));
 });
 
-test('the hand-off of 5: to Ofir, also when Shiel marked it', () => {
+test('the hand-off of 5: to Anna (v16), also when Shiel marked it', () => {
   // v14: offered when 5 is complete, by its one mark (p05.got).
   const checks = { 'p05.got': done('p05.got', IL(2026, 11, 2, 11), 'shiel@x') };
   const offers = (from) => handoffsFor(shiels, checks, 'p05.got', { now: IL(2026, 11, 2, 11, 1), from }).map((o) => [o.person, o.markKey]);
-  assert.deepEqual(offers('shiel'), [['ofir', 'p05.handoff.ofir']]);
-  assert.deepEqual(offers('irit'), [['ofir', 'p05.handoff.ofir']]);
+  assert.deepEqual(offers('shiel'), [['anna', 'p05.handoff.anna']]);
+  assert.deepEqual(offers('irit'), [['anna', 'p05.handoff.anna']]);
 });
 
 test('no reminder reaches Shiel, and nobody is told instead that his meeting is not marked', () => {
@@ -122,7 +123,7 @@ test('no reminder reaches Shiel, and nobody is told instead that his meeting is 
   assert.ok(n.some((r) => r.rule === 'char' && r.step === 'irit' && r.person === 'irit'));
 });
 
-test('after his meeting the work goes on to Ofir: the access to check and the Highlights\' clock', () => {
+test('after his meeting the work goes on: the access to check to Anna, the Highlights\' clock to Amit (v16)', () => {
   const meeting = IL(2026, 11, 8, 10);
   const w = world(shiels, meeting);
   const ck = w.checks[w.client.id];
@@ -130,8 +131,8 @@ test('after his meeting the work goes on to Ofir: the access to check and the Hi
   ck[CHAR_ENDED] = { ...done(CHAR_ENDED, IL(2026, 11, 8, 11, 30), 'shiel@x'), client_id: w.client.id };
   ck['p05.access'] = { ...done('p05.access', IL(2026, 11, 8, 11, 30), 'shiel@x'), client_id: w.client.id };
   const at = candidates(buildEnv({ ...w, now: IL(2026, 11, 8, 11, 31) }));
-  assert.ok(at.some((r) => r.rule === 'access' && r.step === 'now' && r.person === 'ofir'), JSON.stringify(at.map((r) => r.key)));
-  assert.ok(at.some((r) => r.rule === 'started' && r.person === 'ofir'));
+  assert.ok(at.some((r) => r.rule === 'access' && r.step === 'now' && r.person === 'anna'), JSON.stringify(at.map((r) => r.key)));
+  assert.ok(at.some((r) => r.rule === 'started' && r.person === 'amit'));
   assert.deepEqual(at.filter((r) => r.person === 'shiel'), []);
 });
 
@@ -180,9 +181,10 @@ test('the screens: the meeting\'s form and every client; not the Gantt, Metricoo
   assert.equal(canManageAccessLinks({ me: 'shiel', scope: 'own' }), false);
 });
 
-test('who writes: Shiel the items of 4 and 5; not 6, 8 or the office\'s', () => {
-  for (const key of ['p04.address', 'p04.saved', 'p05.got', 'p05.access', 'p05.logo']) assert.equal(mayWrite({ person: 'shiel', client: shiels, key }), true, key);
-  for (const key of ['p06.ok', 'p08.ok', 'p06.verified', 'p08.done', 'p08b.posted', 'p04.followup', 'p07.made', 'p22a.assigned']) assert.equal(mayWrite({ person: 'shiel', client: shiels, key }), false, key);
+test('who writes: Shiel the items of 4 and the meeting\'s marks of 5; not 5\'s one mark (v16), 6, 8 or the office\'s', () => {
+  for (const key of ['p04.address', 'p04.saved', 'p05.access', 'p05.logo', 'p05.colors', 'p05.photos', 'p05.videos']) assert.equal(mayWrite({ person: 'shiel', client: shiels, key }), true, key);
+  // v16: p05.got is Anna's and Nadia's; the meeting's own marks above still pass 5 when all are in.
+  for (const key of ['p05.got', 'p06.ok', 'p08.ok', 'p06.verified', 'p08.done', 'p08b.posted', 'p04.followup', 'p07.made', 'p22a.assigned']) assert.equal(mayWrite({ person: 'shiel', client: shiels, key }), false, key);
   // 17.11.2026: the end of his meeting and the vault mark the same tap writes (docs/ops.md, section 139).
   for (const key of ['p04.ended', 'p05.vault']) assert.equal(mayWrite({ person: 'shiel', client: shiels, key }), true, key);
   assert.equal(mayWrite({ person: 'shiel', client: shiels, key: 'p04.saved', note: 'ייבוא' }), false, 'no imported history');

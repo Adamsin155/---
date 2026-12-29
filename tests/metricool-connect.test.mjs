@@ -174,5 +174,5 @@ test('the migration as the deploy tool reads it: nothing is removed, and it can 
 });
 
 test('the protocol did not change: the card is not a protocol item', () => {
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026 (what the staff marked "מיותר" left, docs/ops.md section 119); 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (Ofir connects to Metricool: an item's owner, not this card); this feature itself did not move it
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step, docs/ops.md section 166); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026 (what the staff marked "מיותר" left, docs/ops.md section 119); 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (Ofir connects to Metricool: an item's owner, not this card); this feature itself did not move it
 });

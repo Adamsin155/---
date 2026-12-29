@@ -130,22 +130,23 @@ test('shoot type decides which shoot-day processes apply (v12: none of Lior\'s, 
 
 test('characterizer decides who takes the network access; no logo adds a logo task', () => {
   const p5 = (c) => applicableProcesses(c).find((p) => p.id === 'p05');
-  assert.deepEqual(p5({ characterizer: 'ofir' }).owners, ['ofir', 'amit']); // Amit shares it since 17.11.2026 (CHAR_PAIR)
-  assert.deepEqual(p5({}).owners, ['irit']); // no characterizer set: Irit takes the access from the client
-  assert.deepEqual(p5({ characterizer: 'lior' }).owners, ['lior']);
-  assert.deepEqual(p5({ characterizer: 'noam' }).owners, ['ofir', 'amit']); // Noam left on 10.11.2026: her old clients are Ofir's
+  // v16 (30.12.2026): the accesses are Anna's and Nadia's whoever ran the meeting.
+  assert.deepEqual(p5({ characterizer: 'ofir' }).owners, ['anna', 'nadia']);
+  assert.deepEqual(p5({}).owners, ['anna', 'nadia']);
+  assert.deepEqual(p5({ characterizer: 'lior' }).owners, ['anna', 'nadia']);
+  assert.deepEqual(p5({ characterizer: 'noam', editor: 'nadia' }).owners, ['nadia', 'anna']);
   const p6 = applicableProcesses({}).find((p) => p.id === 'p06');
   assert.equal(p6.items.find((i) => i.key === 'p06.recovered'), undefined); // v12: the broken logins left Lior, to nobody
-  // The whole of 6 is Ofir's since 28.10.2026 (the owner), new networks too.
+  // The whole of 6 is Anna's and Nadia's since v16 (Ofir's from 28.10.2026), new networks too; 4 is Ofir's only.
   // Ofir's whoever ran the meeting (Noam's too from 1.11 until she left on 10.11.2026).
   // v14 (Ofir: "לאחד"): 6 is one mark, p06.ok.
   assert.deepEqual(p6.items.map((i) => i.key), ['p06.ok']);
-  assert.deepEqual(p6.items[0].owners, ['ofir', 'amit']);
-  assert.deepEqual(applicableProcesses({ characterizer: 'ofir' }).find((p) => p.id === 'p06').items[0].owners, ['ofir', 'amit']);
-  assert.deepEqual(applicableProcesses({ characterizer: 'lior' }).find((p) => p.id === 'p06').items[0].owners, ['ofir', 'amit']);
+  assert.deepEqual(p6.items[0].owners, ['anna', 'nadia']);
+  assert.deepEqual(applicableProcesses({ characterizer: 'ofir' }).find((p) => p.id === 'p06').items[0].owners, ['anna', 'nadia']);
+  assert.deepEqual(applicableProcesses({ characterizer: 'lior' }).find((p) => p.id === 'p06').items[0].owners, ['anna', 'nadia']);
   assert.deepEqual(applicableProcesses({ characterizer: 'lior' }).find((p) => p.id === 'p04').owners, ['lior']);
-  assert.deepEqual(applicableProcesses({}).find((p) => p.id === 'p04').owners, ['ofir', 'amit']); // Ofir characterizes by default (Noam 1.11 to 10.11.2026)
-  assert.deepEqual(applicableProcesses({ characterizer: 'ofir' }).find((p) => p.id === 'p04').owners, ['ofir', 'amit']);
+  assert.deepEqual(applicableProcesses({}).find((p) => p.id === 'p04').owners, ['ofir']); // Ofir characterizes by default (Noam 1.11 to 10.11.2026)
+  assert.deepEqual(applicableProcesses({ characterizer: 'ofir' }).find((p) => p.id === 'p04').owners, ['ofir']);
   assert.ok(p5({ has_logo: false }).items.some((i) => i.key === 'p05.newlogo' && i.owners[0] === 'ilai'));
   assert.ok(!p5({ has_logo: true }).items.some((i) => i.key === 'p05.newlogo'));
 });
@@ -241,10 +242,11 @@ test('open items per person follow owners and readiness', () => {
   const s = clientState(c, {}, now);
   const irit = openItemsFor('irit', c, {}, s, now);
   assert.ok(irit.some((x) => x.item.key === 'p01.signed'));
-  assert.ok(!irit.some((x) => x.item.key === 'p05.got')); // Lior characterizes, so he takes the access (v14: 5 is one mark)
+  assert.ok(!irit.some((x) => x.item.key === 'p05.got')); // v16: the accesses are Anna's and Nadia's (v14: 5 is one mark)
   const lior = openItemsFor('lior', c, {}, s, now);
   assert.ok(lior.some((x) => x.item.key === 'p04.address'));
-  assert.ok(lior.some((x) => x.item.key === 'p05.got'));
+  assert.ok(!lior.some((x) => x.item.key === 'p05.got'));
+  assert.ok(openItemsFor('anna', c, {}, s, now).some((x) => x.item.key === 'p05.got'));
   assert.ok(!lior.some((x) => x.item.key === 'p17.place')); // shoot not scheduled yet
   assert.ok(!openItemsFor('ofir', c, {}, s, now).some((x) => x.item.key === 'p04.address'));
 });
@@ -478,12 +480,13 @@ test('role views: coming shoot days, "my clients", items of a taken shared proce
   const noShoot = { ...c, shoot_at: null };
   assert.equal(involves('eli', noShoot, {}, clientState(noShoot, {}, now), now), false);
   // Editors: the client is theirs once assigned, not before.
-  assert.equal(involves('nadia', c, {}, st, now), false);
-  const edited = { ...c, editor: 'nadia' };
-  assert.equal(involves('nadia', edited, {}, clientState(edited, {}, now), now), true);
-  assert.equal(involves('yariv', edited, {}, clientState(edited, {}, now), now), false);
+  // (v16: Anna and Nadia share the accesses (5, 6) of every client, so Yariv is the example.)
+  assert.equal(involves('yariv', c, {}, st, now), false);
+  const edited = { ...c, editor: 'yariv' };
+  assert.equal(involves('yariv', edited, {}, clientState(edited, {}, now), now), true);
+  assert.equal(involves('nirel', edited, {}, clientState(edited, {}, now), now), false);
   const cancelled = { ...edited, status: 'cancelled' };
-  assert.equal(involves('nadia', cancelled, {}, clientState(cancelled, {}, now), now), false);
+  assert.equal(involves('yariv', cancelled, {}, clientState(cancelled, {}, now), now), false);
   // Ilai works on a client whose processes of his have started, until his items there are done.
   assert.equal(involves('ilai', c, {}, st, now), true);
   const ilaiKeys = st.states.filter((s) => s.ready || s.startAt).flatMap((s) => itemsOf('ilai', s)).filter((i) => !i.optional).map((i) => i.key);

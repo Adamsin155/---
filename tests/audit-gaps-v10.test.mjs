@@ -187,7 +187,7 @@ test('11. the access check (6): when its 30 minutes pass Ofir is rung himself, a
   for (const k of PROCESSES.find((p) => p.id === 'p06').items.map((i) => i.key)) delete w.checks[c.id][k];
   mark(w, c, 'p05.access', IL(2026, 10, 5, 12, 30)); // a real mark, not history
   const rows = walk(w, IL(2026, 10, 5, 12, 30), IL(2026, 10, 5, 13, 40));
-  assert.deepEqual(of(rows, 'access'), ['5.10 12:30 now@ofir', '5.10 13:00 ofir30@ofir', '5.10 13:00 lior@lior']);
+  assert.deepEqual(of(rows, 'access'), ['5.10 12:30 now@anna', '5.10 13:00 ofir30@anna', '5.10 13:00 lior@lior']);
   const own = rows.find((r) => r.step === 'ofir30');
   assert.deepEqual([own.level, own.title], ['ring', 'באיחור: לבדוק את הגישות של אלפא']);
   assert.match(own.body, /עברו 30 דקות מקבלת הגישות.*ליאור קיבל הודעה/);
@@ -215,6 +215,7 @@ test('11. the access check (6): when its 30 minutes pass Ofir is rung himself, a
   delete w5.checks[c5.id]['p05.got']; // v14: 5's one mark is an event of its own; here only the imported access
   mark(w5, c5, 'p05.access', IL(2026, 10, 5, 12, 30), IMPORT_NOTE);
   assert.deepEqual(of(walk(w5, IL(2026, 10, 5, 12, 30), IL(2026, 10, 5, 13, 5)), 'access'), []);
+  // (v16: the accesses are Anna's and Nadia's: Ofir marking them does not stop Anna's own check.)
   // Ofir took the accesses himself (he runs the characterization): he is not told what he just
   // marked; his deadline and Lior's stay.
   const w6 = world();
@@ -222,7 +223,7 @@ test('11. the access check (6): when its 30 minutes pass Ofir is rung himself, a
   for (const k of PROCESSES.find((p) => p.id === 'p06').items.map((i) => i.key)) delete w6.checks[c6.id][k];
   mark(w6, c6, 'p05.access', IL(2026, 10, 5, 12, 30));
   w6.checks[c6.id]['p05.access'].by_email = 'ofir@x';
-  assert.deepEqual(of(walk(w6, IL(2026, 10, 5, 12, 30), IL(2026, 10, 5, 13, 40)), 'access'), ['5.10 13:00 ofir30@ofir', '5.10 13:00 lior@lior']);
+  assert.deepEqual(of(walk(w6, IL(2026, 10, 5, 12, 30), IL(2026, 10, 5, 13, 40)), 'access'), ['5.10 12:30 now@anna', '5.10 13:00 ofir30@anna', '5.10 13:00 lior@lior']);
 });
 
 // ── Scenarios shared by the items below ─────────────────────────────────────
@@ -314,7 +315,7 @@ test('2. a fix the office wrote down is the same task: the same person, the same
   assert.deepEqual(waiting(w, IL(2026, 10, 7, 10)), []);
   // The fix is late (its due day passed): the ladder of every late item, on the task. Ilai rings (Irit, who waits, is not told since 5.11.2026).
   const late = due(w, IL(2026, 10, 8, 9, 15), rows.map((r) => ({ key: r.key }))).filter((r) => r.rule === 'lateOwn');
-  assert.deepEqual(late.map((r) => `${r.step}@${r.person}:${r.level}`).sort(), ['own@ilai:ring']);
+  assert.deepEqual(late.map((r) => `${r.step}@${r.person}:${r.level}`).sort(), []); // v16: lateness from overnight is told in the 08:30 morning message, not rung at 09:15
 });
 
 test('2. the videos: the fix is due from the moment the request was recorded, the same day by 13:00 and the next business day after it, on both ways in', () => {
@@ -512,7 +513,7 @@ test('5. the renewal (34) is due 14 days after it opens; a client that started b
   assert.deepEqual(due(w, IL(2027, 1, 20, 14)).filter((r) => ['late', 'lateOwn', 'lateNag'].includes(r.rule)), [], 'not late inside its 14 days');
   const after = walk(w, IL(2027, 1, 28, 18), IL(2027, 1, 31, 9, 20)).filter((r) => ['late', 'lateOwn'].includes(r.rule));
   // (Since 5.11.2026, docs/ops.md, section 100: Lior rings for his own late process as everyone does; no note to Ofir.)
-  assert.deepEqual(after.map((r) => `${r.at} ${r.rule}.${r.step}@${r.person}`).sort(), ['31.1 09:15 lateOwn.own@lior']);
+  assert.deepEqual(after.map((r) => `${r.at} ${r.rule}.${r.step}@${r.person}`).sort(), []); // v16: told in the 08:30 morning message
   assert.deepEqual(lateAt(w, IL(2027, 1, 31, 9, 20)).find((x) => x.procId === 'p34').holders, ['lior']);
   const nag = due(w, IL(2027, 1, 31, 14)).find((r) => r.rule === 'lateNag' && r.person === 'lior');
   assert.match(nag.title, /עדיין באיחור: חידוש · 34 · חידוש חוזה/);
@@ -675,7 +676,7 @@ test('7. Ilai\'s final check (29ב): it opens when the Gantt was sent, 13 points
   const { c: lc } = publishing(lw);
   mark(lw, lc, 'p29.sent', IL(2026, 10, 26, 11, 20));
   const late = walk(lw, IL(2026, 10, 27, 18), IL(2026, 10, 28, 9, 20)).filter((r) => ['lateOwn', 'late'].includes(r.rule) && /29ב/.test(r.title));
-  assert.deepEqual(late.map((r) => `${r.at} ${r.rule}.${r.step}@${r.person}`).sort(), ['28.10 09:15 lateOwn.own@ilai']);
+  assert.deepEqual(late.map((r) => `${r.at} ${r.rule}.${r.step}@${r.person}`).sort(), []); // v16: told in the 08:30 morning message
 });
 
 test('7. existing clients: the final check is never late for a client that started before; history that was brought in, and a Gantt sent before version 10, are never asked', () => {
@@ -815,7 +816,7 @@ test('12. sending the Gantt (29): Irit\'s 30 office minutes start when Ilai mark
 
 // ── Version 10 as data ──────────────────────────────────────────────────────
 test('version 10: the history records every new item, the deadlines it changed, and nothing of it is asked of a client in landing', () => {
-  assert.equal(PROTOCOL_VERSION, 15); // 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026; 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (tests/protocol-2110.test.mjs)
+  assert.equal(PROTOCOL_VERSION, 16); // 16 since 30.12.2026 (owners of every step); 15 since 27.12.2026 (Eli: two marks, tests/protocol-versions.test.mjs); 14 since 10.11.2026 (the editors' marks, docs/ops.md section 126); 13 since 9.11.2026; 12 since 3.11.2026 (Lior's four things, tests/protocol-versions.test.mjs); 11 since 21.10.2026 (tests/protocol-2110.test.mjs)
   const v10 = PROTOCOL_HISTORY.find((v) => v.version === 10);
   assert.equal(v10.version, 10);
   assert.equal(v10.items.length, 24);

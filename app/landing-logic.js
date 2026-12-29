@@ -45,7 +45,7 @@ export function withIntake(checks = {}, marks = {}) {
 // of Natali, Niro or "הצל"), the photographer only around a shoot day. The owners have no items.
 export function canTake(person, client, now = new Date()) {
   if (!person || !PEOPLE[person] || PEOPLE[person].sales || person === 'editor') return false;
-  if (['irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna'].includes(person)) return true;
+  if (['irit', 'lior', 'ofir', 'ilai', 'nadia', 'anna', 'amit'].includes(person)) return true; // Amit: the office since 14.12.2026, the Highlights since v16
   if (isEditorOf(client, person) || roundsOf(client).some((r) => isEditorOf(r, person))) return true;
   if (person === 'nirel') return isStarDay(client.shoot_type);
   if (person === 'eli') {

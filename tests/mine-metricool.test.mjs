@@ -31,9 +31,10 @@ test('failed posts and connected clients with nothing scheduled next week', () =
 });
 
 test("the line is Ilai's, to the Gantt index, and only when there is a problem", () => {
+  assert.ok(!flowNeeds({ me: 'ofir', scope: 'office', error: null }, NOW).includes('metricool'), 'v16: not Ofir any more');
   const viewer = { me: 'ilai', scope: 'own', error: null };
   assert.ok(flowNeeds(viewer, NOW).includes('metricool'));
-  assert.ok(flowNeeds({ me: 'ofir', scope: 'office', error: null }, NOW).includes('metricool'), 'Ofir: the clients not connected (v11)');
+  assert.ok(flowNeeds({ me: 'anna', scope: 'office', error: null }, NOW).includes('metricool'), 'Anna: the clients not connected (v16; Ofir from v11)');
   assert.ok(!flowNeeds({ me: 'lior', scope: 'office', error: null }, NOW).includes('metricool'));
   const lines = (metricool) => flowLines({ viewer, clients: [], checks: {}, stateOf: () => ({ states: [] }), extra: { metricool }, now: NOW });
   const l = lines({ failed: 3, nothingAhead: 5 }).find((x) => x.id === 'metricool');
@@ -46,7 +47,7 @@ test("the line is Ilai's, to the Gantt index, and only when there is a problem",
 });
 
 test("the clients with no brand: Ofir's quiet line to the Gantt index, opened on them (v11; Ilai's until 21.10.2026)", () => {
-  const viewer = { me: 'ofir', scope: 'office', error: null };
+  const viewer = { me: 'anna', scope: 'office', error: null };
   const linesOf = (v) => (metricool) => flowLines({ viewer: v, clients: [], checks: {}, stateOf: () => ({ states: [] }), extra: { metricool }, now: NOW });
   const lines = linesOf(viewer);
   const l = lines({ failed: 0, nothingAhead: 0, notConnected: 4 }).find((x) => x.id === 'metricool-connect');
