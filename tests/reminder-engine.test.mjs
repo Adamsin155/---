@@ -238,11 +238,13 @@ test('access received: Ofir at once (30 minutes); Lior after 30 office minutes; 
   assert.equal(now.exempt, 'clock');
   assert.match(now.body, /יעד היום 12:30/);
   assert.equal(due(w, IL(2026, 10, 6, 12)).filter((r) => r.rule === 'access' && r.person === 'ilai').length, 0);
-  none(due(w, IL(2026, 10, 6, 12, 29)), 'access', 'lior');
-  const lior = one(due(w, IL(2026, 10, 6, 12, 30)), 'access', 'lior', 'lior');
-  assert.equal(lior.body, 'עברו 30 דקות מקבלת הגישות ואופיר עוד לא סימן שבדק.');
+  // Lior's ring speaks of lateness: the 30 minutes are the goal, and it waits for the business-day
+  // deadline (the end of Wednesday 7.10), the next work morning (section 162).
+  none(due(w, IL(2026, 10, 6, 12, 30)), 'access', 'lior');
+  const lior = one(due(w, IL(2026, 10, 8, 9)), 'access', 'lior', 'lior');
+  assert.equal(lior.body, 'עבר היעד לבדיקת הגישות ואופיר עוד לא סימן שבדק.');
   mark(w, c, 'p06.verified', IL(2026, 10, 6, 12, 20));
-  none(due(w, IL(2026, 10, 6, 12, 30)), 'access');
+  none(due(w, IL(2026, 10, 8, 9)), 'access');
 });
 
 test('broken access: Lior at once and after two office hours; the owner after a business day', () => {

@@ -271,7 +271,8 @@ export function editorLoad({ clients, stateOf, checks, tasks = [], now = new Dat
         day: editingDay(assignedAt, now), paused: pause, stage, landing: inLanding(c),
         fixesBy: stage === 'fixes' ? (ret.stage === 'fixing' ? 'ofir' : 'client') : null,
         waitsFor: stage === 'waiting' ? waitsForOf(cs, u.pre) : null,
-        dueAt: (stage === 'editing' ? p24?.dueAt : ret?.stage === 'fixing' ? ret.open?.due : p27?.dueAt) || null,
+        // The editor's own goals (the pace); late is by the business-day deadline (section 162).
+        dueAt: (stage === 'editing' ? p24?.goalAt || p24?.dueAt : ret?.stage === 'fixing' ? ret.open?.due : p27?.goalAt || p27?.dueAt) || null,
       };
       load[u.editor][stage === 'waiting' ? 'waiting' : 'jobs'].push(job);
       if (pause) load[u.editor].paused += 1;

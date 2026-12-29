@@ -161,8 +161,9 @@ export function candidates(env, { until = env.now } = {}) {
         let at = timeOf(step, anchors);
         if (!at) continue;
         // Nothing of a process rings as late before its business-day deadline (section 162):
-        // a step worded as lateness waits for the first work moment after the process's `dueAt`.
-        if (step.overdue) {
+        // a step worded as lateness waits for the first work moment after the process's `dueAt`
+        // (`notLate`: a step skipped for fresh cases that does not speak of lateness).
+        if (step.overdue && !step.notLate) {
           const from = lateFrom(inst);
           if (from === Infinity) continue;
           if (from && at < from) at = from;

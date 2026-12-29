@@ -472,7 +472,7 @@ export function pausePrefill(job, st, now = new Date()) {
   const day = editingDay(job.assignedAt, now);
   const stage = `${STATE_TEXT[st?.key] || 'בעריכה'}${day > 0 ? ` · ${editingDayText(day, now, null, editingDaysOf(job.client))}` : ''}`;
   const videos = videosPerDay(job.ctx);
-  const due = job.p24?.dueAt;
+  const due = job.p24?.goalAt || job.p24?.dueAt; // the editor's own goal (section 162)
   const open = st?.key === 'fixes' ? (st.ret?.issues?.length || 0) - (st.ret?.fixed?.size || 0) : 0;
   const left = st?.key === 'fixes' ? `תיקונים מאופיר (${open === 1 ? 'תיקון אחד' : open > 1 ? `${open} תיקונים` : 'כל התיקונים'})`
     : st?.key === 'clientFixes' ? 'תיקוני הלקוח'
