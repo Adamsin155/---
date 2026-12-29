@@ -91,7 +91,7 @@ test('"ended" starts the clocks of Ilai and Ofir (8) at once, before the full fo
   const s = clientState(c, checks, IL(2026, 10, 6, 11, 21));
   const st = (id) => s.states.find((x) => x.proc.id === id);
   assert.equal(st('p04').complete, false);
-  assert.equal(hhmm(st('p07').dueAt), '6.10 13:20'); // two office hours from the tap, not from 12:00
+  assert.equal(hhmm(st('p07').goalAt), '6.10 13:20'); // two office hours from the tap, not from 12:00 (late: section 162)
   assert.equal(st('p09').dueAt, null); // 9 has no clock (the owner, 11.11.2026): Ilai only hears
   assert.ok(st('p09').startAt); // ...when the characterization ends
   assert.equal(clientState(c, checks, IL(2026, 10, 9, 18)).states.find((x) => x.proc.id === 'p09').late, false); // never late
@@ -123,7 +123,9 @@ test('the access given at the end goes straight to Ofir (30 minutes); the vault 
   // Ofir pressed "האפיון הסתיים" himself: he is not told of the accesses he just gave; his 30 minutes run.
   const byOfir = { ...checks, 'p05.access': { ...checks['p05.access'], by_email: 'ofir@x' } };
   none(due(world(c, byOfir), ended), 'access', 'now');
-  one(due(world(c, byOfir), IL(2026, 10, 6, 12)), 'access', 'ofir30', 'ofir');
+  // (His "באיחור" waits for the business-day deadline, the end of Wednesday 7.10: section 162.)
+  none(due(world(c, byOfir), IL(2026, 10, 6, 12)), 'access', 'ofir30');
+  one(due(world(c, byOfir), IL(2026, 10, 8, 9)), 'access', 'ofir30', 'ofir');
   none(due(world(c, checks), IL(2026, 10, 6, 12, 5)), 'vault', 'irit');
   // (v13: "הכול בכספת" left the protocol as Irit's item, and with it her "not in the vault" ring.)
   const noVault = { ...imported('char'), ...done(CHAR_ENDED, ended) };
@@ -158,18 +160,20 @@ test('after "האפיון הסתיים" process 4 has no clock: no deadline, no 
   const old = { ...c, protocol_version: 4 };
   assert.equal(p4(IL(2026, 10, 6, 15), checks, old).dueAt, null);
   assert.equal(p4(IL(2026, 10, 6, 15), checks, old).late, false);
-  // Before the mark nothing changed: two hours from the meeting, a clock in "עכשיו", late after them.
+  // Before the mark nothing changed: two hours from the meeting (the goal), a clock in "עכשיו"; late only
+  // after the end of the next business day (section 162).
   const before = { ...imported('char') };
-  assert.equal(hhmm(p4(IL(2026, 10, 6, 11), before).dueAt), '6.10 12:00');
-  assert.equal(hhmm(p4(IL(2026, 10, 6, 11), before, old).dueAt), '6.10 12:00');
-  assert.equal(p4(IL(2026, 10, 6, 12, 30), before).status, 'overdue');
+  assert.equal(hhmm(p4(IL(2026, 10, 6, 11), before).goalAt), '6.10 12:00');
+  assert.equal(hhmm(p4(IL(2026, 10, 6, 11), before, old).goalAt), '6.10 12:00');
+  assert.equal(p4(IL(2026, 10, 6, 12, 30), before).status, 'open');
+  assert.equal(p4(IL(2026, 10, 8, 9), before).status, 'overdue');
   assert.equal(clocksFor('lior', [c], { [c.id]: before }, { now: IL(2026, 10, 6, 11, 6) }).filter((k) => k.proc?.id === 'p04').length, 1);
   // Undoing the mark ("סימנתי בטעות") brings the two hours back.
-  assert.equal(p4(IL(2026, 10, 6, 12, 30), { ...checks, [CHAR_ENDED]: { ...checks[CHAR_ENDED], state: 'na' } }).status, 'overdue');
+  assert.equal(hhmm(p4(IL(2026, 10, 6, 12, 30), { ...checks, [CHAR_ENDED]: { ...checks[CHAR_ENDED], state: 'na' } }).goalAt), '6.10 12:00');
   // Without the tap, a late process 4 is still reported the usual way (since 5.11.2026 on Lior's screen only, sent to nobody).
   const w3 = world(c, imported('char'));
-  assert.ok(pick(candidates(buildEnv({ ...w3, now: IL(2026, 10, 6, 12, 16) })).filter((r) => r.screen), 'late', 'lior').some((r) => r.key.includes(':p04@')));
-  assert.ok(!due(w3, IL(2026, 10, 6, 12, 16)).some((r) => r.rule === 'late'));
+  assert.ok(pick(candidates(buildEnv({ ...w3, now: IL(2026, 10, 8, 9, 16) })).filter((r) => r.screen), 'late', 'lior').some((r) => r.key.includes(':p04@')));
+  assert.ok(!due(w3, IL(2026, 10, 8, 9, 16)).some((r) => r.rule === 'late'));
 });
 
 test('the complete form checks process 4\'s items and closes Irit\'s follow-up by itself', () => {

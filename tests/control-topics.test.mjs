@@ -120,7 +120,7 @@ test('characterization meetings: today and the next business day, none set, and 
     ['היום', 'פגישת אפיון · אופיר', false],
     ['מחר', 'פגישת אפיון · ליאור', false],
     ['עברה', 'הפגישה עברה והאפיון לא נשמר · אופיר', true],
-    ['לא נקבעה', 'לא נקבעה פגישת אפיון', true],
+    ['לא נקבעה', 'לא נקבעה פגישת אפיון', false], // the deal was yesterday: late only after today (section 162)
   ]);
   assert.deepEqual(t.chars.items.map((x) => [x.info, x.hash]), [[true, 'p04'], [true, 'p04'], [false, 'p04'], [false, 'p03']]);
   // On Thursday the next business day is Sunday.
@@ -143,10 +143,12 @@ test('shoot days: the coming week, and a client whose day should have been set',
   assert.deepEqual(rows(t.shoots), [
     ['ביום חמישי', 'יום צילום', false],
     ['נקבע', 'יום צילום', false],
-    ['לא נקבע', 'לא נקבע יום צילום', true], // due the business day after the deal: a week ago
+    ['לא נקבע', 'לא נקבע יום צילום', false], // a week after the deal: within the 10 business days (section 162)
     ['עסקה אתמול', 'לא נקבע יום צילום', false],
   ]);
   assert.deepEqual(t.shoots.items.map((x) => x.info), [true, true, false, false]);
+  // Past the 10 business days (Tuesday 27.10): late.
+  assert.equal(rows(topics(w, IL(2026, 10, 28, 10)).shoots).find((x) => x[0] === 'לא נקבע')[2], true);
   // An extra round's shoot day is a shoot day too.
   const r = client(w, { name: 'סבב', char_at: IL(2026, 9, 1, 10).toISOString(), shoot_at: IL(2026, 9, 10, 10).toISOString(), rounds: [{ n: 2, shoot_type: 'dms', shoot_at: IL(2026, 10, 21, 10).toISOString(), start_at: IL(2026, 10, 12, 10).toISOString(), editor: null }] });
   all(w, r, UPTO_SHOOT, IL(2026, 9, 10, 18), IMPORT_NOTE);
@@ -195,7 +197,7 @@ test('open tasks, late first; corrections the client asked for; client approvals
   // 11:00, so by that day's close; on Tuesday morning the correction is late. Until v10 it stayed
   // "day 4 from the assignment", Wednesday.)
   assert.deepEqual(rows(t.fixes), [
-    ['הערות', 'תיקוני הלקוח בסרטונים · יריב', true],
+    ['הערות', 'תיקוני הלקוח בסרטונים · יריב', false], // within editing's 14 business days (section 162)
     ['גרפיקות', 'להחליף צבע בגרפיקה 3 · עילאי', false],
   ]);
   assert.equal(ageText(t.fixes.items[0].since, NOW), 'מאתמול');
