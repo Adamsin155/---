@@ -56,6 +56,7 @@ const SIZES = [
 const errors = [];
 let failed = 0;
 let current = null; // the page of the run, to close a panel a failed step left open
+const tabNames = (page) => page.locator('.pt-tab').evaluateAll((b) => b.map((x) => x.firstChild.textContent));
 const step = async (name, fn) => {
   try { await fn(); console.log(`ok  ${name}`); } catch (e) {
     failed += 1;
@@ -263,6 +264,108 @@ for (const size of SIZES) {
         assert.equal(visible, sees);
       });
     }
+    // owner.html (30.12.2026): "מה דורש אותי" and "כל הלקוחות במבט" are hidden; no address, #now and #all open "טבלת ניהול".
+    for (const hash of ['owner.html', 'owner.html#now', 'owner.html#all']) {
+      await step(`${size.name}: ${hash} opens "טבלת ניהול"`, async () => {
+        const o = await open(browser, size, 'irit', world(), hash);
+        await o.page.waitForSelector('#view-process .pt-stats', { timeout: 15000 });
+        assert.equal(await o.page.locator('#tab-now').isVisible(), false);
+        assert.equal(await o.page.locator('#tab-all').isVisible(), false);
+        assert.equal(await o.page.locator('#tab-process').getAttribute('aria-selected'), 'true');
+        assert.match(await o.page.evaluate(() => location.hash), /^#process$/);
+        await o.ctx.close();
+      });
+    }
+    // "העולם של": the owner picks Ilai and sees exactly his table; the owner still marks every step.
+    await step(`${size.name}: "העולם של" shows one person's table, and the manager still marks all`, async () => {
+      const o = await open(browser, size, 'owner', world());
+      current = o.page;
+      await o.page.waitForSelector('#pt-world', { timeout: 15000 });
+      assert.equal(await o.page.inputValue('#pt-world'), '');
+      const names = await o.page.locator('#pt-world option').allTextContents();
+      assert.equal(names[0], 'כולם');
+      for (const n of ['עילאי', 'עמית', 'יריב', 'אופיר', 'עירית', 'ליאור', 'סתיו']) assert.ok(names.includes(n), n);
+      assert.equal(names.some((n) => /סמיון|שיאל|נעם|העורך/.test(n)), false, names.join('|'));
+      await o.page.selectOption('#pt-world', 'ilai');
+      await o.page.waitForFunction(() => document.querySelector('.pt-tab')?.textContent.startsWith('הטבלה של עילאי'));
+      assert.deepEqual(await tabNames(o.page), ['הטבלה של עילאי', '5. הקמה', '9. ניהול שוטף']);
+      assert.equal(await o.page.locator('.pt-wa').count(), 0);
+      if (!size.phone) assert.equal(await o.page.locator('.pt-table thead tr:nth-child(2) th').count(), 7);
+      await o.page.waitForTimeout(1500); // the sign-in's door closes first
+      await shot(o.page, `world-ilai--${size.name}`, false);
+      // A step that is not Ilai's (עיצוב עמודים, Amit's): the owner gets the full panel.
+      await o.page.locator('.pt-cn:visible').first().click();
+      await o.page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
+      assert.equal(await o.page.locator('.pt-map-d').count(), 2);
+      await o.page.locator('dialog.pt-dlg .pt-map-step', { hasText: 'עיצוב עמודים' }).click();
+      await o.page.waitForSelector('dialog.pt-dlg[open] .pt-states');
+      await o.page.keyboard.press('Escape');
+      await o.page.selectOption('#pt-world', '');
+      await o.page.waitForFunction(() => document.querySelector('.pt-tab')?.textContent.startsWith('טבלת ניהול'));
+      assert.ok((await o.page.locator('.pt-tab').count()) >= 12);
+      await o.ctx.close();
+    });
+    // "הטבלה שלי": Ilai's own domains; his step he marks, someone else's opens read only.
+    await step(`${size.name}: Ilai's "הטבלה שלי": his domains, his steps only`, async () => {
+      const db = world();
+      const o = await open(browser, size, 'ilai', db, 'my-table.html');
+      current = o.page;
+      await o.page.waitForSelector('#view-mine .pt-stats', { timeout: 15000 });
+      assert.equal(await o.page.locator('#no-access').isVisible(), false);
+      assert.deepEqual(await tabNames(o.page), ['הטבלה שלי', '5. הקמה', '9. ניהול שוטף']);
+      assert.equal(await o.page.locator('#pt-world').count(), 0);
+      assert.equal(await o.page.locator('.pt-wa').count(), 0);
+      assert.doesNotMatch(await o.page.locator('#view-mine').textContent(), /₪|agorot|815,?375/);
+      const links = await o.page.locator(size.phone ? '.pt-card .pt-card-links a' : '.pt-table tbody tr:first-child .pt-link').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+      assert.ok(links.some((x) => /^gantt\.html\?id=/.test(x)) && links.some((x) => /#content-months$/.test(x)), links.join('|'));
+      await o.page.waitForTimeout(1500); // the sign-in's door closes first
+      await shot(o.page, `mine-ilai--${size.name}`, false);
+      await o.page.locator('.pt-cn:visible').first().click();
+      await o.page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
+      await o.page.locator('dialog.pt-dlg .pt-map-step', { hasText: 'עיצוב עמודים' }).click();
+      await o.page.waitForSelector('dialog.pt-dlg[open] .pt-readonly');
+      assert.equal(await o.page.locator('dialog.pt-dlg .pt-states').count(), 0);
+      assert.match(await o.page.locator('dialog.pt-dlg .pt-readonly').textContent(), /עמית/);
+      await shot(o.page, `mine-ilai-readonly--${size.name}`, false);
+      await o.page.keyboard.press('Escape');
+      const before = db.process_marks.length;
+      await o.page.locator('.pt-cn:visible').first().click();
+      await o.page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
+      await o.page.locator('dialog.pt-dlg .pt-map-step', { hasText: 'גרפיקות ראשונות' }).click();
+      await o.page.waitForSelector('dialog.pt-dlg[open] .pt-states');
+      await o.page.click('.pt-states [data-state="work"]');
+      // The note, typed key by key and partly deleted.
+      await o.page.click('#pt-s-note');
+      await o.page.keyboard.type('מחכה ללוגו', { delay: 30 });
+      for (let i = 0; i < 4; i += 1) await o.page.keyboard.press('Backspace');
+      assert.equal(await o.page.inputValue('#pt-s-note'), 'מחכה ל');
+      await o.page.click('dialog.pt-dlg [type="submit"]');
+      await o.page.waitForFunction(() => !document.querySelector('dialog.pt-dlg').open);
+      assert.equal(db.process_marks.length, before + 1);
+      const m = db.process_marks.at(-1);
+      assert.equal(m.step, 'setup.gfx');
+      assert.equal(m.state, 'work');
+      assert.equal(m.note, 'מחכה ל');
+      await o.ctx.close();
+    });
+    await step(`${size.name}: the menu offers "הטבלה שלי" to Ilai, not to Nirel; Nirel's page says so`, async () => {
+      const a = await open(browser, size, 'ilai', world(), 'clients.html#mine');
+      await a.page.waitForTimeout(1500);
+      await a.page.waitForLoadState('networkidle').catch(() => {});
+      const hrefs = await a.page.locator('a[href="my-table.html"]').count();
+      await a.ctx.close();
+      assert.ok(hrefs >= 1);
+      // Nirel owns no step: the page refuses, and the sign-in takes him to his own tasks (as every page does).
+      const b = await open(browser, size, 'nirel', world(), 'my-table.html');
+      await b.page.waitForFunction(() => !/my-table\.html/.test(location.pathname) || !document.getElementById('no-access')?.hidden, null, { timeout: 15000 });
+      const onPage = /my-table\.html/.test(await b.page.evaluate(() => location.pathname));
+      if (onPage) assert.equal(await b.page.locator('#view-mine .pt-tab').count(), 0);
+      await b.page.waitForTimeout(800);
+      const offered = await b.page.locator('a[href="my-table.html"]:visible').count();
+      await shot(b.page, `mine-nirel--${size.name}`, false);
+      await b.ctx.close();
+      assert.equal(onPage ? offered <= 1 : offered === 0, true, `offered ${offered}`);
+    });
   } finally {
     await browser.close();
   }

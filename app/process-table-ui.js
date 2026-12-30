@@ -306,7 +306,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     return h('div', { class: 'pt-list' },
       h('p', { class: 'pt-count', role: 'status' }, rows.length === table.rows.length ? `${rows.length} לקוחות` : `${rows.length} מתוך ${table.rows.length} לקוחות`),
       h('div', { class: 'pt-wrap', tabindex: '0', role: 'region', 'aria-label': 'טבלת הלקוחות והשלבים' },
-        h('table', { class: `pt-table${compact ? ' is-compact' : ''}` },
+        // One person's table has fewer columns: as wide as its steps need (the whole one is 2900px).
+        h('table', { class: `pt-table${compact ? ' is-compact' : ''}`, style: world ? `min-width:${Math.max(720, 380 + (compact ? doms.length : doms.reduce((n, d) => n + d.steps.length, 0)) * 90)}px` : null },
           h('thead', {}, head1, head2),
           h('tbody', {}, ...rows.map((r) => h('tr', {},
             clientCell(r),

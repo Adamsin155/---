@@ -78,7 +78,8 @@ test('Nadia and Anna (8.12.2026): managers in everything except money', () => {
     const menu = menuOf(who).map((it) => it.id);
     for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.equal(menu.includes(id), false, `${who.me}: ${id}`);
     // Their own editing stays their personal profile.
-    assert.deepEqual(profileMenu(who, 'mine').map((it) => it.id), ['mine', 'clients', 'editor', 'calendar', 'ask'], who.me);
+    // "הטבלה שלי" (30.12.2026, section 167): they own steps.
+    assert.deepEqual(profileMenu(who, 'mine').map((it) => it.id), ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'], who.me);
     assert.equal(managerHome(who), 'owner.html#now', who.me);
   }
   for (const fn of ['sees_income', 'can_approve_quotes']) for (const p of TWO) assert.equal(personsOf(fn).includes(p), false, `${fn}: ${p}`);
@@ -92,7 +93,8 @@ test('the menus: the three have the owners\' list but the payments app; the owne
   for (const who of THREE.map(v)) {
     // "תשלומי לקוחות" (11.11.2026, section 130): Ofir only. "הודעות ללקוחות": off for Irit since 9.11.2026 (section 120).
     const want = owners.filter((id) => id !== 'payouts' && (id !== 'payments' || who.me === 'ofir') && (id !== 'messages' || who.me !== 'irit'));
-    assert.deepEqual(ids(who), want, who.me);
+    // And "הטבלה שלי" after the switch (30.12.2026, section 167): each of them owns steps; the owner, no person, none.
+    assert.deepEqual(ids(who), [...want.slice(0, 2), 'mytable', ...want.slice(2)], who.me);
     for (const p of ['mine', 'manager']) assert.equal(profileMenu(who, p).some((it) => it.id === 'payouts'), false, `${who.me} ${p}`);
   }
   for (const who of REST.map(v)) assert.equal(ids(who).includes('payouts') || ids(who).includes('team'), false, who.me);
