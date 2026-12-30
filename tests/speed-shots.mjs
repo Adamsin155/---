@@ -26,7 +26,7 @@ const OUT = process.argv[2] || 'shots';
 const ROLE = process.env.ROLE || 'owner';
 const MARKS = Number(process.env.MARKS || 6500);
 const LOG = Number(process.env.LOG || 4500);
-const PAGES = [['pass', 'pass.html'], ['owner-process', 'owner.html#process'], ['mine', 'clients.html#mine']];
+const PAGES = [['pass', 'pass.html'], ['owner-all', 'owner.html#all'], ['mine', 'clients.html#mine']];
 mkdirSync(OUT, { recursive: true });
 
 function liveSized() {

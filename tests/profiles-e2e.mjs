@@ -97,22 +97,21 @@ async function step(name, fn) {
 const PERSONAL = {
   owner: ['המשימות שלי', 'לקוחות', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו'],
   // The calendar (calendar.html, 15.10.2026): in Lior's and Irit's personal profile, the owner's and Ofir's manager profile.
-  // "הטבלה שלי" (30.12.2026) after "המשימות שלי" for the three.
-  lior: ['המשימות שלי', 'הטבלה שלי', 'לקוחות', 'החלטות', 'הודעות ללקוחות', 'ימי צילום', 'יומן'],
+  lior: ['המשימות שלי', 'לקוחות', 'החלטות', 'הודעות ללקוחות', 'ימי צילום', 'יומן'],
   // The pass over the clients is Irit's since 26.10.2026 (the owner): in her own menu; Ofir may look at it from his manager profile.
-  ofir: ['המשימות שלי', 'הטבלה שלי', 'לקוחות', 'בקרה ושיוך', 'יומן'], // his meetings in his own menu (15.10.2026)
+  ofir: ['המשימות שלי', 'לקוחות', 'בקרה ושיוך', 'יומן'], // his meetings in his own menu (15.10.2026)
   // "בקרה ושיוך" in Irit's own menu since 3.11.2026.
-  irit: ['המשימות שלי', 'הטבלה שלי', 'לקוחות', 'מעקב לקוחות', 'בקרה ושיוך', 'מעבר על הלקוחות', 'לפני יום צילום', 'יומן', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו'], // no 'הודעות ללקוחות' since 9.11.2026
+  irit: ['המשימות שלי', 'לקוחות', 'מעקב לקוחות', 'בקרה ושיוך', 'מעבר על הלקוחות', 'לפני יום צילום', 'יומן', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו'], // no 'הודעות ללקוחות' since 9.11.2026
 };
 const MANAGER = {
-  owner: ['מבט מנהל', 'לקוחות', 'החלטות', 'הודעות ללקוחות', 'גאנט תוכן', 'מעקב לקוחות', 'בקרה ושיוך', 'מעבר על הלקוחות', 'תובנות', 'שנת החבילה', 'לפני יום צילום', 'ימי צילום', 'יומן', 'טבלת ימי צילום', 'שאלו את המערכת', 'צוות', 'תשלומי לקוחות', 'אסטרטג פיימנט'], // client payments since 11.11.2026
+  owner: ['מבט מנהל', 'לקוחות', 'החלטות', 'הודעות ללקוחות', 'גאנט תוכן', 'מעקב לקוחות', 'בקרה ושיוך', 'מעבר על הלקוחות', 'תובנות', 'שנת החבילה', 'לפני יום צילום', 'ימי צילום', 'יומן', 'טבלת ימי צילום', 'שאלו את המערכת', 'צוות', 'אסטרטג פיימנט'],
   // 4.11.2026 (the owner; docs/ops.md, section 96): the managers have every screen of the owners' but
   // the payments app; a long manager profile is two parts (the daily ones, then the rest).
   lior: ['מבט מנהל', 'לקוחות', 'גאנט תוכן', 'מעקב לקוחות', 'בקרה ושיוך', 'מעבר על הלקוחות', 'תובנות', 'שנת החבילה', 'לפני יום צילום', 'טבלת ימי צילום', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו', 'שאלו את המערכת', 'צוות'],
-  ofir: ['מבט מנהל', 'לקוחות', 'גאנט תוכן', 'מעקב לקוחות', 'מעבר על הלקוחות', 'החלטות', 'תובנות', 'שנת החבילה', 'לפני יום צילום', 'הודעות ללקוחות', 'ימי צילום', 'טבלת ימי צילום', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו', 'שאלו את המערכת', 'צוות', 'תשלומי לקוחות'],
+  ofir: ['מבט מנהל', 'לקוחות', 'גאנט תוכן', 'מעקב לקוחות', 'מעבר על הלקוחות', 'החלטות', 'תובנות', 'שנת החבילה', 'לפני יום צילום', 'הודעות ללקוחות', 'ימי צילום', 'טבלת ימי צילום', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו', 'שאלו את המערכת', 'צוות'],
   irit: ['מבט מנהל', 'לקוחות', 'גאנט תוכן', 'החלטות', 'תובנות', 'שנת החבילה', 'ימי צילום', 'טבלת ימי צילום', 'שאלו את המערכת', 'צוות'],
 };
-const HOME = { owner: 'owner.html#process', lior: 'owner.html#process', ofir: 'owner.html#process', irit: 'owner.html#process' }; // Lior's screen 1 since 4.11.2026
+const HOME = { owner: 'owner.html#now', lior: 'owner.html#now', ofir: 'owner.html#now', irit: 'owner.html#now' }; // Lior's screen 1 since 4.11.2026
 // The daily review stays with Ofir (process 33) and with Irit (process 32): their own work.
 const MY_TABS = { owner: ['המשימות שלי', 'לקוחות'], lior: ['המשימות שלי', 'לקוחות'], ofir: ['המשימות שלי', 'לקוחות'] /* the daily review left his personal profile, 20.10.2026 */, irit: ['המשימות שלי', 'לקוחות', 'בקרה יומית'] };
 
@@ -142,7 +141,7 @@ for (const role of ['owner', 'lior', 'ofir', 'irit']) {
     await page.click('#profile-switch');
     await page.waitForURL(new RegExp(`${HOME[role].replace('.', '\\.')}$`));
     await page.waitForSelector('#profile-switch[data-to="mine"]');
-    await page.waitForSelector('#view-process:not([hidden])'); // Lior too since 4.11.2026 (until then "כל הלקוחות במבט")
+    await page.waitForSelector('#view-now:not([hidden])'); // Lior too since 4.11.2026 (until then "כל הלקוחות במבט")
     await settle(page);
     assert.deepEqual(await sw(page), ['חזרה למשימות שלי', 'clients.html#mine', 'mine'], role);
     assert.deepEqual(await menu(page), MANAGER[role], role);
@@ -219,7 +218,7 @@ await step('a manager screen opened by its address opens in the manager profile;
   await l.page.waitForSelector('#side-shoot-table[aria-current="page"]');
   await l.page.goto(`${BASE}decisions.html`);
   await l.page.waitForSelector('#side-decisions[aria-current="page"]');
-  assert.deepEqual(await sw(l.page), ['מבט מנהל', 'owner.html#process', 'manager']);
+  assert.deepEqual(await sw(l.page), ['מבט מנהל', 'owner.html#now', 'manager']);
   await l.ctx.close();
 });
 
@@ -229,7 +228,7 @@ await step('the choice is kept inside the tab; a new tab (the installed app star
   const { page, ctx } = await open('owner');
   await page.waitForSelector('#profile-switch');
   await page.click('#profile-switch');
-  await page.waitForURL(/owner\.html#process$/);
+  await page.waitForURL(/owner\.html#now$/);
   // In the same tab a client's card keeps the choice.
   await page.goto(`${BASE}clients.html#clients`);
   await page.locator('#client-list a.crow').first().click();
@@ -324,7 +323,7 @@ await step('Irit, personal profile: only her own work, no chip or list of anyone
   await settle(page);
   assert.match(page.url(), /clients\.html(#mine)?$/);
   assert.equal(await page.innerText('h1'), 'שלום עירית');
-  assert.deepEqual(await sw(page), ['מבט מנהל', 'owner.html#process', 'manager']);
+  assert.deepEqual(await sw(page), ['מבט מנהל', 'owner.html#now', 'manager']);
   assert.deepEqual(await menu(page), PERSONAL.irit);
   assert.deepEqual(await tabs(page), ['המשימות שלי', 'לקוחות', 'בקרה יומית']);
   // No chooser of whose list, as chips or as the phone's select.
@@ -349,7 +348,7 @@ await step('Irit, personal profile: only her own work, no chip or list of anyone
   await page.waitForSelector('#ctl-people');
   await settle(page);
   assert.equal(new URL(page.url()).hash, '#control');
-  assert.deepEqual(await sw(page), ['מבט מנהל', 'owner.html#process', 'manager']);
+  assert.deepEqual(await sw(page), ['מבט מנהל', 'owner.html#now', 'manager']);
   assert.deepEqual(await menu(page), PERSONAL.irit);
   assert.deepEqual(await tabs(page), ['המשימות שלי', 'לקוחות', 'בקרה יומית']);
   assert.ok(await page.locator('#view-control .ctable tbody tr').count() > 3, 'the control itself shows every member of staff');
@@ -384,8 +383,8 @@ await step('Irit, personal profile: only her own work, no chip or list of anyone
   assert.equal(await page.locator('#mine-people').isVisible(), false);
   assert.equal(await page.locator('#mine-list .wproc').count(), mine);
   // A manager page by its address opens the manager profile; her own daily pages the personal one.
-  await page.goto(`${BASE}owner.html#process`);
-  await page.waitForSelector('#view-process:not([hidden])');
+  await page.goto(`${BASE}owner.html#all`);
+  await page.waitForSelector('#view-all:not([hidden])');
   await page.waitForSelector('#profile-switch[data-to="mine"]');
   assert.deepEqual(await menu(page), MANAGER.irit);
   await settle(page);
@@ -393,7 +392,7 @@ await step('Irit, personal profile: only her own work, no chip or list of anyone
   for (const [path, id] of [['prep.html', 'prep'], ['quotes.html', 'quotes']]) {
     await page.goto(`${BASE}${path}`);
     await page.waitForSelector(`#side-${id}[aria-current="page"]`);
-    assert.deepEqual(await sw(page), ['מבט מנהל', 'owner.html#process', 'manager'], path);
+    assert.deepEqual(await sw(page), ['מבט מנהל', 'owner.html#now', 'manager'], path);
   }
   for (const [path, id] of [['team.html', 'team'], ['year.html', 'year'], ['shoot.html', 'shoot']]) {
     await page.goto(`${BASE}${path}`);
@@ -597,7 +596,7 @@ await step('a phone: the button is 44px high and in the same place on every page
       await page.waitForSelector('#mine-select:visible');
       assert.equal(await page.innerText('#profile-switch'), 'חזרה למשימות שלי');
       await noSideScroll(page, 'irit team');
-      await page.goto(`${BASE}owner.html#process`);
+      await page.goto(`${BASE}owner.html#now`);
       await page.waitForSelector('#ow-page:not([hidden])');
       await settle(page);
     }

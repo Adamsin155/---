@@ -19,11 +19,13 @@ import { chromium } from 'playwright';
 import { watchCsp, noCspViolations } from './csp-watch.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { importKeys } from '../app/client-open.js';
-import { applicableProcesses, clientState } from '../app/protocol-logic.js';
-import { clientHealth } from '../app/health.js';
-import { daySummary, headline, EMPTY_DAY } from '../app/day-summary.js';
+import { importKeys } from '../app/live/client-open.js';
+import { applicableProcesses, clientState } from '../app/live/protocol-logic.js';
+import { clientHealth } from '../app/live/health.js';
+import { daySummary, headline, EMPTY_DAY } from '../app/live/day-summary.js';
 import { withClientColumns } from './fake-clients.mjs';
+// The owner's test account is not the one the new system opens first: the live system (app/live;
+// docs/ops.md, section 167), so the expectations are worked out with the live modules.
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080/';
 const OUT = process.argv[2] || null;
@@ -488,7 +490,7 @@ await step('after landing, the owner\'s "לקוחות" links open the clients li
   await owner.waitForSelector('#profile-switch');
   assert.equal(await owner.isHidden('#cta-owner'), true);
   assert.equal(await owner.getAttribute('#cta-owner', 'href'), 'owner.html');
-  assert.equal(await owner.getAttribute('#side-manager', 'href'), 'owner.html#process');
+  assert.equal(await owner.getAttribute('#side-manager', 'href'), 'owner.html#now');
   assert.equal(await owner.isVisible('#side-manager'), true);
   // And screen 1's own "לקוחות" opens the list.
   await owner.goto(`${BASE}owner.html`);
@@ -516,7 +518,7 @@ await step('the managers: Irit opens screen 1 too; Lior opens screen 2 but not s
   // Irit (and Ofir) have the manager profile (the owner's decision): screen 1 with its questions.
   const ictx = await newContext();
   const irit = await newPage(ictx);
-  await signIn(irit, 'owner.html#process', 'irit@astrateg.test');
+  await signIn(irit, 'owner.html#now', 'irit@astrateg.test');
   await irit.waitForSelector('#view-now:not([hidden]) .ow-row');
   assert.equal(await irit.isHidden('#tab-now'), false);
   assert.equal(await text(irit, '#ow-title'), 'מה דורש אותי');
@@ -529,7 +531,7 @@ await step('the managers: Irit opens screen 1 too; Lior opens screen 2 but not s
   await ictx.close();
   const lctx = await newContext();
   const lior = await newPage(lctx);
-  await signIn(lior, 'owner.html#process', 'lior@astrateg.test');
+  await signIn(lior, 'owner.html#now', 'lior@astrateg.test');
   await lior.waitForSelector('#view-all:not([hidden]) .ga-item');
   assert.equal(new URL(lior.url()).hash, '#all');
   assert.equal(await lior.isHidden('#tab-now'), true);

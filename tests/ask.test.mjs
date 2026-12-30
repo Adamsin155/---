@@ -13,6 +13,7 @@ import { makeHandler, buildRequest, MODEL, MAX_ROUNDS, SYSTEM, contextLine } fro
 import { SITE_ORIGINS as ASK_ORIGINS } from '../supabase/functions/_shared/cors.js';
 import { SITE_ORIGINS as AI_ORIGINS, MODEL as CONTRACT_MODEL } from '../supabase/functions/contract-ai/handler.js';
 import { fakeClient } from './fake-pgrest.mjs';
+import { NEW_FOR_ALL } from '../app/new-system.js';
 
 const NOW = new Date('2026-11-12T08:00:00Z'); // Thursday 12.11.2026, 10:00 in Israel
 
@@ -378,7 +379,8 @@ test('the function: a how-to goes to app_guide, with the guide of whoever asked 
   assert.ok(owner.guide.howto.some((h) => /סיכום היום/.test(h.path)));
   // A field agent: the deal page and the bot, nothing else.
   const stav = await guideOfReply('stav', false, 'איך שולחים עסקה?');
-  assert.deepEqual(stav.guide.mine.map((s) => s.id), ['deal', 'mytable', 'calendar', 'ask']); // "יומן" since 22.11.2026, "הטבלה שלי" 30.12.2026
+  // "יומן" since 22.11.2026; "הטבלה שלי" (30.12.2026) once the functions run the new system (docs/ops.md, section 167).
+  assert.deepEqual(stav.guide.mine.map((s) => s.id), NEW_FOR_ALL ? ['deal', 'mytable', 'calendar', 'ask'] : ['deal', 'calendar', 'ask']);
   assert.match(stav.first, /שואל: סתיו/);
 });
 

@@ -125,6 +125,25 @@ for (const size of SIZES) {
       }
     }
 
+    // 1b. A page only the new system has (my-table.html, data-new-only): the live system goes to clients.html.
+    await step(`${size.name}: irit opening my-table.html in the live system lands on clients.html`, async () => {
+      const a = await open(browser, size, 'irit', { path: 'my-table.html' });
+      try {
+        await a.page.waitForURL(/clients\.html/, { timeout: 10000 });
+        assert.equal(await systemOf(a.page), 'live');
+        assert.ok(!a.loaded.some((p) => /\/app\/(my-table|process-mine)\.js/.test(p)), 'no new-system module');
+      } finally { await a.ctx.close(); }
+    });
+    // 1c. The same person in the new system has "הטבלה שלי" and the page opens.
+    await step(`${size.name}: irit in the new system: הטבלה שלי opens`, async () => {
+      const a = await open(browser, size, 'irit', { path: 'my-table.html', force: 'new' });
+      try {
+        assert.equal(await systemOf(a.page), 'new');
+        assert.match(a.page.url(), /my-table\.html/);
+        await shot(a.page, `${size.name}-new-irit-my-table`);
+      } finally { await a.ctx.close(); }
+    });
+
     // 2. The owner's device: the new system.
     const o = await open(browser, size, 'owner', { path: 'owner.html', force: 'new' });
     await step(`${size.name}: the owner sees the new system and the view-as button`, async () => {
