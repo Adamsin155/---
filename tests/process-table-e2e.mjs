@@ -228,8 +228,9 @@ async function toolSteps(browser, size) {
           if (person === 'owner') await shot(page, `step-tool--${size.name}`, false);
           await page.keyboard.press('Escape');
         }
-        // "יצירת חוזה חדש" for whoever builds quotes (all four here).
-        assert.equal(await page.locator('#pt-new-contract').getAttribute('href'), 'index.html');
+        // "יצירת חוזה חדש" for whoever builds quotes: in the new system the owners, Irit, Ofir and Lior (section 173), not Nadia.
+        if (person === 'nadia') assert.equal(await page.locator('#pt-new-contract').count(), 0);
+        else assert.equal(await page.locator('#pt-new-contract').getAttribute('href'), 'index.html');
       });
     }
     await step(`${size.name}: the old tabs and "מעבר על הלקוחות" are gone from the new system`, async () => {
@@ -352,7 +353,7 @@ for (const size of SIZES) {
     }
     await step(`${size.name}: the WhatsApp proposals: approve one`, async () => {
       await page.waitForSelector('.pt-wa');
-      assert.match(await page.locator('#pt-wa-h').textContent(), /2 הצעות מוואטסאפ מחכות לאישור/);
+      assert.match(await page.locator('#pt-wa-h').textContent(), /2 הצעות מהוואטסאפ מחכות לאישור/);
       await page.click('#pt-wa-toggle');
       await page.locator('.pt-wa-list li').first().locator('button', { hasText: 'אישור' }).click();
       await page.waitForFunction(() => /הצעה אחת/.test(document.querySelector('#pt-wa-h')?.textContent || ''));
@@ -500,13 +501,21 @@ for (const size of SIZES) {
       db.process_settings = [{ step: 'setup.pages', owner: 'amit', target_days: null, label: null, updated_by: emailOf('irit'), updated_at: '2026-12-30T08:00:00Z' }];
       const o = await open(browser, size, 'ilai', db, 'my-table.html');
       current = o.page;
-      await o.page.waitForSelector('#view-mine .pt-stats', { timeout: 15000 });
+      // "ניהול תהליכים" (section 173): Ofir's band, "טבלת ניהול" and his two domains, his own world (no choice).
+      await o.page.waitForSelector('#view-mine .pt-kp', { timeout: 15000 });
       assert.equal(await o.page.locator('#no-access').isVisible(), false);
-      assert.deepEqual(await tabNames(o.page), ['הטבלה שלי', '5. הקמה', '9. ניהול שוטף']);
+      assert.deepEqual(await tabNames(o.page), ['טבלת ניהול', '5. הקמה', '9. ניהול שוטף']);
       assert.equal(await o.page.locator('#pt-world').count(), 0);
+      assert.match(await o.page.locator('#ptb-world').innerText(), /העולם של\s*עילאי/);
       assert.equal(await o.page.locator('.pt-wa').count(), 0);
       assert.doesNotMatch(await o.page.locator('#view-mine').textContent(), /₪|agorot|815,?375/);
-      const links = await o.page.locator(size.phone ? '.pt-card .pt-card-links a' : '.pt-table tbody tr:first-child .pt-link').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+      // גאנט and תכנים: on a phone's card; on a computer from the client's name (the tools), as in Ofir's column.
+      let links = await o.page.locator('.pt-card .pt-card-links a:visible').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+      if (!size.phone) {
+        await o.page.locator('.pt-cn:visible').first().click();
+        links = await o.page.locator('dialog.pt-dlg[open] .pt-tools-list a').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+        await o.page.keyboard.press('Escape');
+      }
       assert.ok(links.some((x) => /^gantt\.html\?id=/.test(x)) && links.some((x) => /#content-months$/.test(x)), links.join('|'));
       await o.page.waitForTimeout(1500); // the sign-in's door closes first
       await shot(o.page, `mine-ilai--${size.name}`, false);
@@ -540,13 +549,12 @@ for (const size of SIZES) {
       assert.equal(m.note, 'מחכה ל');
       await o.ctx.close();
     });
-    await step(`${size.name}: the menu offers "הטבלה שלי" to Ilai, not to Nirel; Nirel's page says so`, async () => {
+    await step(`${size.name}: Ilai starts on "ניהול תהליכים" (his "המשימות שלי" address opens it), not Nirel; Nirel's page says so`, async () => {
       const a = await open(browser, size, 'ilai', world(), 'clients.html#mine');
-      await a.page.waitForTimeout(1500);
-      await a.page.waitForLoadState('networkidle').catch(() => {});
-      const hrefs = await a.page.locator('a[href="my-table.html"]').count();
+      await a.page.waitForURL(/my-table\.html/, { timeout: 15000 }).catch(() => {});
+      const landed = /my-table\.html/.test(a.page.url());
       await a.ctx.close();
-      assert.ok(hrefs >= 1);
+      assert.ok(landed, 'Ilai lands on the table');
       // Nirel owns no step: the page refuses, and the sign-in takes him to his own tasks (as every page does).
       const b = await open(browser, size, 'nirel', world(), 'my-table.html');
       await b.page.waitForFunction(() => !/my-table\.html/.test(location.pathname) || !document.getElementById('no-access')?.hidden, null, { timeout: 15000 });

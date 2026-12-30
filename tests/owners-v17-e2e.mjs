@@ -3,6 +3,8 @@
 // "המשימות שלי" (clients.html#mine) shows only that person's processes under the v17 owners, on the fake
 // database of tests/late-world.mjs. Desktop Chromium 1366 and iPhone 13 WebKit. And the live system (anyone
 // else) still shows the v16 owners: Irit keeps the contract (1) and the follow-up (14).
+// Since docs/ops.md section 173 everyone in Ofir's table lands on "ניהול תהליכים" and "המשימות שלי" has no entry
+// (checked here); Eli keeps it, with his v17 processes.
 //
 //   npx -y http-server -p 8522 -s -c-1 . &      (this worktree)
 //   BASE_URL=http://localhost:8522/ SHOTS_OUT=/tmp/v17 node tests/owners-v17-e2e.mjs
@@ -112,8 +114,21 @@ for (const size of SIZES) {
         await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click(`#va-list [data-person="${person}"]`)]);
         await settle(o.page);
         await o.page.waitForSelector('#view-as-band', { timeout: 10000 });
-        const menu = await o.page.evaluate(() => [...document.querySelectorAll('#app-side .side-link, #app-side .side-k, nav a')].map((a) => (a.getAttribute('href') || '')));
-        if (['stav', 'omer'].includes(person)) assert.ok(menu.some((h) => /clients\.html(#mine)?$/.test(h)), `${person}: "המשימות שלי" in the menu (${menu.join(' ')})`);
+        // "ניהול תהליכים" (docs/ops.md, section 173): everyone in Ofir's table lands on the table of their world and has
+        // no "המשימות שלי" entry; its address opens the table. Only Eli (not in Ofir's table) keeps it.
+        if (person !== 'eli') {
+          assert.match(o.page.url(), /my-table\.html/, `${person} lands on the table`);
+          const menu = await o.page.evaluate(() => [...document.querySelectorAll('#ptb-more-list a, #app-side .side-link')].map((a) => (a.getAttribute('href') || '')));
+          assert.ok(!menu.some((h) => /clients\.html(#mine)?$/.test(h)), `${person}: no "המשימות שלי" (${menu.join(' ')})`);
+          await o.page.goto(`${BASE}clients.html#mine`);
+          await o.page.waitForURL(/my-table\.html/, { timeout: 10000 });
+          await settle(o.page);
+          await shot(o.page, `${size.name}-v17-${person}`);
+          await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click('#va-band-back')]);
+          await settle(o.page);
+          assert.deepEqual(o.writes, [], 'no write reached the server');
+          return;
+        }
         if (!/clients\.html/.test(o.page.url()) || !/#mine|clients\.html$/.test(o.page.url())) {
           await o.page.goto(`${BASE}clients.html#mine`);
           await settle(o.page);

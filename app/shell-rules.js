@@ -245,7 +245,9 @@ export const PERSONAL = {
   nadia: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],
   anna: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],
 };
-const IN_BOTH = ['clients', 'mytable']; // "ניהול תהליכים" (section 173): the way home from either profile
+const IN_BOTH = ['clients'];
+// "ניהול תהליכים" (section 173): for whoever lands on it, the way home from either profile.
+const inBoth = (viewer) => (landsOnTable(viewer) ? [...IN_BOTH, 'mytable'] : IN_BOTH);
 // Screens a person may open that are not in their menu (the page review of Ofir, Lior and
 // Ilai, approved by the owner on 20.10.2026): another person's work, or a repeat of what
 // another screen of theirs already holds. Nothing is closed: the pages open by their
@@ -278,8 +280,9 @@ export function profileMenu(viewer, profile) {
   const items = menuOf(viewer).filter(shownIn(viewer));
   const mine = PERSONAL[profileKey(viewer)];
   if (!mine) return items;
-  if (profile !== 'manager') return items.filter((it) => mine.includes(it.id) || IN_BOTH.includes(it.id));
-  return items.filter((it) => !mine.includes(it.id) || IN_BOTH.includes(it.id));
+  const both = inBoth(viewer);
+  if (profile !== 'manager') return items.filter((it) => mine.includes(it.id) || both.includes(it.id));
+  return items.filter((it) => !mine.includes(it.id) || both.includes(it.id));
 }
 // The button at the top of every screen: { to, label, href }, or null without profiles.
 export function profileSwitch(viewer, profile) {
@@ -369,7 +372,8 @@ export function groupsOf(items, viewer) {
   const daily = DAILY[key];
   // "הטבלה שלי" (30.12.2026) does not make a menu long: nobody's menu changed its shape for it.
   if (!daily || items.filter((it) => it.id !== 'mytable').length <= GROUP_FROM) return { daily: items, rest: [] };
-  const day = (it) => daily.includes(it.id) || it.id === 'mytable';
+  const home = landsOnTable(viewer);
+  const day = (it) => daily.includes(it.id) || (home && it.id === 'mytable');
   return { daily: items.filter(day), rest: items.filter((it) => !day(it)) };
 }
 

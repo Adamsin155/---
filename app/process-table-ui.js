@@ -611,18 +611,24 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
   }
 
   // Ofir's domain table: the client, the target, the actual, "איפה זה עומד", the numbered steps, the notes.
+  // A domain with a target has "יעד", "בפועל" and "איפה זה עומד"; the package's counts stand first where Ofir has them.
+  const COUNT_COLS = { setup: [['pkg.graphics', 'גרפיקות שבוצעו']], edit: [['pkg.videos', 'סרטונים שבוצעו']], ops: [['pkg.videos', 'סרטונים שבוצעו'], ['pkg.graphics', 'גרפיקות שבוצעו']] };
   function bandDomainTable(d, list, notes) {
+    const timed = !!DOMAINS.find((x) => x.key === d.key)?.rule;
+    const counts = COUNT_COLS[d.key] || [];
     return h('div', { class: wrapClass(' pt-dwrap'), tabindex: '0', role: 'region', 'aria-label': `${d.name}: כל הלקוחות` },
       h('table', { class: 'pt-table pt-domain' },
         h('thead', {}, h('tr', {}, h('th', { class: 'pt-client', scope: 'col' }, 'לקוח'),
-          h('th', { scope: 'col' }, 'יעד'), h('th', { scope: 'col' }, 'בפועל'), h('th', { scope: 'col' }, 'איפה זה עומד'),
+          ...counts.map(([, t]) => h('th', { scope: 'col' }, t)),
+          ...(timed ? [h('th', { scope: 'col' }, 'יעד'), h('th', { scope: 'col' }, 'בפועל'), h('th', { scope: 'col' }, 'איפה זה עומד')] : []),
           ...d.steps.map((s, i) => h('th', { scope: 'col' }, `${i + 1}. ${s.short || s.label}`)),
           h('th', { scope: 'col', class: 'pt-hl-h' }, 'הערות'))),
         h('tbody', {}, ...list.map(({ row: r, domain: x }) => h('tr', { 'data-k': r.id },
           clientCell(r),
-          h('td', { class: 'pt-when' }, x.target ? dayText(x.target) : '-'),
-          h('td', { class: 'pt-when' }, x.actual ? dayText(x.actual) : '-'),
-          h('td', { class: 'pt-when pt-where' }, x.lateText || (x.state === 'done' ? 'הושלם' : STATE_WORDS[x.state] || (x.state === 'late' ? 'בעבודה' : '')) || '-'),
+          ...counts.map(([id]) => h('td', { class: 'pt-stepc pt-cntc' }, stepCell(r, id))),
+          ...(timed ? [h('td', { class: 'pt-when' }, x.target ? dayText(x.target) : '-'),
+            h('td', { class: 'pt-when' }, x.actual ? dayText(x.actual) : '-'),
+            h('td', { class: 'pt-when pt-where' }, x.lateText || (x.state === 'done' ? 'הושלם' : STATE_WORDS[x.state] || (x.state === 'late' ? 'בעבודה' : '')) || '-')] : []),
           ...d.steps.map((s) => h('td', { class: 'pt-stepc' }, stepCell(r, s.id))),
           h('td', { class: 'pt-hl' }, notes(r) || ''))))));
   }

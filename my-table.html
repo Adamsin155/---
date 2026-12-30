@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="app/styles/process-table.css">
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/shell.css">
+  <link rel="stylesheet" href="app/styles/push.css">
   <link rel="stylesheet" href="app/styles/deal.css">
   <link rel="stylesheet" href="app/styles/staff-tasks.css">
   <link rel="stylesheet" href="app/styles/pt-band.css">
@@ -50,6 +51,7 @@
         <div class="ptb-world" id="ptb-world"></div>
         <div class="ptb-acts session" id="ptb-acts">
           <a class="ptb-btn" id="ptb-gantt" href="gantt.html" hidden>גאנט תוכן</a>
+          <button type="button" class="ptb-btn inbox-btn" id="btn-inbox" aria-haspopup="dialog" hidden>התראות</button>
           <div class="ptb-more-wrap">
             <button type="button" class="ptb-btn" id="ptb-more" aria-expanded="false" aria-controls="ptb-more-list" hidden>עוד</button>
             <nav class="ptb-more-list" id="ptb-more-list" aria-label="עוד עמודים" hidden></nav>
@@ -84,6 +86,9 @@
           <div class="ptb-fold" id="fold-staff-tasks-card" hidden><section id="staff-tasks-card" hidden></section></div>
           <div class="ptb-fold" id="fold-deals-card" hidden><section class="deals-card" id="deals-card" aria-labelledby="deals-h" hidden></section></div>
           <div class="ptb-fold" id="fold-approvals-card" hidden><section id="approvals-card" hidden></section></div>
+          <div class="ptb-fold" id="fold-staff-notes-card" hidden><section id="staff-notes-card" hidden></section></div>
+          <!-- The phone's notifications (app/push.js), as on deal.html: every task rings here. -->
+          <div class="ptb-fold" id="fold-push-card" hidden><section class="push-card" id="push-card" aria-labelledby="push-h" hidden></section></div>
         </div>
         <section class="pt-view ptb-view" id="view-mine" aria-labelledby="my-h1"></section>
       </div>
@@ -97,6 +102,20 @@
 
     <p class="state" id="state" role="status"></p>
   </main>
+
+  <dialog id="dlg-inbox" class="dlg-inbox" aria-labelledby="inbox-h">
+    <div class="dlg-head">
+      <h2 id="inbox-h" tabindex="-1">התראות היום</h2>
+      <button type="button" class="close" data-close aria-label="סגירה">×</button>
+    </div>
+    <div class="dlg-body">
+      <div class="inbox-tools">
+        <p class="muted" id="inbox-sum"></p>
+        <button type="button" class="btn-text" id="inbox-read">סימון הכול כנקרא</button>
+      </div>
+      <ul class="inbox-list" id="inbox-list"></ul>
+    </div>
+  </dialog>
 
   <div class="toast pr-toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="app/boot.js" data-entry="my-table.js" data-new-only></script>

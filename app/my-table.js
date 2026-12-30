@@ -17,6 +17,8 @@ import { homeLink } from './shell-rules.js';
 import { mountStaffTasks } from './staff-tasks-ui.js';
 import { mountApprovals } from './approvals-ui.js';
 import { mountDeals, refreshDeals } from './deal-ui.js';
+import { mountNotesCard } from './staff-notes-ui.js';
+import { mountPush } from './push.js';
 
 mountSession(async (staff) => {
   const [dir, v, rows] = await Promise.all([loadDirectory(), viewerOf(staff.email), loadSettings().catch(() => null)]);
@@ -41,13 +43,16 @@ mountSession(async (staff) => {
   mountStaffTasks($('staff-tasks-card'), who).catch(() => {});
   mountDeals($('deals-card'), who).catch(() => {});
   mountApprovals($('approvals-card'), who, { mail: staff.email, toast, changed: refreshDeals }).catch(() => {});
+  // "הערות לעובדים" (the writers: the owners, Irit, Lior, Ofir) and the phone's notifications with "התראות" in the band.
+  mountNotesCard($('staff-notes-card'), who, { toast }).catch(() => {});
+  mountPush({ who: v.me || (v.scope === 'office' && !v.error ? 'owner' : null), card: $('push-card'), button: $('btn-inbox'), dialog: $('dlg-inbox') }).catch(() => {});
   inboxBar();
   await ui.show();
 });
 
-// The three cards stay folded: one quiet line of buttons under the band, one per card that has something
+// The cards stay folded: one quiet line of buttons under the band, one per card that has something
 // (its own heading as the words). A task given to this person (with its "בוצע") opens by itself.
-const CARDS = ['staff-tasks-card', 'deals-card', 'approvals-card'];
+const CARDS = ['staff-tasks-card', 'deals-card', 'approvals-card', 'staff-notes-card', 'push-card'];
 const opened = new Set();
 function inboxBar() {
   const bar = $('ptb-inbox-bar');
