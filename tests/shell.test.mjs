@@ -30,10 +30,10 @@ test('everything each role may open, in one order', () => {
   // The calendar ("יומן", calendar.html; 15.10.2026) is everyone's but the field sales', after the shoot days.
   // "שאלו את המערכת" (ask.html, 29.10.2026): the owners, Lior and Ofir, before the team; the same
   // day, everyone on the staff ("תוסיף כבר לכולם וזהו"): at the end of each menu.
-  assert.deepEqual(ids(OWNER), ['mine', 'manager', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments', 'payouts']);
+  assert.deepEqual(ids(OWNER), ['mine', 'manager', 'clients', 'gantt', 'tracking', 'qa', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments', 'payouts']);
   // The pass over the clients (pass.html) is Irit's since 26.10.2026; Ofir and the owner keep it, to look at.
   // The managers (4.11.2026; docs/ops.md, section 96): the owners' list without the payments app.
-  const MANAGER_MENU = ['mine', 'manager', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team'];
+  const MANAGER_MENU = ['mine', 'manager', 'clients', 'gantt', 'tracking', 'qa', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team'];
   assert.deepEqual(MANAGER_MENU, ids(OWNER).filter((id) => id !== 'payouts' && id !== 'payments'));
   // "הטבלה שלי" (30.12.2026, docs/ops.md, section 169): after the switch, for whoever owns a step
   // (the owner, who is no person, owns none).
@@ -52,7 +52,7 @@ test('everything each role may open, in one order', () => {
   // screens behind "מבט מנהל", and nothing of the money or the team page.
   for (const m of ['nadia', 'anna']) {
     assert.deepEqual(profileMenu(v(m), 'mine').map((it) => it.id), ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'], m);
-    assert.deepEqual(ids(v(m)), ['mine', 'manager', 'mytable', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'editor', 'shoot', 'calendar', 'shoot-table', 'quote', 'ask'], m);
+    assert.deepEqual(ids(v(m)), ['mine', 'manager', 'mytable', 'clients', 'gantt', 'tracking', 'qa', 'decisions', 'insights', 'year', 'prep', 'messages', 'editor', 'shoot', 'calendar', 'shoot-table', 'quote', 'ask'], m);
     for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.equal(ids(v(m)).includes(id), false, `${m}: ${id}`);
   }
   // Eli is not on Ofir's table (30.12.2026): his shoot page stays, no "הטבלה שלי".
@@ -98,7 +98,7 @@ test('the menu offers a screen exactly when the page\'s own rule opens it', () =
     assert.equal(editsGantt(viewer), [null, 'ilai', 'irit', 'ofir', 'lior', 'nadia', 'anna'].includes(viewer.me), `${who}: edits the gantt`);
     assert.equal(has('prep'), viewer.scope === 'office', `${who}: prep`);
     // qa, pass and decisions open for the office only (their pages' gate).
-    for (const id of ['qa', 'pass', 'decisions']) if (has(id)) assert.equal(viewer.scope, 'office', `${who}: ${id}`);
+    for (const id of ['qa', 'decisions']) if (has(id)) assert.equal(viewer.scope, 'office', `${who}: ${id}`);
     // The role's own first screen is always in its menu.
     const first = firstScreenOf(viewer.me, viewer, null);
     if (first) assert.ok(menuOf(viewer).some((it) => it.href.split('#')[0] === first.split('#')[0]), `${who}: first screen ${first}`);
@@ -173,19 +173,19 @@ test('the way back from a page that is not yours: the field sales to their deals
 test('the two profiles of the owners, Ofir and Lior: a short personal menu, the management screens only behind "מבט מנהל"', () => {
   const of = (viewer, p) => profileMenu(viewer, p).map((it) => it.id);
   assert.deepEqual(of(OWNER, 'mine'), ['mine', 'clients', 'quote', 'quotes']);
-  assert.deepEqual(of(OWNER, 'manager'), ['manager', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'ask', 'team', 'payments', 'payouts']);
+  assert.deepEqual(of(OWNER, 'manager'), ['manager', 'clients', 'gantt', 'tracking', 'qa', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'ask', 'team', 'payments', 'payouts']);
   // The calendar (15.10.2026): in the personal profile of Lior (his shoot days) and Irit (she invites from it).
   assert.deepEqual(of(v('lior'), 'mine'), ['mine', 'mytable', 'clients', 'decisions', 'messages', 'shoot', 'calendar']);
   // Lior's manager menu: since 4.11.2026 every screen of the owners' but the payments app (until then
   // no "בקרה ושיוך", no "לפני יום צילום", no "טבלת ימי צילום", and "כל הלקוחות במבט" for screen 1).
-  assert.deepEqual(of(v('lior'), 'manager'), ['manager', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'insights', 'year', 'prep', 'shoot-table', 'quote', 'quotes', 'ask', 'team']);
+  assert.deepEqual(of(v('lior'), 'manager'), ['manager', 'clients', 'gantt', 'tracking', 'qa', 'insights', 'year', 'prep', 'shoot-table', 'quote', 'quotes', 'ask', 'team']);
   assert.deepEqual(of(v('ofir'), 'mine'), ['mine', 'mytable', 'clients', 'qa', 'calendar']); // his meetings too (the owner, 15.10.2026)
   // Ofir's manager menu: since 4.11.2026 every screen of the owners' but the payments app (until then
   // no Gantt, package year or "לפני יום צילום").
-  assert.deepEqual(of(v('ofir'), 'manager'), ['manager', 'clients', 'gantt', 'tracking', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments']);
+  assert.deepEqual(of(v('ofir'), 'manager'), ['manager', 'clients', 'gantt', 'tracking', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments']);
   // Irit (7.10.2026): her daily screens, and her pass over the clients (26.10.2026); the manager
   // view, the Gantt, the year, the shoot days and the team behind the button.
-  assert.deepEqual(of(v('irit'), 'mine'), ['mine', 'mytable', 'clients', 'tracking', 'qa', 'pass', 'prep', 'calendar', 'quote', 'quotes']);
+  assert.deepEqual(of(v('irit'), 'mine'), ['mine', 'mytable', 'clients', 'tracking', 'qa', 'prep', 'calendar', 'quote', 'quotes']);
   assert.deepEqual(of(v('irit'), 'manager'), ['manager', 'clients', 'gantt', 'decisions', 'insights', 'year', 'shoot', 'shoot-table', 'ask', 'team']);
   for (const viewer of [OWNER, v('ofir'), v('lior'), v('irit')]) {
     const who = viewer.me || 'owner';
@@ -222,7 +222,7 @@ test('the two profiles of the owners, Ofir and Lior: a short personal menu, the 
   assert.deepEqual(bar(v('ofir'), 'mine'), [['mine', 'clients', 'qa', 'calendar'], ['mytable']]);
   assert.deepEqual(bar(v('lior'), 'mine'), [['mine', 'clients', 'decisions'], ['mytable', 'messages', 'shoot', 'calendar']]);
   // Her pass (26.10.2026) is behind "עוד": "לפני יום צילום" keeps its place in the bar.
-  assert.deepEqual(bar(v('irit'), 'mine'), [['mine', 'clients', 'prep'], ['mytable', 'tracking', 'qa', 'pass', 'calendar', 'quote', 'quotes']]);
+  assert.deepEqual(bar(v('irit'), 'mine'), [['mine', 'clients', 'prep'], ['mytable', 'tracking', 'qa', 'calendar', 'quote', 'quotes']]);
   assert.deepEqual(bar(v('irit'), 'manager'), [['manager', 'clients', 'gantt'], ['decisions', 'insights', 'year', 'shoot', 'shoot-table', 'ask', 'team']]);
   assert.deepEqual(bar(OWNER, 'manager')[0], ['manager', 'clients', 'gantt']);
   assert.deepEqual(bar(v('ofir'), 'manager')[0], ['manager', 'clients', 'decisions']);
@@ -231,31 +231,31 @@ test('the two profiles of the owners, Ofir and Lior: a short personal menu, the 
   // Only the manager profile is long enough for two parts.
   const parts = (viewer, p) => { const g = groupsOf(profileMenu(viewer, p), viewer); return [g.daily.map((it) => it.id), g.rest.length]; };
   for (const viewer of [OWNER, v('ofir'), v('lior'), v('irit')]) assert.equal(parts(viewer, 'mine')[1], 0);
-  assert.deepEqual(parts(OWNER, 'manager'), [['manager', 'clients', 'decisions', 'messages'], 14]);
+  assert.deepEqual(parts(OWNER, 'manager'), [['manager', 'clients', 'decisions', 'messages'], 13]);
   // Since 4.11.2026 the managers' manager profiles are long, as the owners': two parts.
   assert.deepEqual(parts(v('irit'), 'manager'), [['manager', 'clients'], 8]);
-  assert.deepEqual(parts(v('lior'), 'manager'), [['manager', 'clients'], 12]);
-  assert.deepEqual(parts(v('ofir'), 'manager'), [['manager', 'clients'], 15]);
+  assert.deepEqual(parts(v('lior'), 'manager'), [['manager', 'clients'], 11]);
+  assert.deepEqual(parts(v('ofir'), 'manager'), [['manager', 'clients'], 14]);
 });
 
 test('the office screens: the same list the page heads had', () => {
   const list = (viewer) => officeScreens(viewer).map((s) => s.id);
-  assert.deepEqual(list(OWNER), ['qa', 'pass', 'decisions', 'insights', 'year']);
+  assert.deepEqual(list(OWNER), ['qa', 'decisions', 'insights', 'year']);
   // The managers since 4.11.2026: all of them, as the owners.
-  for (const who of ['ofir', 'lior', 'irit']) assert.deepEqual(list(v(who)), ['qa', 'pass', 'decisions', 'insights', 'year'], who);
+  for (const who of ['ofir', 'lior', 'irit']) assert.deepEqual(list(v(who)), ['qa', 'decisions', 'insights', 'year'], who);
   assert.deepEqual(list(v('ilai')), ['year']);
   assert.deepEqual(list(v('yariv')), []);
-  for (const who of ['nadia', 'anna']) assert.deepEqual(list(v(who)), ['qa', 'pass', 'decisions', 'insights', 'year'], who); // 8.12.2026
+  for (const who of ['nadia', 'anna']) assert.deepEqual(list(v(who)), ['qa', 'decisions', 'insights', 'year'], who); // 8.12.2026
   assert.deepEqual(list({ me: null, scope: 'own', error: new Error('x') }), []);
 });
 
 test('the phone\'s bar: the role\'s three screens and "עוד"; four or fewer all fit; one needs no bar', () => {
   const bar = (viewer) => { const b = barOf(menuOf(viewer), viewer); return [b.bar.map((it) => it.id), b.more.length]; };
-  assert.deepEqual(bar(OWNER), [['mine', 'manager', 'clients'], 18]);
+  assert.deepEqual(bar(OWNER), [['mine', 'manager', 'clients'], 17]);
   // One more behind "עוד" for each manager: "הטבלה שלי" (30.12.2026).
-  assert.deepEqual(bar(v('irit')), [['mine', 'manager', 'clients'], 16]);
-  assert.deepEqual(bar(v('ofir')), [['mine', 'manager', 'qa'], 18]);
-  assert.deepEqual(bar(v('lior')), [['mine', 'manager', 'decisions'], 17]);   // in the menu's order
+  assert.deepEqual(bar(v('irit')), [['mine', 'manager', 'clients'], 15]);
+  assert.deepEqual(bar(v('ofir')), [['mine', 'manager', 'qa'], 17]);
+  assert.deepEqual(bar(v('lior')), [['mine', 'manager', 'decisions'], 16]);   // in the menu's order
   // Ilai: the Gantt is one of his three (6.10.2026); the package year moved behind "עוד".
   // From 8.10.2026 (no builder in his menu) his four screens all fit; since the calendar
   // (15.10.2026) he has five again: the package year and the calendar are behind "עוד".
@@ -355,10 +355,10 @@ test('no menu has a duplicate entry, for any role: not by id, not by address, no
 // The simplicity pass of 6.10.2026: the office's menus ran 11 to 16 entries in one list.
 test('a long menu is two parts: the daily screens, then the rest under "עוד"; nothing is lost and a short menu stays one list', () => {
   const parts = (viewer) => { const g = groupsOf(menuOf(viewer), viewer); return [g.daily.map((it) => it.id), g.rest.map((it) => it.id)]; };
-  assert.deepEqual(parts(OWNER), [['mine', 'manager', 'clients', 'decisions', 'messages'], ['gantt', 'tracking', 'qa', 'pass', 'insights', 'year', 'prep', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments', 'payouts']]);
-  assert.deepEqual(parts(v('irit')), [['mine', 'manager', 'clients', 'tracking', 'quote', 'quotes'], ['mytable', 'gantt', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'shoot', 'calendar', 'shoot-table', 'ask', 'team']]);
-  assert.deepEqual(parts(v('lior')), [['mine', 'manager', 'clients', 'decisions', 'messages'], ['mytable', 'gantt', 'tracking', 'qa', 'pass', 'insights', 'year', 'prep', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team']]);
-  assert.deepEqual(parts(v('ofir')), [['mine', 'manager', 'clients', 'qa'], ['mytable', 'gantt', 'tracking', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments']]);
+  assert.deepEqual(parts(OWNER), [['mine', 'manager', 'clients', 'decisions', 'messages'], ['gantt', 'tracking', 'qa', 'insights', 'year', 'prep', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments', 'payouts']]);
+  assert.deepEqual(parts(v('irit')), [['mine', 'manager', 'clients', 'tracking', 'quote', 'quotes'], ['mytable', 'gantt', 'qa', 'decisions', 'insights', 'year', 'prep', 'shoot', 'calendar', 'shoot-table', 'ask', 'team']]);
+  assert.deepEqual(parts(v('lior')), [['mine', 'manager', 'clients', 'decisions', 'messages'], ['mytable', 'gantt', 'tracking', 'qa', 'insights', 'year', 'prep', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team']]);
+  assert.deepEqual(parts(v('ofir')), [['mine', 'manager', 'clients', 'qa'], ['mytable', 'gantt', 'tracking', 'decisions', 'insights', 'year', 'prep', 'messages', 'shoot', 'calendar', 'shoot-table', 'quote', 'quotes', 'ask', 'team', 'payments']]);
   for (const viewer of [OWNER, ...ROLES.map(v), { me: null, scope: 'own', error: new Error('x') }, null]) {
     const items = menuOf(viewer);
     const g = groupsOf(items, viewer);

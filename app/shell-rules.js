@@ -67,7 +67,7 @@ export function officeScreens(viewer) {
   return [
     // Since 4.11.2026 all three for Irit, Ofir and Lior too (the managers have every screen of the owners').
     ['qa', 'qa.html', 'בקרה ושיוך', me === 'ofir' || me === 'lior' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
-    ['pass', 'pass.html', 'מעבר על הלקוחות', me === 'irit' || me === 'ofir' || me === 'lior' || me === 'nadia' || me === 'anna' || owner, 'מעבר'],
+    // "מעבר על הלקוחות" (pass.html) left the menu on 30.12.2026 (the owner; docs/ops.md, section 171): the page stays.
     ['decisions', 'decisions.html', 'החלטות', me === 'lior' || me === 'ofir' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
     ['insights', 'insights.html', 'תובנות', seesInsights(viewer)],
     ['year', 'year.html', 'שנת החבילה', ok && ((viewer.scope === 'office' && !isClientDesk(viewer)) || me === 'ilai')], // not Omer's (9.12.2026)
@@ -215,7 +215,7 @@ export const PERSONAL = {
   // invites from (15.10.2026), and building and following a contract.
   // "בקרה ושיוך" since 3.11.2026 (the owner).
   // "מעקב לקוחות" since 9.11.2026 (the owner: it is for her).
-  irit: ['mine', 'mytable', 'clients', 'tracking', 'qa', 'pass', 'prep', 'calendar', 'quote', 'quotes'],
+  irit: ['mine', 'mytable', 'clients', 'tracking', 'qa', 'prep', 'calendar', 'quote', 'quotes'],
   // Nadia and Anna (managers since 8.12.2026): their own editing stays their personal profile,
   // as before; every manager screen is behind "מבט מנהל".
   nadia: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],

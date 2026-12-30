@@ -93,6 +93,8 @@ import { fixSpecOf, mayRecordFix, awaitsClient } from './fix-request.js';
 import { openFixRequest, fixButton } from './fix-request-ui.js';
 import { contractsEnded } from './contract-end.js';
 import { contractCard } from './contract-end-ui.js';
+// "ארכיון לקוחות" under the list (moved from owner.html, 30.12.2026; docs/ops.md, section 171).
+import { mountArchive } from './archive-ui.js';
 
 let clients = [];
 let checks = {};
@@ -2345,6 +2347,7 @@ function myNextIn(c, work, soon) {
 function renderClients() {
   const own = scope === 'own';
   $('view-clients').classList.toggle('is-own', own); // no progress column in a person's own list (app/styles/clients-compact.css)
+  if (!$('ar-box')) { const box = h('div', { class: 'ar-box', id: 'ar-box', hidden: true }); $('client-list').after(box); mountArchive(box, { viewer: { me, scope, error: viewerError }, toast, onChange: () => load() }); }
   if (!own && scope === 'office') askLogins();
   const noLogins = (c) => (c.status === 'active' || c.status === 'ending') && withLogins && !withLogins.has(c.id);
   const FILTERS = [['active', 'פעילים'], ['late', 'עם איחור'], ['client', 'ממתין ללקוח'],

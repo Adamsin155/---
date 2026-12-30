@@ -219,3 +219,16 @@ thead .pt-client { background: var(--ds-ground); z-index: 2; }
   .pt-wrap.is-dragging, .pt-wrap.is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
   .pt-wrap.is-fit .pt-cell, .pt-wrap.is-fit .pt-cn, .pt-wrap.is-fit .pt-link { cursor: pointer; }
 }
+
+/* A client's tools (docs/ops.md, section 171): beside the name on a computer, from below on a phone. */
+.pt-make { display: flex; justify-content: flex-start; margin-bottom: 10px; }
+.pt-make .btn { min-height: 40px; display: inline-flex; align-items: center; }
+.pt-dlg.is-pop { width: 280px; max-width: calc(100vw - 16px); }
+.pt-dlg.is-pop .dlg-body { max-height: none; }
+.pt-tools-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.pt-tool { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 40px; text-decoration: none; }
+.pt-tool-map { width: 100%; min-height: 40px; }
+@media (max-width: 700px) {
+  .pt-dlg.is-pop { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--ds-r-panel, 20px) var(--ds-r-panel, 20px) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pt-tool, .pt-tool-map, .pt-make .btn { min-height: 44px; }
+}

@@ -15,7 +15,8 @@ import { loadPostedGraphics } from './gantt-data.js';
 import { loadContentMonths } from './card-metricool.js';
 import { byClient } from './content-month-logic.js';
 import { monthKey } from './edit-count.js';
-import { supabase, quoteLink } from './supa.js';
+import { supabase, quoteLink, currentStaff } from './supa.js';
+import { clientTools, stepTool, mayNewContract, NEW_CONTRACT } from './pt-tools.js';
 import { canSeeQuoteList } from './manager-rules.js';
 import { PEOPLE } from './protocol.js';
 import { domainsOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows } from './process-mine.js';
@@ -77,6 +78,19 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   const dlg = h('dialog', { class: 'pt-dlg', 'aria-labelledby': 'pt-dlg-h' });
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.classList.remove('is-pop'); dlg.removeAttribute('style'); });
+  // The person's vault flag (public.can_use_vault(); in "צפייה בתור" the viewed person's row), for "כספת".
+  let vault = false;
+  loadVault().then((v) => { vault = v; }, () => {});
+  async function loadVault() {
+    const st = await currentStaff().catch(() => null);
+    if (st?.email) {
+      const { data: rows, error: err } = await supabase.from('staff').select('person, vault').eq('email', st.email).limit(1);
+      if (!err && rows?.length) return rows[0].vault === true && rows[0].person !== 'omer';
+    }
+    const { data: ok } = await supabase.rpc('can_use_vault');
+    return ok === true;
+  }
 
   // ── Data ──
   async function load() {
@@ -330,7 +344,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     return filterRows(table.rows, { q, filter, domain, newFrom: newFrom || null });
   }
   function mainView() {
-    return h('div', { class: 'pt-main', 'data-k': 'view-table' }, tools(), h('div', { id: 'pt-body', 'data-k': 'body' }, tableBody()), legend());
+    const make = mayNewContract(viewer) ? h('div', { class: 'pt-make', 'data-k': 'make' }, h('a', { class: 'btn btn-sm btn-primary', id: 'pt-new-contract', href: NEW_CONTRACT.href }, NEW_CONTRACT.label)) : null;
+    return h('div', { class: 'pt-main', 'data-k': 'view-table' }, make, tools(), h('div', { id: 'pt-body', 'data-k': 'body' }, tableBody()), legend());
   }
   function tableBody() {
     const rows = shownRows();
@@ -354,7 +369,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   }
   function clientCell(r) {
     return h('th', { class: 'pt-client', scope: 'row' },
-      h('button', { type: 'button', class: 'pt-cn', onclick: () => openMap(r) }, r.name),
+      h('button', { type: 'button', class: 'pt-cn', 'aria-haspopup': 'dialog', onclick: (e) => openTools(r, e.currentTarget) }, r.name),
       h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
       h('div', { class: 'pt-dates' }, datesText(r)),
       h('div', { class: 'pt-links' },
@@ -425,7 +440,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const next = r.next && (!ks || ks.includes(r.next.domain)) ? r.next : null;
     return h('article', { class: 'pt-card', 'data-k': r.id },
       h('div', { class: 'pt-card-head' },
-        h('button', { type: 'button', class: 'pt-cn', onclick: () => openMap(r) }, r.name),
+        h('button', { type: 'button', class: 'pt-cn', 'aria-haspopup': 'dialog', onclick: (e) => openTools(r, e.currentTarget) }, r.name),
         h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
         h('div', { class: 'pt-dates' }, datesText(r))),
       top ? h('p', { class: 'pt-card-late' }, `באיחור: ${top.text}`) : next ? h('p', { class: 'pt-card-next' }, `הבא: ${next.text}`) : h('p', { class: 'pt-card-next' }, r.highlights || 'הכול לפי התוכנית'),
@@ -642,6 +657,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
             h('span', {}, `${x.by}: ${x.from} ← ${x.to}`), h('span', { class: 'pt-sub' }, `${dayText(String(x.at).slice(0, 10))}${x.note ? ` · ${x.note}` : ''}`),
             i === 0 ? sideBtn('להחזיר לערך הקודם', previousMark(history, 0)) : null)))) : null),
       h('div', { class: 'dlg-foot' },
+        toolLink(r, id),
         h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg.close() }, 'ביטול'),
         h('button', { type: 'submit', class: 'btn btn-primary' }, s.pending ? 'לנסות שוב' : 'שמירה'))));
@@ -663,14 +679,45 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         s.note ? h('p', {}, `הערה: ${s.note}`) : null,
         h('p', { class: 'pt-readonly', role: 'note' }, owners ? `את השלב הזה מסמן/ת ${owners}. אפשר רק לראות.` : 'את השלב הזה מסמנים המנהלים. אפשר רק לראות.')),
       h('div', { class: 'dlg-foot' },
+        toolLink(r, id),
         h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: () => dlg.close() }, 'סגירה')));
     dlg.showModal();
   }
 
+  // "פתיחת <tool>": the page the step is worked in, when it has one and this person may open it (app/pt-tools.js).
+  function toolLink(r, id) {
+    const t = stepTool(viewer, id, r.id, { vault });
+    return t ? h('a', { class: 'btn btn-ghost pt-tool-go', 'data-tool': t.key, href: t.href }, t.text) : null;
+  }
+
+  // ── A client's tools: a button per page this person may open (a computer: beside the name; a phone: from below) ──
+  function openTools(r, from) {
+    const row = table.rows.find((x) => x.id === r.id) || r;
+    const list = clientTools(viewer, row.id, { vault });
+    fill(dlg,
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, row.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' },
+        h('ul', { class: 'pt-tools-list', 'aria-label': 'פתיחה' }, ...list.map((t) => h('li', {}, h('a', { class: 'btn pt-tool', 'data-tool': t.key, href: t.href }, t.label)))),
+        h('button', { type: 'button', class: 'btn btn-ghost pt-tool-map', onclick: () => openMap(row) }, 'כל השלבים של הלקוח')));
+    dlg.classList.add('is-pop');
+    dlg.showModal();
+    // A computer: next to the name (RTL: its right edge on the name's right edge), inside the screen.
+    if (from && window.matchMedia?.('(min-width: 701px)').matches) {
+      const b = from.getBoundingClientRect();
+      const w = dlg.offsetWidth;
+      const hgt = dlg.offsetHeight;
+      const left = Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8));
+      const top = Math.max(8, Math.min(b.bottom + 6, window.innerHeight - hgt - 8));
+      dlg.style.cssText = `margin:0;position:fixed;inset:${top}px auto auto ${left}px`;
+    }
+    dlg.querySelector('.pt-tool')?.focus();
+  }
+
   // ── The client's map: every domain, the next step, what is late ──
   function openMap(r, focusKey = null) {
     const row = table.rows.find((x) => x.id === r.id) || r;
+    if (dlg.open) dlg.close();
     fill(dlg,
       h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, row.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
       h('div', { class: 'dlg-body pt-map' },

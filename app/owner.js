@@ -988,11 +988,13 @@ mountSession(async (staff) => {
   // docs/ops.md, section 169). Their code stays; no address opens them.
   $('tab-now').hidden = true;
   $('tab-all').hidden = true;
-  $('tab-table').hidden = !mayTable;
+  // "טבלה", "סיכום היום" and "עבודה לפי עובד" left the tabs on 30.12.2026 (the owner; docs/ops.md,
+  // section 171); their code stays. The archive moved to the clients list (app/archive-ui.js).
+  $('tab-table').hidden = true;
   $('tab-shoots').hidden = !mayShoots;
-  $('tab-eod').hidden = !mayEod;
-  $('tab-work').hidden = !canSeeWorkHistory(v);
-  $('tab-archive').hidden = !mayArchive;
+  $('tab-eod').hidden = true;
+  $('tab-work').hidden = true;
+  $('tab-archive').hidden = true;
   // "תכנים מול החוזה" (22.11.2026): the owner and the managers (Irit, Ofir, Lior).
   $('tab-content').hidden = !isManager(v);
   // "טבלת ניהול" (30.12.2026): the owners and the managers.
