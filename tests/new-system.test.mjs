@@ -2,44 +2,47 @@
 // docs/ops.md, section 167).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { NEW_FOR_ALL, NEW_FIRST, newFirst, systemHere, keptEmail, isNewSystem, hashOf } from '../app/new-system.js';
+import { NEW_FOR_ALL, NEW_FIRST, newFirst, systemHere, keptUserId, isNewSystem } from '../app/new-system.js';
 import { check as checkLive, pristine, liveSource, readRef } from '../scripts/live-snapshot.mjs';
 import { sourceOf, ENTRIES } from '../scripts/sync-functions.mjs';
 import { bootEntries } from '../scripts/build-pages.mjs';
 
 const ROOT = new URL('..', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
-const sha = (s) => createHash('sha256').update(s).digest('hex');
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
   return { get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 };
-const session = (email) => ({ 'sb-x-auth-token': JSON.stringify({ access_token: 't', user: { id: 'u1', email } }) });
+const session = (id) => ({ 'sb-x-auth-token': JSON.stringify({ access_token: 't', user: { id, email: 'x@astrateg.test' } }) });
 
 test('the switch is off: one owner, nobody else, the server live', () => {
   assert.equal(NEW_FOR_ALL, false);
   assert.equal(NEW_FIRST.length, 1);
-  assert.match(NEW_FIRST[0], /^[0-9a-f]{64}$/);
+  assert.match(NEW_FIRST[0], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, 'an account id, no address');
   assert.equal(isNewSystem(), false, 'no page: the server');
   assert.equal(isNewSystem({ me: null, scope: 'office' }), false);
 });
 
-test('who opens the new system: the address of NEW_FIRST only, or the device choice', async () => {
-  const first = [sha('boss@astrateg.test')];
-  assert.equal(await newFirst('Boss@Astrateg.test ', { first }), true, 'case and spaces');
-  assert.equal(await newFirst('irit@astrateg.test', { first }), false);
-  assert.equal(await newFirst(null, { first }), false);
-  assert.equal(await newFirst('irit@astrateg.test', { first, all: true }), true, 'open to all');
-  assert.equal(await hashOf('boss@astrateg.test'), first[0]);
-  assert.equal(await systemHere({ storage: store(session('boss@astrateg.test')), first }), 'new');
-  assert.equal(await systemHere({ storage: store(session('irit@astrateg.test')), first }), 'live');
+test('who opens the new system: the account id of NEW_FIRST only, or the device choice', async () => {
+  const first = ['00000000-0000-4000-8000-00000000b055'];
+  assert.equal(newFirst(first[0], { first }), true);
+  assert.equal(newFirst('00000000-0000-4000-8000-0000000001a1', { first }), false);
+  assert.equal(newFirst(null, { first }), false);
+  assert.equal(newFirst('', { first }), false);
+  assert.equal(newFirst('00000000-0000-4000-8000-0000000001a1', { first, all: true }), true, 'open to all');
+  assert.equal(await systemHere({ storage: store(session(first[0])), first }), 'new');
+  assert.equal(await systemHere({ storage: store(session('00000000-0000-4000-8000-0000000001a1')), first }), 'live');
   assert.equal(await systemHere({ storage: store({}), first }), 'live', 'nobody signed in');
-  assert.equal(await systemHere({ storage: store({ ...session('irit@astrateg.test'), 'astrateg.ns.force': 'new' }), first }), 'new');
-  assert.equal(await systemHere({ storage: store({ ...session('boss@astrateg.test'), 'astrateg.ns.force': 'live' }), first }), 'live');
-  assert.equal(keptEmail(store(session('a@b.c'))), 'a@b.c');
-  assert.equal(keptEmail(store({ 'sb-x-auth-token': 'not json' })), null);
+  assert.equal(await systemHere({ storage: store({ ...session('00000000-0000-4000-8000-0000000001a1'), 'astrateg.ns.force': 'new' }), first }), 'new');
+  assert.equal(await systemHere({ storage: store({ ...session(first[0]), 'astrateg.ns.force': 'live' }), first }), 'live');
+  assert.equal(keptUserId(store(session('u-1'))), 'u-1');
+  assert.equal(keptUserId(store({ 'sb-x-auth-token': 'not json' })), null);
+});
+
+test('no address and no hash of one in the switch (the repo is public)', () => {
+  const src = read('app/new-system.js');
+  assert.doesNotMatch(src, /@|[0-9a-f]{64}|sha-?256|subtle\.digest/i);
 });
 
 test('every page opens through app/boot.js with its own module', () => {

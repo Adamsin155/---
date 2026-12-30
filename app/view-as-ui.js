@@ -27,7 +27,7 @@ export async function mountViewAs() {
   mounted = true;
   const user = await sessionUser();
   const real = user?.email ? await viewerFor(user.email) : null;
-  const may = !!user && await mayViewAs(real, user.email);
+  const may = !!user && await mayViewAs(real, user.id);
   const as = viewingAs();
   if (!may) {
     if (as) { stopViewAs(); location.reload(); }

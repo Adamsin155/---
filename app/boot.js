@@ -4,7 +4,7 @@
 // (docs/ops.md, section 167). When the new system is open to all, the pages go back to
 // <script type="module" src="app/<page>.js"> and this file goes.
 // (No top-level await: the older Safari of the office's Macs.)
-import { systemHere, keptEmail, NS_CLASS, NEW_FOR_ALL } from './new-system.js';
+import { systemHere, keptUserId, NS_CLASS, NEW_FOR_ALL } from './new-system.js';
 
 const root = document.documentElement;
 const tag = document.querySelector('script[type="module"][data-entry]');
@@ -21,11 +21,11 @@ export const opened = (NEW_FOR_ALL ? Promise.resolve('new') : systemHere()).catc
 // Nobody was signed in when the page opened (the sign-in screen): once someone signs in here
 // and that account opens the other system, the page is opened again in it.
 opened.then((system) => {
-  if (NEW_FOR_ALL || system !== 'live' || keptEmail()) return;
+  if (NEW_FOR_ALL || system !== 'live' || keptUserId()) return;
   const started = Date.now();
   const look = setInterval(() => {
     if (Date.now() - started > 10 * 60 * 1000) { clearInterval(look); return; }
-    if (!keptEmail()) return;
+    if (!keptUserId()) return;
     clearInterval(look);
     systemHere().then((now) => { if (now === 'new') location.reload(); }, () => {});
   }, 700);

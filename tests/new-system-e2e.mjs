@@ -4,7 +4,7 @@
 //  1. Everyone else opens the live system (app/live/), and sees exactly what the live site shows:
 //     the menu and the page's text are compared with the live ref served by BASE_LIVE_URL (a
 //     checkout of origin/fix/hide-late), page by page and role by role.
-//  2. The owner's device (NS_FORCE 'new': the owner of the tests has no address of NEW_FIRST) opens
+//  2. The owner's device (NS_FORCE 'new': the owner of the tests is not the account of NEW_FIRST) opens
 //     the new system: "טבלת ניהול" and "הגדרות שלבים", the "צפייה בתור" button.
 //  3. Viewing as each person: the band, their own menu (as when they open the new system
 //     themselves), their "המשימות שלי"; a write tried from the page and from the data layer never

@@ -1,7 +1,6 @@
 // "צפייה בתור" (app/view-as.js, app/view-as-ui.js, the guard in app/supa.js; docs/ops.md, section 167).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { writeOf, READ_RPCS, READ_FUNCTIONS, viewChoices, mayViewAs, refusal, refusedText, viewingAs, startViewAs, stopViewAs, VIEW_AS_KEY } from '../app/view-as.js';
 import { PEOPLE } from '../app/protocol.js';
@@ -61,14 +60,14 @@ test('who can be chosen: the staff, one each, not who left, not "the assigned ed
 });
 
 test('only an owner of NEW_FIRST may view as others', async () => {
-  const first = [createHash('sha256').update('boss@x.test').digest('hex')];
+  const first = ['00000000-0000-4000-8000-00000000b055'];
   const owner = { me: null, scope: 'office', error: null };
-  assert.equal(await mayViewAs(owner, 'boss@x.test', { first, storage: store() }), true);
-  assert.equal(await mayViewAs(owner, 'other-owner@x.test', { first, storage: store() }), false, 'the other owner');
-  assert.equal(await mayViewAs({ me: 'irit', scope: 'office' }, 'boss@x.test', { first, storage: store() }), false, 'not an owner account');
-  assert.equal(await mayViewAs({ me: null, scope: 'office', error: new Error('x') }, 'boss@x.test', { first, storage: store() }), false);
-  assert.equal(await mayViewAs({ me: 'irit', scope: 'office' }, 'irit@x.test', { first, storage: store({ 'astrateg.ns.force': 'new' }) }), false, 'a device choice is still an owner only');
-  assert.equal(await mayViewAs(owner, 'x@x.test', { first, storage: store({ 'astrateg.ns.force': 'new' }) }), true, 'the tests');
+  assert.equal(await mayViewAs(owner, first[0], { first, storage: store() }), true);
+  assert.equal(await mayViewAs(owner, '00000000-0000-4000-8000-0000000000aa', { first, storage: store() }), false, 'the other owner');
+  assert.equal(await mayViewAs({ me: 'irit', scope: 'office' }, first[0], { first, storage: store() }), false, 'not an owner account');
+  assert.equal(await mayViewAs({ me: null, scope: 'office', error: new Error('x') }, first[0], { first, storage: store() }), false);
+  assert.equal(await mayViewAs({ me: 'irit', scope: 'office' }, 'u-irit', { first, storage: store({ 'astrateg.ns.force': 'new' }) }), false, 'a device choice is still an owner only');
+  assert.equal(await mayViewAs(owner, 'u-x', { first, storage: store({ 'astrateg.ns.force': 'new' }) }), true, 'the tests');
 });
 
 test('the refusal reads as PostgREST\'s, with the words of the band', async () => {

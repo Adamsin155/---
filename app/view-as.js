@@ -12,7 +12,7 @@
 //   - Only for whoever may (mayViewAs: the owner of NEW_FIRST, signed in as an owner), and kept
 //     for this tab only (sessionStorage), under the owner's account id.
 // No imports but app/new-system.js: app/supa.js loads this.
-import { NEW_FIRST, NS_FORCE, hashOf, isNewSystem } from './new-system.js';
+import { NEW_FIRST, NS_FORCE, isNewSystem } from './new-system.js';
 
 export const VIEW_AS_KEY = 'astrateg.viewas';
 export const VIEW_AS_BLOCKED = 'astrateg:view-as-blocked';
@@ -35,15 +35,14 @@ export function startViewAs({ person, email, name, uid }, store = session()) {
 export function stopViewAs(store = session()) { try { store?.removeItem(VIEW_AS_KEY); } catch { /* no storage */ } }
 
 // Whether this signed-in person may view as others: an owner's account (viewer as in
-// app/protocol-ui.js viewerOf: no person, the office's scope) whose address is in NEW_FIRST
+// app/protocol-ui.js viewerOf: no person, the office's scope) whose account id is in NEW_FIRST
 // (or a device set to the new system, the browser tests: still an owner only).
-export async function mayViewAs(viewer, email, { first = NEW_FIRST, storage = globalThis.localStorage } = {}) {
+export async function mayViewAs(viewer, uid, { first = NEW_FIRST, storage = globalThis.localStorage } = {}) {
   if (!viewer || viewer.error || viewer.me || viewer.scope !== 'office') return false;
   let force = null;
   try { force = storage?.getItem(NS_FORCE) || null; } catch { force = null; }
   if (force === 'new') return true;
-  const h = await hashOf(email);
-  return !!h && first.includes(h);
+  return typeof uid === 'string' && !!uid && first.includes(uid);
 }
 
 // Who can be chosen: the staff list's people (app/protocol.js PEOPLE), not who left, not "the
