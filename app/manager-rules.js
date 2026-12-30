@@ -111,7 +111,7 @@ export const PROFILED = ['ofir', 'lior', 'irit', 'nadia', 'anna'];     // and th
 export const hasProfiles = (v) => isOwnerView(v) || (known(v) && PROFILED.includes(v.me));
 export const MODES = {
   mine: { key: 'mine', label: 'המשימות שלי', href: 'clients.html#mine' },
-  manager: { key: 'manager', label: 'מבט מנהל', href: 'owner.html#now' },
+  manager: { key: 'manager', label: 'מבט מנהל', href: 'owner.html#process' }, // "טבלת ניהול" since 30.12.2026 (was #now)
 };
 export const BACK_LABEL = 'חזרה למשימות שלי';
 // Where the manager profile opens: screen 1 for the managers (Lior too since 4.11.2026), screen 2

@@ -132,8 +132,8 @@ test('the paths: in clicks from the menu, through "מבט מנהל" when the scr
   assert.equal(guideOf(v('irit')).mine.find((s) => s.id === 'control').path, 'בתפריט ← לקוחות ← לשונית "בקרה יומית"');
   assert.match(guideOf(OWNER).manager.find((s) => s.id === 'control').path, /^כפתור "מבט מנהל".*לשונית "בקרה יומית"/);
   // Lior's "מבט מנהל" opens on screen 1 since 4.11.2026 (until then "כל הלקוחות במבט").
-  assert.equal(guideOf(v('lior')).switch.link, 'https://app.astrateg.tech/owner.html#now');
-  assert.equal(guideOf(OWNER).switch.link, 'https://app.astrateg.tech/owner.html#now');
+  assert.equal(guideOf(v('lior')).switch.link, 'https://app.astrateg.tech/owner.html#process');
+  assert.equal(guideOf(OWNER).switch.link, 'https://app.astrateg.tech/owner.html#process');
   // The calendar: "שליחת זימון" only for the office.
   assert.match(howto(v('ofir'), 'איפה היומן ואיך שולחים זימון?').path, /שליחת זימון/);
   assert.doesNotMatch(howto(v('eli'), 'איפה היומן שלי?').path, /זימון/);

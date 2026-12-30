@@ -90,7 +90,7 @@ await step('signing out as one role on page X and in as another: the second land
   // [who was there, the page they left, who signs in next, where that one lands]
   const PAIRS = [
     ['irit', 'messages.html', 'nadia', MINE],        // the owner's screenshot: an editor on the messages page
-    ['owner', 'owner.html#all', 'eli', MINE],
+    ['owner', 'owner.html#process', 'eli', MINE],
     ['nadia', 'editor.html', 'irit', MINE],
     ['ofir', 'clients.html#control', 'lior', MINE],
     ['lior', 'decisions.html', 'ilai', MINE],
@@ -414,7 +414,7 @@ await step('the phone\'s bar: a long name is shown short on one line, and its fu
 // ── 6. "בקליטה" ─────────────────────────────
 await step('"בקליטה" is one solid pill on every page that shows it, never a dashed outline', async () => {
   let seen = 0;
-  for (const [role, path, viewport] of [['owner', 'owner.html#all', IPHONE], ['irit', 'clients.html#clients', IPHONE], ['ofir', 'qa.html', WIDE], ['ofir', 'pass.html', WIDE], ['ilai', 'clients.html', WIDE], ['irit', `client.html?id=${cid(31)}`, IPHONE]]) {
+  for (const [role, path, viewport] of [['owner', 'owner.html#process', IPHONE], ['irit', 'clients.html#clients', IPHONE], ['ofir', 'qa.html', WIDE], ['ofir', 'pass.html', WIDE], ['ilai', 'clients.html', WIDE], ['irit', `client.html?id=${cid(31)}`, IPHONE]]) {
     const ctx = await context({ viewport });
     const page = await tab(ctx);
     await signIn(page, path, role);

@@ -56,7 +56,7 @@ test('everything the owners have, every work screen and the money: the owners an
     for (const [rule, fn] of Object.entries({ isManager, seesFinance, seesQuoteMoney, canSeeQuoteList, canSeeDeals, canArchive, canSeeTable, canSeeShootTable, canSeeOfficeQueues, canSeeQa, hasProfiles, canSendMessages, canSeeInsights, seesWholeTeam, canSeeOwnerScreen, canSeeWorkHistory, canUnassign, editsGantt, canManageTeam })) {
       assert.equal(fn(who), true, `${name}: ${rule}`);
     }
-    assert.equal(managerHome(who), 'owner.html#now', name);
+    assert.equal(managerHome(who), 'owner.html#process', name);
   }
   for (const who of REST.map(v)) {
     for (const [rule, fn] of Object.entries({ isManager, seesFinance, seesQuoteMoney, canSeeDeals, canArchive, canPurge, canSeeOwnerScreen, canSendMessages, canSeeInsights, canManageTeam, canAdminTeam })) {
@@ -80,7 +80,7 @@ test('Nadia and Anna (8.12.2026): managers in everything except money', () => {
     // Their own editing stays their personal profile.
     // "הטבלה שלי" (30.12.2026, section 167): they own steps.
     assert.deepEqual(profileMenu(who, 'mine').map((it) => it.id), ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'], who.me);
-    assert.equal(managerHome(who), 'owner.html#now', who.me);
+    assert.equal(managerHome(who), 'owner.html#process', who.me);
   }
   for (const fn of ['sees_income', 'can_approve_quotes']) for (const p of TWO) assert.equal(personsOf(fn).includes(p), false, `${fn}: ${p}`);
   assert.deepEqual(personsOf('is_office').filter((p) => TWO.includes(p)).sort(), [...TWO].sort());

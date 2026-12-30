@@ -116,7 +116,7 @@ async function step(name, fn) {
 }
 
 await step('the frame is in the first paint of the next page, before its modules, and is the frame the modules draw', async () => {
-  const PAGES = [`client.html?id=${CARD}`, 'clients.html#clients', 'owner.html#now', 'clients.html#mine', 'prep.html', 'gantt.html', 'qa.html', 'shoot.html', 'quotes.html', 'editor.html'];
+  const PAGES = [`client.html?id=${CARD}`, 'clients.html#clients', 'owner.html#process', 'clients.html#mine', 'prep.html', 'gantt.html', 'qa.html', 'shoot.html', 'quotes.html', 'editor.html'];
   for (const [role, viewport] of [['irit', PHONE], ['owner', PHONE], ['lior', PHONE], ['nadia', PHONE], ['eli', PHONE], ['irit', WIDE], ['ilai', WIDE]]) {
     const { page, ctx, gate } = await open(role, { viewport });
     await settle(page);
@@ -254,7 +254,7 @@ await step('the tab keeps the listed reads only, for this account, in sessionSto
   for (const role of ['irit', 'owner', 'ofir', 'nadia']) {
     const { page, ctx } = await open(role);
     await settle(page);
-    for (const path of [`client.html?id=${CARD}`, 'clients.html#clients', 'owner.html#now', 'quotes.html', 'clients.html#mine', `client.html?id=${CARD}`]) {
+    for (const path of [`client.html?id=${CARD}`, 'clients.html#clients', 'owner.html#process', 'quotes.html', 'clients.html#mine', `client.html?id=${CARD}`]) {
       await page.goto(`${BASE}${path}`);
       // (Not every one of these is every role's page: a page that says "אין לך גישה" counts as opened.)
       await page.waitForFunction(() => !('boot' in document.documentElement.dataset), null, { timeout: 30000 });

@@ -106,10 +106,10 @@ test('the menu offers a screen exactly when the page\'s own rule opens it', () =
 });
 
 test('nobody has a switch inside the menu (Irit\'s two entries went on 7.10.2026): the one switch is the button at the top', () => {
-  assert.deepEqual(menuOf(v('irit')).slice(0, 2).map((it) => [it.href, it.label]), [['clients.html#mine', 'המשימות שלי'], ['owner.html#now', 'מבט מנהל']]);
+  assert.deepEqual(menuOf(v('irit')).slice(0, 2).map((it) => [it.href, it.label]), [['clients.html#mine', 'המשימות שלי'], ['owner.html#process', 'מבט מנהל']]);
   for (const viewer of [OWNER, ...ROLES.map(v)]) assert.equal(menuOf(viewer).some((it) => 'mode' in it), false, viewer.me || 'owner');
   // Lior's second entry was "כל הלקוחות במבט" until 4.11.2026; a manager since, he has the switch's entry.
-  assert.deepEqual(menuOf(v('lior'))[1], { id: 'manager', href: 'owner.html#now', label: 'מבט מנהל' });
+  assert.deepEqual(menuOf(v('lior'))[1], { id: 'manager', href: 'owner.html#process', label: 'מבט מנהל' });
   // Without profiles the menu of either profile is the whole menu, unchanged; Ilai's leaves out
   // the package year and the calendar (the owner, 20.10.2026: they repeat his task list).
   for (const viewer of ['yariv', 'eli', 'stav'].map(v)) for (const p of ['mine', 'manager', null]) assert.deepEqual(profileMenu(viewer, p), menuOf(viewer), viewer.me);
