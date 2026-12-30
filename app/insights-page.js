@@ -264,7 +264,7 @@ mountSession(async (staff) => {
   $('link-payouts').hidden = !canSeePayouts(v);
   $('link-payouts').before(...officeLinks(v, 'insights.html'));
   $('in-ro').hidden = v.me !== 'lior';
-  if (v.me === 'lior') { $('nav-owner').textContent = 'כל הלקוחות במבט'; $('nav-owner').href = 'owner.html#all'; }
+  if (v.me === 'lior') { $('nav-owner').textContent = 'טבלת ניהול'; $('nav-owner').href = 'owner.html#process'; }
   monthOptions();
   await load();
 });

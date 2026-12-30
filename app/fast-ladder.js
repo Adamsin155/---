@@ -151,7 +151,10 @@ export function ladderAt(c, now = new Date()) {
   const resume = nextFastMoment(now);
   const paused = resume > now;
   const pauses = c.pauses || [];
-  const base = { paused, resumeAt: paused ? resume : null, slot: null, meeting: pauseNow(pauses, now) };
+  // `late`: past the process's business-day deadline (clientState's dueAt; docs/ops.md, section 162).
+  // Before it the minutes are a goal: their end is "היעד עבר", never "באיחור".
+  const late = !!c.state?.dueAt && now > c.state.dueAt;
+  const base = { paused, resumeAt: paused ? resume : null, slot: null, meeting: pauseNow(pauses, now), late };
   if (now < c.dueAt) return { ...base, phase: 'run', remaining: fastMsOutside(pauses, now, c.dueAt) };
   if (now < c.tellAt) return { ...base, phase: 'late', remaining: fastMsOutside(pauses, now, c.tellAt) };
   const n = Math.floor(fastMsOutside(pauses, c.tellAt, now) / (c.spec.every * MIN));
@@ -166,20 +169,21 @@ export const minutesLeft = (ms) => Math.max(0, Math.ceil(ms / MIN));
 // The one line said about a case to whoever looks at it (the cards of "המשימות שלי"):
 //   the one who does it:   "נשארו 7 דק׳" / "באיחור · עוד 4 דק׳" / "באיחור · ליאור עודכן"
 //   whoever waits for it:  "אצל אופיר לבדיקה · נשארו 7 דק׳" / "אצל אופיר לבדיקה · באיחור"
-export function ladderWords(c, now = new Date(), { waiting = false, managerName = 'ליאור', whoName = 'אופיר' } = {}) {
+export function ladderWords(c, now = new Date(), { waiting = false, whoName = 'אופיר' } = {}) {
   const t = ladderAt(c, now);
   const left = `${minutesLeft(t.remaining)} דק׳`;
   if (waiting) {
     const where = `אצל ${whoName} לבדיקה`;
     if (t.meeting && t.phase === 'run') return `${where} · ${whoName} בפגישת אפיון`;
-    return t.phase === 'run' ? `${where} · נשארו ${left}` : `${where} · באיחור`;
+    return t.phase === 'run' ? `${where} · נשארו ${left}` : `${where} · ${t.late ? 'באיחור' : 'היעד עבר'}`;
   }
   // In a meeting the count waits; `left` is what he will have when it ends.
   if (t.meeting && t.phase === 'run') return `${MEETING_WORDS} · אחריה ${left}`;
-  if (t.meeting && t.phase === 'late') return `באיחור · ${MEETING_WORDS}`;
   if (t.phase === 'run') return `נשארו ${left}`;
-  if (t.phase === 'late') return `באיחור · עוד ${left}`;
-  return `באיחור · ${managerName} עודכן`;
+  // Past the minutes: a goal that passed, and late only past the business-day deadline (section 162;
+  // nobody is told in minutes any more, so no "the manager was told").
+  const word = t.late ? 'באיחור' : 'היעד עבר';
+  return t.meeting && t.phase === 'late' ? `${word} · ${MEETING_WORDS}` : word;
 }
 
 export { fastOpen };

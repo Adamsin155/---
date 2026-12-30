@@ -1,0 +1,20 @@
+/* "הגדרות שלבים" (owner.html#settings; app/process-settings-ui.js; docs/ops.md, section 166). */
+.ps-view .ps-domain { background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: var(--ds-r-card); box-shadow: var(--ds-shadow-float); padding: 12px 16px; margin-block: 12px; }
+.ps-view .ps-dh { font-family: var(--ds-font-h); font-size: 1rem; color: var(--ds-navy); margin: 0 0 6px; }
+.ps-view .ps-dt { font-weight: 400; color: var(--ds-muted); font-size: .9rem; }
+.ps-view .ps-list { list-style: none; margin: 0; padding: 0; }
+.ps-view .ps-row { border-top: 1px solid var(--ds-line); padding-block: 10px; }
+.ps-view .ps-row:first-child { border-top: 0; }
+.ps-view .ps-row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; }
+.ps-view .ps-name { font-weight: 600; color: var(--ds-ink); min-width: 0; overflow-wrap: anywhere; grid-column: 1; }
+.ps-view .ps-tag { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: var(--ds-r-pill); background: var(--ds-amber-soft); color: var(--ds-ink); font-size: .78rem; font-weight: 500; }
+.ps-view .ps-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--ds-ink-2); font-size: .9rem; grid-column: 1; min-width: 0; }
+.ps-view .ps-edit { grid-column: 2; grid-row: 1 / span 2; min-height: 44px; min-width: 72px; }
+.ps-view .ps-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; margin-top: 10px; padding: 12px; background: var(--ds-soft); border-radius: var(--ds-r-item); }
+.ps-view .ps-field { display: grid; gap: 4px; font-size: .9rem; color: var(--ds-ink-2); min-width: 0; }
+.ps-view .ps-field .input { width: 100%; min-height: 44px; font-size: 16px; box-sizing: border-box; }
+.ps-view .ps-err { grid-column: 1 / -1; margin: 0; color: var(--ds-danger); min-height: 0; }
+.ps-view .ps-err:empty { display: none; }
+.ps-view .ps-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ps-view .ps-acts .btn { min-height: 44px; }
+.ps-view .ps-form .hint { grid-column: 1 / -1; margin: 0; }

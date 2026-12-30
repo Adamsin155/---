@@ -8,7 +8,7 @@
 // Pure data and logic, no DOM: shared by the pages (app/handoff-ui.js) and the
 // unit tests (tests/handoffs.test.mjs). Item keys are the protocol's own
 // (app/protocol.js); they are never renamed.
-import { PEOPLE, PROCESSES, pagesOwnerOf, GANTT_READY } from './protocol.js';
+import { PEOPLE, PROCESSES, pagesOwnerOf, accessOwnerOf, ACCESS_PAIR, GANTT_READY } from './protocol.js';
 import { clientState, addWorkingMinutes, isBusinessDay, isImmediate, inLanding } from './protocol-logic.js';
 import { partsIL, daysBetweenIL, atTimeIL, addDaysIL } from './tz.js';
 
@@ -54,7 +54,8 @@ export const HANDOFFS = [
     // One target per checker (optional: only the client's own is offered), so each record names
     // its person: `p05.handoff.ofir`, `p05.handoff.amit` (Amit's clients since 15.11.2026; `p05.handoff.noam`,
     // Noam's until she left on 10.11.2026, is in RETIRED).
-    to: ['ofir', 'amit'].map((p) => ({
+    // v16 (30.12.2026): the accesses are Anna's and Nadia's (pagesOwnerOf is the access owner now).
+    to: ACCESS_PAIR.map((p) => ({
       id: p, person: (ctx) => (pagesOwnerOf(ctx) === p ? p : null), optional: true, who: PEOPLE[p].name, proc: 'p06', until: ['p06.ok', 'p06.verified'],
       text: 'גישות התקבלו ל{client}. יש לך 30 דק׳ לבדוק אותן מהכספת במערכת ולסדר את העמודים.',
       due: [{ label: 'יעד', proc: 'p06', minutes: 30 }],
@@ -128,7 +129,8 @@ export const HANDOFFS = [
         due: [{ label: 'יעד', proc: 'p26' }],
       },
       {
-        id: 'lior', person: 'lior', proc: 'p30',
+        // v16 (30.12.2026): the campaigns are Anna's and Nadia's (Lior's before: p25.handoff.lior, RETIRED).
+        id: 'campaign', person: (ctx) => accessOwnerOf(ctx), who: 'מי שמטפלת בקמפיין', proc: 'p30',
         text: 'אופיר אישר את הסרטונים של {client}. אפשר לבחור סרטונים ולבנות קמפיין.',
         due: [{ label: 'יעד', proc: 'p30' }],
       },
@@ -179,6 +181,9 @@ export const toName = (person) => (nameOf(person) ? `ל${nameOf(person)}` : 'ל�
 const RETIRED = {
   'p07.handoff.irit': '9 גרפיקות מוכנות לבדיקה ← עירית', 'p05.handoff.ilai': 'גישות התקבלו ← עילאי',
   'p05.handoff.noam': 'גישות התקבלו ← נעם', // Noam left on 10.11.2026: her old records keep their words
+  // v16 (30.12.2026): the accesses left Ofir and Amit for Anna and Nadia; their records keep their words.
+  'p05.handoff.ofir': 'גישות התקבלו ← אופיר', 'p05.handoff.amit': 'גישות התקבלו ← עמית',
+  'p25.handoff.lior': 'אופיר אישר את הסרטונים ← ליאור', // the campaigns were Lior's until v16
   'p19.handoff.assigner': (note) => `יום הצילום הסתיים ← ${nameOf(note) || 'אופיר'}`,
 };
 export function describeMark(key, note = null) {
@@ -224,7 +229,8 @@ function nextBusinessDayAt(d, hhmm) {
 function resolveDue(spec, { stateOf, triggerAt, now }) {
   if (spec.now) return { label: spec.label, at: null, now: true, late: false, sla: null };
   let at = null;
-  if (spec.proc) at = stateOf(spec.proc)?.dueAt || null;
+  // The process's own goal (what the person works by); lateness is the business-day deadline's (section 162).
+  if (spec.proc) { const st = stateOf(spec.proc); at = st?.goalAt || st?.dueAt || null; }
   if (!at && spec.minutes && triggerAt) at = addWorkingMinutes(triggerAt, spec.minutes);
   if (!at && spec.nextBusinessDayAt && triggerAt) at = nextBusinessDayAt(triggerAt, spec.nextBusinessDayAt);
   if (!at) return { label: spec.label, at: null, now: false, late: false, sla: PROC_OF.get(spec.proc)?.sla || null };

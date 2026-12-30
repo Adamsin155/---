@@ -23,11 +23,11 @@ function lines(c, st, cs) {
   const p09 = by.get('p09');
   const out = [
     // Returned by Ofir for fixes (protocol v9): the line is open again, with the fix's own deadline.
-    { key: 'graphics', title: '9 גרפיקות', due: p07?.dueAt || null, done: done(cs, 'p07.made') && qaState(cs, '', 'graphics9').stage !== 'fixing' },
-    { key: 'gantt', title: 'שלד גאנט', due: p09?.dueAt || null, done: !!p09?.complete },
+    { key: 'graphics', title: '9 גרפיקות', due: p07?.goalAt || p07?.dueAt || null, done: done(cs, 'p07.made') && qaState(cs, '', 'graphics9').stage !== 'fixing' },
+    { key: 'gantt', title: 'שלד גאנט', due: p09?.goalAt || p09?.dueAt || null, done: !!p09?.complete },
   ];
   if (c.has_logo === false && p05?.proc.items.some((i) => i.key === 'p05.newlogo')) {
-    out.push({ key: 'logo', title: 'לוגו חדש', due: p07?.dueAt || null, done: done(cs, 'p05.newlogo') });
+    out.push({ key: 'logo', title: 'לוגו חדש', due: p07?.goalAt || p07?.dueAt || null, done: done(cs, 'p05.newlogo') });
   }
   return out;
 }

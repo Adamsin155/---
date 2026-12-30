@@ -145,10 +145,21 @@
 //     (the vault, the client's logins form, the characterization form's materials), as marks: once
 //     all of them are resolved, the merged item is passed by them (`passedIf: { all }`), so a client
 //     whose old marks were all done is done. 4 (the characterization form) is unchanged.
+// v16 (the owner's decisions of 30.12.2026, "מי צריך משתמש" of the management table; docs/ops.md,
+// section 166): who owns which step. Keys, items and clocks are unchanged; only owners move:
+//   - Characterization (4) is Ofir's: Amit no longer shares it (CHAR_PAIR) and is no longer offered as
+//     the one who characterizes; a client still set to her is Ofir's (CHAR_MOVED). Shiel's and Lior's
+//     meetings stay theirs, as today.
+//   - The accesses and the connections (5, 6, with Metricool) and the campaigns (30) are Anna's and
+//     Nadia's (ACCESS_PAIR): the client's own editor among them first, else Anna; the other shares it.
+//   - Amit: page design only, the Highlights (8, "עיצוב עמודים" in the table).
+//   - Yariv answers for the editing on time (EDIT_TIMING): the late editing of every editor is in his
+//     morning reminder. Irit keeps setting the shoot days (11). Stav (retention) has no item here: she
+//     has no clients screen (open question in the section).
 
 import { INFLUENCERS, STARS } from './catalog.js';
 
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 // The version that retired a process or an item (`retired`): what is retired applies to nobody.
 export const isRetired = (entry) => Number.isInteger(entry?.retired) && entry.retired <= PROTOCOL_VERSION;
 
@@ -227,16 +238,19 @@ export const PEOPLE = {
   ofir: { key: 'ofir', name: 'אופיר', role: 'אפיונים, פיקוח ובקרת איכות' },
   ilai: { key: 'ilai', name: 'עילאי', role: 'גרפיקה, סושיאל ותזמון', graphics: true },
   nirel: { key: 'nirel', name: 'ניראל', role: 'עריכת סרטוני נטלי, נירו, הצל ואריק, גרפיקה ומשימות מורכבות', editor: true, graphics: true },
-  nadia: { key: 'nadia', name: 'נדיה', role: 'עריכת וידאו', editor: true },
-  yariv: { key: 'yariv', name: 'יריב', role: 'עריכת וידאו', editor: true },
-  anna: { key: 'anna', name: 'אנה', role: 'עריכת וידאו', editor: true },
+  // v16 (30.12.2026): Nadia and Anna also take the accesses, the connections and the campaigns
+  // (ACCESS_PAIR); Yariv answers for the editing on time (EDIT_TIMING).
+  nadia: { key: 'nadia', name: 'נדיה', role: 'עריכת וידאו, גישות, חיבורים וקמפיינים', editor: true },
+  yariv: { key: 'yariv', name: 'יריב', role: 'עריכת וידאו ועמידה בזמני העריכה', editor: true },
+  anna: { key: 'anna', name: 'אנה', role: 'עריכת וידאו, גישות, חיבורים וקמפיינים', editor: true },
   eli: { key: 'eli', name: 'אלי', role: 'צלם ימי הצילום' },
   // Amit (the owner's decision of 15.11.2026): exactly what Noam did, beside Ofir. The
   // characterization meetings (4), the logins taken there (5), checking them and setting the pages
   // up with Metricool (6) and the Highlights (8), of the clients Irit picks her for
   // (clients.characterizer). A new client is still Ofir's (DEFAULT_CHARACTERIZER). Since 17.11.2026 she
   // shares all of it with Ofir on every client either of them owns (CHAR_PAIR below; docs/ops.md, section 139).
-  amit: { key: 'amit', name: 'עמית', role: 'אפיונים, הקמת דפים ו־Highlights' },
+  // v16 (the owner, 30.12.2026): page design only, the Highlights (8). The characterization is Ofir's.
+  amit: { key: 'amit', name: 'עמית', role: 'עיצוב עמודים' },
   // Noam left the company (the owner, 10.11.2026); Ofir took over all her work (FORMER_PEOPLE).
   // She stays here only so the history still shows her name (old marks, notes, and old clients
   // whose `characterizer` is 'noam'). `left`: no list, picker, menu or table offers her.
@@ -276,27 +290,43 @@ export const isFormer = (person) => !!PEOPLE[person]?.left;
 // when none was set: Ofir (Noam from 1.11 until she left on 10.11.2026; Lior only when
 // nobody else can). Amit since 15.11.2026 (the owner), picked per client; never the default.
 // Pages that need "who characterizes" read characterizerOf.
-export const CHARACTERIZERS = ['amit', 'ofir', 'shiel', 'lior'];
+// v16 (30.12.2026): the characterization is Ofir's; Amit is no longer offered (CHAR_MOVED below).
+export const CHARACTERIZERS = ['ofir', 'shiel', 'lior'];
 export const DEFAULT_CHARACTERIZER = 'ofir';
 // Who ran (or will run) the meeting as written on the client: for history and names.
 export const characterizedBy = (c) => c?.characterizer || DEFAULT_CHARACTERIZER;
+// v16: a client still set to Amit is characterized by Ofir (the history keeps her name: characterizedBy).
+export const CHAR_MOVED = { amit: 'ofir' };
 // Who does the characterizer's work now (someone who left is replaced).
-export const characterizerOf = (c) => FORMER_PEOPLE[characterizedBy(c)] || characterizedBy(c);
+export const characterizerOf = (c) => { const b = FORMER_PEOPLE[characterizedBy(c)] || characterizedBy(c); return CHAR_MOVED[b] || b; };
 // Whose are the pages and the Highlights (6, 8) of a client: the one who characterizes it,
 // Amit or Ofir (Amit since 15.11.2026, as Noam was). When Lior ran the meeting (only when nobody
 // else could) or Shiel did (he does only the characterization, 9.11.2026), Ofir's.
+// v16 (the owner, 30.12.2026): the accesses and the connections of every client (5, 6 with Metricool),
+// and its campaigns (30), are Anna's and Nadia's: the client's own editor among them answers for it
+// first (they each work their own clients), else the first of the pair; the other shares it (either
+// marks it, either takes it, "אני על זה"; answersFor below). A one-line change each.
+export const ACCESS_PAIR = ['anna', 'nadia'];
+export const accessOwnerOf = (c) => [c?.editor, c?.editor2].find((e) => ACCESS_PAIR.includes(e)) || ACCESS_PAIR[0];
+export const withAccess = (c) => { const a = accessOwnerOf(c); return [a, ...ACCESS_PAIR.filter((p) => p !== a)]; };
+// Who checks the accesses, opens a missing network and hears of a fixed login (the vault, the client's
+// logins form, the tasks of the card): until v16 the characterizer's, Amit or Ofir; now the access owner.
 export const PAGES_INSTEAD = { lior: 'ofir', shiel: 'ofir' };
-export const pagesOwnerOf = (c) => PAGES_INSTEAD[characterizerOf(c)] || characterizerOf(c);
+export const pagesOwnerOf = (c) => accessOwnerOf(c);
+// v16: who answers for the editing on time (Yariv): every editor's late editing is in his morning reminder.
+export const EDIT_TIMING = 'yariv';
 // Ofir and Amit share the characterization (the owner, 17.11.2026: "the same permission as Ofir";
 // docs/ops.md, section 139). Wherever one of them owns a step of 4, 5, 6 or 8 of a client, the other
 // owns it too: both see it in their work, either marks it, either takes it ("אני על זה"). The client's
 // characterizer (clients.characterizer) stays first: the reminders go to them (characterizerOf,
 // pagesOwnerOf), and while nobody took the step only they are late for it (answersFor). Shiel's and
 // Lior's meetings stay theirs alone (Ofir has no part in them either).
-export const CHAR_PAIR = ['ofir', 'amit'];
+// v16 (30.12.2026): the characterization is Ofir's alone, so the pair is Ofir only (withPair adds nobody).
+export const CHAR_PAIR = ['ofir'];
 export const withPair = (list) => (list.some((p) => CHAR_PAIR.includes(p)) ? [...list, ...CHAR_PAIR.filter((p) => !list.includes(p))] : list);
-// Who answers for a step nobody took: the partner who was added by withPair is not late for it.
-export const answersFor = (owners = []) => (CHAR_PAIR.includes(owners[0]) ? owners.filter((p) => p === owners[0] || !CHAR_PAIR.includes(p)) : owners);
+// Who answers for a step nobody took: the partner who was added by withPair (or withAccess) is not late for it.
+const PAIRS = [CHAR_PAIR, ACCESS_PAIR];
+export const answersFor = (owners = []) => { const pair = PAIRS.find((x) => x.length > 1 && x.includes(owners[0])); return pair ? owners.filter((p) => p === owners[0] || !pair.includes(p)) : owners; };
 // Who gets no notification at all (the owner, 9.11.2026: Shiel): no push, no WhatsApp, no reminder,
 // no line in the owners' 19:00 table, and nobody is reminded instead when his own work is late
 // (app/reminder-engine.js, app/day-summary.js). Nor is anyone offered to give them a task.
@@ -528,9 +558,8 @@ export const CALL_TOPICS = [
 
 // Owners may depend on the client (who ran the characterization, which editor was assigned).
 const characterizer = (c) => withPair([characterizerOf(c)]);
-// Whoever characterizes takes the access in the meeting (Ofir, Shiel or Lior, whoever ran it);
-// before anyone was set, Irit gets it from the client.
-const accessOwners = (c) => (CHARACTERIZERS.includes(characterizerOf(c)) && c.characterizer ? withPair([characterizerOf(c)]) : ['irit']);
+// v16 (30.12.2026): the accesses are Anna's and Nadia's (withAccess), whoever runs the meeting.
+const accessOwners = (c) => withAccess(c);
 const editorOf = (c) => (c.editor ? editorsOf(c) : ['editor']);
 // A day like Natali's: hers, Niro's or that of "הצל" (28.10.2026).
 const isStar = (c) => isStarDay(c.shoot_type);
@@ -603,6 +632,21 @@ export const PHASES = [
   { key: 'renewal', title: 'חידוש וסיום' },
 ];
 
+// When work counts as late (the owner, 30.12.2026; docs/ops.md, section 162): business-day
+// targets per domain of the management table, counted from the deal (a shoot round: from
+// the day it was added) or from the shoot day, at the office's close. A process of a domain
+// is never late before its domain's target, whatever its own (minutes, hours) says; any
+// other process is late from the end of the business day after its own deadline at the
+// earliest (lateDeadline in app/protocol-logic.js). Each number is a one-line change.
+// p06's Metricool connection is part of 6, so 6 sits under its first domain (אפיון).
+export const LATE_DOMAINS = [
+  { key: 'char', title: 'אפיון', from: 'deal', days: 3, procs: ['p04', 'p05', 'p05b', 'p06'] },
+  { key: 'setup', title: 'הקמה', from: 'deal', days: 4, procs: ['p07', 'p07b', 'p08'] },
+  { key: 'scripts', title: 'תסריטים', from: 'deal', days: 7, procs: ['p12', 'p13'] },
+  { key: 'sched', title: 'קביעת יום צילום', from: 'deal', days: 10, procs: ['p11'] },
+  { key: 'edit', title: 'עריכה', from: 'shoot', days: 14, procs: ['p22', 'p22a', 'p24', 'p25', 'p26', 'p27'] },
+];
+
 // The 8 stations of the client journey (docs/plan/system-plan.md, section 4):
 // where an existing client is placed when imported, and the owner's bar. Each
 // station is a run of processes in PROCESSES order; against PHASES above:
@@ -663,8 +707,8 @@ export const PROCESSES = [
     id: 'p03', num: '3', phase: 'onboarding', title: 'קביעת פגישת אפיון', owners: ['irit'],
     sla: 'עד 5 דקות מרגע שאיש המכירות שולח את פרטי הלקוח',
     due: { from: 'deal', minutes: 5 },
-    what: 'בודקים את הזמינות של מבצע האפיון (עמית, אופיר או שיאל), ומתאמים עם הלקוח פגישה פיזית במועד המוקדם ביותר. עד 3 פגישות אפיון ביום; לכל פגישה משוריין חלון של שעתיים. פתיחת הקבוצה וקביעת האפיון נעשות במקביל.',
-    ownerNote: 'מבצע האפיון הוא עמית, אופיר או שיאל. ליאור יוצא לאפיון רק כשהם לא יכולים ואין עובד אחר. מי שהיה אמור לצאת מודיע לו ומעביר שם, מועד, כתובת ושעה.',
+    what: 'בודקים את הזמינות של מבצע האפיון (אופיר או שיאל), ומתאמים עם הלקוח פגישה פיזית במועד המוקדם ביותר. עד 3 פגישות אפיון ביום; לכל פגישה משוריין חלון של שעתיים. פתיחת הקבוצה וקביעת האפיון נעשות במקביל.',
+    ownerNote: 'מבצע האפיון הוא אופיר או שיאל. ליאור יוצא לאפיון רק כשהם לא יכולים ואין עובד אחר. מי שהיה אמור לצאת מודיע לו ומעביר שם, מועד, כתובת ושעה.',
     needs: ['characterizer', 'char_at'],
     items: [
       { key: 'p03.who', label: 'נקבע מי מבצע את האפיון (עמית, אופיר או שיאל, או ליאור כשהם לא יכולים)', retired: 13 },
@@ -737,7 +781,7 @@ export const PROCESSES = [
   },
   {
     id: 'p05', num: '5', phase: 'onboarding', title: 'לקיחת גישות לרשתות', owners: accessOwners,
-    ownerNote: 'מי שמבצע את האפיון לוקח את הגישות בפגישה. אחרת עירית בודקת מול הלקוח אילו רשתות יש לו ואם הוא יודע את הגישות. אין רשתות: משימה למי שמסדר את העמודים (עמית או אופיר) לפתוח.',
+    ownerNote: 'אנה ונדיה (מי שהלקוח אצלה, ואם אין, אנה): מקבלות מהלקוח את הגישות לכל הרשתות. אין רשתות: משימה להן לפתוח.',
     sla: 'מיד במהלך או מיד לאחר פגישת האפיון',
     start: { from: 'char' }, due: { from: 'charEnd' },
     what: 'מקבלים מהלקוח גישה לכל הרשתות הרלוונטיות ולוקחים גם את חומרי המותג.',
@@ -782,7 +826,8 @@ export const PROCESSES = [
     // not got, setting the pages up and Metricool (his since v11). Lior keeps the broken logins.
     // Ilai keeps his read of the vault: he still posts the graphics to the networks (7ב, 23ב).
     // Who owns an item needs no new protocol version (app/protocol-versions.js).
-    id: 'p06', num: '6', phase: 'onboarding', title: 'בדיקת הגישות וסידור הרשתות', owners: (c) => withPair([pagesOwnerOf(c)]),
+    // v16 (30.12.2026): Anna's and Nadia's, the accesses and the connections (withAccess).
+    id: 'p06', num: '6', phase: 'onboarding', title: 'בדיקת הגישות וסידור הרשתות', owners: (c) => withAccess(c),
     sla: 'עד 30 דקות מרגע קבלת הגישות',
     // v14: from the access (the vault, the client's form) or the characterizer's one mark of 5, whichever came first.
     start: { from: 'item:p05.access|p05.got' }, due: { from: 'item:p05.access|p05.got', minutes: 30 },
@@ -852,10 +897,11 @@ export const PROCESSES = [
   },
   {
     // v14 (Ofir: "לאחד"): 8 and 8ב are one mark, here; 8ב left. The upload is part of the two hours.
-    id: 'p08', num: '8', phase: 'parallel', title: 'הכנת Highlights', owners: (c) => withPair([pagesOwnerOf(c)]),
+    // v16 (30.12.2026): Amit's, page design only ("עיצוב עמודים" in the management table).
+    id: 'p08', num: '8', phase: 'parallel', title: 'הכנת Highlights', owners: ['amit'],
     sla: 'עד שעתיים לאחר האפיון, במקביל לגרפיקות',
     start: { from: 'charEnd' }, due: { from: 'charEnd', hours: 2 },
-    what: 'מבצע האפיון (עמית או אופיר) מכין עד 4 Highlights לפי העסק והמידע מפגישת האפיון, ומעלה אותם לעמודי הלקוח ברשתות.',
+    what: 'עמית מכינה עד 4 Highlights לפי העסק והמידע מפגישת האפיון, ומעלה אותם לעמודי הלקוח ברשתות.',
     items: [
       { key: 'p08.ok', label: 'ה־Highlights הוכנו והועלו לרשתות', passedIf: { all: ['p08.done', 'p08.saved', 'p08b.posted'] } },
       { key: 'p08.done', label: 'הוכנו עד 4 Highlights לפי השירותים, המוצרים ושפת העסק', retired: 14 },
@@ -863,7 +909,7 @@ export const PROCESSES = [
     ],
   },
   {
-    id: 'p08b', num: '8ב', phase: 'parallel', title: 'העלאת ה־Highlights לרשתות', owners: (c) => withPair([pagesOwnerOf(c)]), retired: 14,
+    id: 'p08b', num: '8ב', phase: 'parallel', title: 'העלאת ה־Highlights לרשתות', owners: ['amit'], retired: 14, // v16: the Highlights are Amit's (8)
     sla: 'עד 30 דקות עבודה מרגע שה־Highlights הוכנו',
     // v7: the Highlights are ready (process 8 complete: prepared and saved): Ofir uploaded them; since 1.11.2026 the characterizer (Noam or Ofir).
     start: { from: 'p08' }, due: { from: 'p08', minutes: 30 },
@@ -1304,7 +1350,8 @@ export const PROCESSES = [
     ],
   },
   {
-    id: 'p30', round: true, num: '30', phase: 'publish', title: 'בניית הקמפיינים', owners: ['lior'],
+    // v16 (30.12.2026): the clients' campaigns are Anna's and Nadia's (withAccess).
+    id: 'p30', round: true, num: '30', phase: 'publish', title: 'בניית הקמפיינים', owners: (c) => withAccess(c),
     sla: 'עד יום עסקים אחד מרגע קבלת הסרטונים המוכנים',
     start: { from: 'p25' }, due: { from: 'p25', businessDays: 1 },
     items: [

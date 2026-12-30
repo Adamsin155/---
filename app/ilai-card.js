@@ -254,7 +254,7 @@ function gfxCard(x, ctx, batch) {
     },
     // Kept from the tap itself (not the toggle event, which a redraw between the two can lose).
     h('summary', { class: 'il-gfx-s', id: `${idp}-s`, onclick: (e) => { if (e.currentTarget.parentElement.open) openCards.delete(key); else openCards.add(key); } },
-      cardHead(batch, c, BATCH[batch].proc, batch === 'first' ? '9 גרפיקות ראשונות' : 'יתרת הגרפיקות', until(x.state.dueAt)),
+      cardHead(batch, c, BATCH[batch].proc, batch === 'first' ? '9 גרפיקות ראשונות' : 'יתרת הגרפיקות', until(x.state.goalAt || x.state.dueAt)),
       h('span', { class: 'il-gfx-line' },
         where ? h('span', { class: `il-gfx-n${q.stage === 'fixing' ? ' late' : ''}` }, where) : null,
         h('span', { class: 'btn btn-sm k-btn-navy il-gfx-go', 'aria-hidden': 'true' },
@@ -295,7 +295,7 @@ function ganttCard(x, ctx) {
   const c = x.client;
   // v13: nothing to press. Once every content row is "תוזמן" the system closes it, and Irit is told.
   return h('li', { class: 'wproc il-card', 'data-key': `il-gantt:${c.id}:${x.pre}` },
-    cardHead('gantt', c, x.state.proc.id, `תזמון וגאנט${x.n ? ` · סבב ${x.n}` : ''}`, until(x.state.dueAt)),
+    cardHead('gantt', c, x.state.proc.id, `תזמון וגאנט${x.n ? ` · סבב ${x.n}` : ''}`, until(x.state.goalAt || x.state.dueAt)),
     h('p', { class: 'task-meta' }, 'מסמנים ״תוזמן״ בגאנט. כשכל התכנים מתוזמנים, זה נסגר לבד ועירית מקבלת ״לשלוח גאנט״.'),
     h('div', { class: 'of-acts il-go' }, h('a', { class: 'btn btn-sm k-btn-navy gantt-go', href: ganttUrl(c.id) }, 'פתיחת גאנט התוכן', h('span', { class: 'sr-only' }, ` של ${c.name}`))));
 }

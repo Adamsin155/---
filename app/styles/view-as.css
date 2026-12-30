@@ -1,0 +1,47 @@
+/* "צפייה בתור" (app/view-as-ui.js; docs/ops.md, section 167): the owner's button, the list of the
+   staff, and the band at the top of every page while viewing as someone. */
+.va-btn { background: transparent; color: var(--ds-navy); cursor: pointer; font-family: inherit; }
+.va-btn:hover { background: var(--ds-ground); color: var(--ds-navy); }
+.va-on .va-btn { background: var(--ds-hot); border-color: var(--ds-hot); color: var(--ds-on-hot); }
+/* A phone's top bar has no room for one more button: there it is the slim line above the page (.va-strip),
+   and while viewing, "החלפה" in the band. */
+.va-strip { display: none; }
+@media (max-width: 760px) {
+  .va-btn { display: none; }
+  .va-strip { display: flex; justify-content: flex-end; padding: 8px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  .va-strip .va-open { background: transparent; color: var(--ds-navy); min-height: 40px; }
+}
+@media print { .va-btn, .va-band, .va-strip { display: none; } }
+
+.va-dlg { width: min(520px, calc(100vw - 24px)); padding: 0; }
+.va-dlg .dlg-body { padding: 0 22px 22px; }
+.va-lede { margin: 0 0 14px; color: var(--ds-muted); font-size: 14.5px; line-height: 1.5; }
+.va-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: min(60vh, 520px); overflow: auto; }
+.va-pick {
+  display: grid; gap: 2px; text-align: start; min-height: 56px; padding: 10px 14px; cursor: pointer; font: inherit;
+  border-radius: var(--ds-r-item); border: 1.5px solid var(--ds-line); background: var(--ds-surface); color: var(--ds-ink);
+}
+.va-pick:hover { border-color: var(--ds-navy); background: var(--ds-ground); }
+.va-pick strong { font-size: 15.5px; font-weight: 600; }
+.va-pick small { color: var(--ds-muted); font-size: 12.5px; line-height: 1.35; }
+.va-pick.is-on { border-color: var(--ds-hot); background: var(--ds-hot-soft); }
+.va-pick.va-me { grid-column: 1 / -1; background: var(--ds-navy); border-color: var(--ds-navy); color: var(--ds-on-navy); font-weight: 600; }
+.va-wait, .va-err { margin: 0; color: var(--ds-muted); }
+.va-err { color: var(--ds-danger); }
+
+.va-band {
+  position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 10px max(16px, env(safe-area-inset-left)) 10px max(16px, env(safe-area-inset-right));
+  background: var(--ds-hot); color: var(--ds-on-hot); font-size: 14.5px; line-height: 1.35;
+}
+.va-t { font-weight: 700; }
+.va-said { font-weight: 600; }
+.va-said:empty { display: none; }
+.va-acts { display: flex; gap: 8px; margin-inline-start: auto; }
+.va-change { background: transparent; color: var(--ds-on-hot); border-color: var(--ds-on-hot); }
+.va-change:hover { background: color-mix(in srgb, var(--ds-on-hot) 10%, transparent); color: var(--ds-on-hot); }
+.va-back {
+  min-height: 40px; padding: 6px 16px; border-radius: var(--ds-r-pill); cursor: pointer; font: inherit; font-weight: 600;
+  border: 1.5px solid var(--ds-navy); background: var(--ds-navy); color: var(--ds-on-navy);
+}
+.va-back:hover { background: var(--ds-navy-2); }

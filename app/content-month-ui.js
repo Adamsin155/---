@@ -50,15 +50,19 @@ export function mountContentList(el, { clients }) {
     const unlinked = conn ? list.filter((c) => noBrand(c, now)) : [];
     const notYet = conn ? list.filter((c) => hasContents(c) && c.metricool_blog_id && !map.get(c.id)?.first).length : 0;
     const ended = key < monthOf(now);
+    const split = [...map.values()].some((d) => d.split);
     fill(el,
       h('div', { class: 'cmo-head' },
-        h('h2', { class: 'wgroup-h', id: 'cmo-h' }, `חסרים תכנים ב${label} `, h('span', { class: 'n' }, String(short.length))),
+        h('h2', { class: 'wgroup-h', id: 'cmo-h' }, `חסרים ${split ? 'סרטונים' : 'תכנים'} ב${label} `, h('span', { class: 'n' }, String(short.length))),
         chips),
-      h('p', { class: 'hint' }, `לפי Metricool: מה שעלה ומה שמתוזמן ל${label}, מול החלק של החודש בחוזה (סך התכנים בחוזה חלקי חודשי החוזה). ${counted} לקוחות נספרים.`),
+      h('p', { class: 'hint' }, split
+        ? `לפי Metricool: כמה סרטונים עלו ומתוזמנים ל${label}, מול החלק של החודש בחוזה. הרשימה לפי הסרטונים; הגרפיקות בספירה נפרדת לידם. ${counted} לקוחות נספרים.`
+        : `לפי Metricool: מה שעלה ומה שמתוזמן ל${label}, מול החלק של החודש בחוזה (סך התכנים בחוזה חלקי חודשי החוזה). ${counted} לקוחות נספרים.`),
       short.length ? h('ol', { class: 'cmo-list', 'aria-labelledby': 'cmo-h' }, ...short.map(({ client: c, month: m }) => h('li', { class: 'cmo-row' },
         h('a', { class: 'cmo-name', href: card(c) }, nameOf(c)),
-        h('span', { class: 'cmo-n num', dir: 'ltr', 'aria-label': `${ended ? m.posted : m.planned} מתוך ${m.target}` }, `${ended ? m.posted : m.planned}/${m.target}`),
-        h('span', { class: 'cmo-sub' }, ended || which === 'next' ? `חסרים ${m.missing}` : `עלו ${m.posted}${m.scheduled ? ` · מתוזמנים ${m.scheduled}` : ''} · חסרים ${m.missing}`))))
+        h('span', { class: 'cmo-n num', dir: 'ltr', 'aria-label': `${m.split ? 'סרטונים ' : ''}${ended ? m.posted : m.planned} מתוך ${m.target}` }, `${ended ? m.posted : m.planned}/${m.target}`),
+        h('span', { class: 'cmo-sub' }, (m.split ? 'סרטונים: ' : '') + (ended || which === 'next' ? `חסרים ${m.missing}` : `עלו ${m.posted}${m.scheduled ? ` · מתוזמנים ${m.scheduled}` : ''} · חסרים ${m.missing}`),
+          m.graphic ? h('span', { class: `cmo-gfx${m.graphic.short ? ' is-warn' : ''}` }, ` · גרפיקות: ${ended ? m.graphic.posted : m.graphic.planned} מתוך ${m.graphic.target}${m.graphic.missing ? `, חסרות ${m.graphic.missing}` : ''}`) : null))))
         : h('p', { class: 'cmo-ok' }, counted ? `כל הלקוחות מתוזמנים במלואם ל${label}.` : 'עוד אין לקוחות שנספרים.'),
       unlinked.length ? h('p', { class: 'cmo-foot' }, `לא מחוברים ל־Metricool ולכן לא נספרים: ${unlinked.slice(0, 6).map(nameOf).join(', ')}${unlinked.length > 6 ? ` ועוד ${unlinked.length - 6}` : ''}.`) : null,
       notYet ? h('p', { class: 'cmo-foot' }, `${notYet === 1 ? 'לקוח אחד מחובר' : `${notYet} לקוחות מחוברים`} ועוד בלי אף תוכן ב־Metricool: הספירה שלהם מתחילה בחודש של התוכן הראשון.`) : null);

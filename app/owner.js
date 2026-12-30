@@ -36,6 +36,11 @@ import { TZ, dayKeyIL, dayFromKeyIL, daysBetweenIL } from './tz.js';
 // The manager profile (app/manager-rules.js): the table and the archive.
 import { canArchive, canPurge, canSeeTable, canSeeShootTable, seesFinance, sameName, isManager } from './manager-rules.js';
 import { mountContentList } from './content-month-ui.js';
+// "טבלת ניהול" (docs/ops.md, section 163): the owners and the managers.
+import { mountProcessTable } from './process-table-ui.js';
+import { firstOwnerTab, ownerTabFor } from './process-mine.js';
+// "הגדרות שלבים" (docs/ops.md, section 166): the owners and the managers.
+import { mountProcessSettings } from './process-settings-ui.js';
 import {
   tableRow, columnsFor, filterRows, sortRows, filterOptions, toCsv, csvName, DEFAULT_FILTERS, dayText as dmy, moneyText,
 } from './manager-table.js';
@@ -209,7 +214,7 @@ function renderKeepingFocus() {
 }
 
 // ── Tabs ────────────────────────────────────
-const TABS = ['now', 'all', 'eod', 'work', 'table', 'shoots', 'content', 'archive'];
+const TABS = ['now', 'all', 'eod', 'work', 'process', 'table', 'shoots', 'content', 'settings', 'archive'];
 const tabsShown = () => TABS.filter((t) => !$(`tab-${t}`).hidden);
 // The page's heading follows the tab.
 const VIEW_TITLES = {
@@ -217,9 +222,11 @@ const VIEW_TITLES = {
   all: ['כל הלקוחות במבט', 'איפה כל לקוח, מה הבא, מי ומתי. לחיצה על לקוח מציגה את השאר.'],
   eod: ['סיכום היום', 'כמה פריטים באיחור אצל כל עובד, ומה היה להיום ועוד לא בוצע.'],
   work: ['עבודה לפי עובד', 'מה כל עובד עשה בכל יום. בוחרים עובד, ואז יום.'],
+  process: ['טבלת ניהול', 'כל הלקוחות וכל השלבים במסך אחד. לוחצים על משבצת כדי לסמן או לראות פרטים.'],
   table: ['כל הלקוחות בטבלה', 'שורה לכל לקוח: מה בחוזה, איפה הוא עומד, מה הבא ומה בוצע. מיון, סינון וייצוא.'],
   shoots: ['טבלת ימי צילום', 'כל הלקוחות הפעילים לפי יום הצילום האחרון שהתקיים: מי שצולם הכי מזמן למעלה, ומתחתם מי שטרם צולם.'],
-  content: ['תכנים מול החוזה', 'לכל לקוח: כמה תכנים עלו ומתוזמנים ב־Metricool החודש, מול מה שמגיע לו לפי החוזה. החסרים למעלה.'],
+  content: ['תכנים מול החוזה', 'לכל לקוח: כמה סרטונים וכמה גרפיקות עלו ומתוזמנים ב־Metricool החודש, כל אחד מול מה שמגיע לו לפי החוזה. החסרים בסרטונים למעלה.'],
+  settings: ['הגדרות שלבים', 'מי אחראי על כל שלב, תוך כמה ימי עבודה, ואיך הוא נקרא. בלי מתכנת.'],
   archive: ['ארכיון', 'לקוחות שהועברו לארכיון: שחזור, או מחיקה לצמיתות.'],
 };
 // The chosen tab is brought whole into its row, which scrolls sideways on a phone when
@@ -234,8 +241,11 @@ function showTab(tab) {
   if (t.left < r.left + pad) row.scrollLeft -= r.left + pad - t.left;
   else if (t.right > r.right - pad) row.scrollLeft += t.right - (r.right - pad);
 }
+// The first tab when the address names none (or a hidden one, #now and #all since 30.12.2026):
+// "טבלת ניהול" for whoever sees it, else the first tab shown; 'all' only when no tab is shown at all.
+const firstView = () => firstOwnerTab(tabsShown());
 function setView(v, focus = false) {
-  view = tabsShown().includes(v) ? v : tabsShown()[0];
+  view = tabsShown().includes(v) ? v : firstView();
   const [title, sub] = VIEW_TITLES[view];
   $('ow-title').textContent = title;
   $('ow-sub').textContent = sub;
@@ -264,13 +274,17 @@ $('ow-tabs').addEventListener('keydown', (e) => {
   setView(next, true);
 });
 
+let processUi = null;
 function render() {
+  if (view !== 'process') processUi?.hide();
+  if (view === 'process') { processUi ||= mountProcessTable($('view-process'), { viewer, toast }); processUi.show(); return; }
   if (view === 'now') renderNow();
   else if (view === 'eod') renderEod();
   else if (view === 'work') renderWork();
   else if (view === 'table') renderTable();
   else if (view === 'shoots') renderShoots();
   else if (view === 'content') renderContent();
+  else if (view === 'settings') renderSettings();
   else if (view === 'archive') renderArchive();
   else renderAll();
 }
@@ -916,6 +930,12 @@ function renderContent() {
   if (!contentList) { contentList = mountContentList($('view-content'), { clients: () => allClients }); contentList.reload(); return; }
   contentList.render();
 }
+// ── "הגדרות שלבים" (app/process-settings-ui.js) ──
+let settingsUi = null;
+function renderSettings() {
+  if (!settingsUi) { settingsUi = mountProcessSettings($('view-settings'), { viewer: () => viewer, toast }); return; }
+  settingsUi.render();
+}
 
 // ── Refresh ─────────────────────────────────
 $('btn-refresh').addEventListener('click', () => { archived = null; load(); });
@@ -964,7 +984,10 @@ mountSession(async (staff) => {
   // "חוזים חריגים לאישור": on top of the owner's screen (Irit, Ofir and Lior see it here too).
   mountApprovals($('approvals-card'), v, { mail: staff.email, toast });
   // Screen 1 is the managers'; Lior opens straight on screen 2 (and has the table, without prices).
-  $('tab-now').hidden = !isOwner;
+  // "מה דורש אותי" and "כל הלקוחות במבט" left the tabs on 30.12.2026 (the owner: "טבלת ניהול" instead;
+  // docs/ops.md, section 169). Their code stays; no address opens them.
+  $('tab-now').hidden = true;
+  $('tab-all').hidden = true;
   $('tab-table').hidden = !mayTable;
   $('tab-shoots').hidden = !mayShoots;
   $('tab-eod').hidden = !mayEod;
@@ -972,6 +995,10 @@ mountSession(async (staff) => {
   $('tab-archive').hidden = !mayArchive;
   // "תכנים מול החוזה" (22.11.2026): the owner and the managers (Irit, Ofir, Lior).
   $('tab-content').hidden = !isManager(v);
+  // "טבלת ניהול" (30.12.2026): the owners and the managers.
+  $('tab-process').hidden = !isManager(v);
+  // "הגדרות שלבים" (30.12.2026): the owners and the managers (public.is_manager()).
+  $('tab-settings').hidden = !isManager(v);
   $('ow-tabs').hidden = tabsShown().length < 2;
   // Someone with a person of their own goes back to their own tasks; the owner to the team's work.
   if (v.me) $('link-work').textContent = 'המשימות שלי';
@@ -980,7 +1007,7 @@ mountSession(async (staff) => {
     $('nav-owner').href = 'owner.html#all';
   }
   const fromHash = location.hash.slice(1);
-  view = tabsShown().includes(fromHash) ? fromHash : isOwner ? 'now' : 'all';
+  view = ownerTabFor(fromHash, tabsShown());
   await load();
   setView(view);
   // The owners and the managers activate (public.landing_activate checks it as well; 4.11.2026).
@@ -994,7 +1021,7 @@ mountSession(async (staff) => {
 function dressOwner() {
   for (const [hid, name, tone] of [['rows-h', 'alert', 'pink'], ['ans-h', 'chat', 'blue'], ['board-h', 'calendar', 'blue'], ['eod-items-h', 'clock', 'orange'], ['ar-h', 'archive', 'navy'],
     ['na-h', 'lock', 'navy'], ['landing-h', 'inbox', 'teal'], ['wk-h', 'chart', 'purple'], ['approvals-h', 'sign', 'orange']]) headIcon($(hid), name, tone);
-  for (const [tid, name] of [['tab-now', 'alert'], ['tab-all', 'grid'], ['tab-eod', 'clock'], ['tab-table', 'table'], ['tab-shoots', 'camera'], ['tab-content', 'chart'], ['tab-archive', 'archive']]) leadIcon($(tid), name);
+  for (const [tid, name] of [['tab-now', 'alert'], ['tab-all', 'grid'], ['tab-eod', 'clock'], ['tab-process', 'grid'], ['tab-table', 'table'], ['tab-shoots', 'camera'], ['tab-content', 'chart'], ['tab-settings', 'edit'], ['tab-archive', 'archive']]) leadIcon($(tid), name);
   besideIcon($('eod-head'), 'clock', 'orange');
   const empty = $('ow-empty');
   if (empty && !empty.querySelector('.k-svg')) { empty.classList.add('k-emptyrow'); empty.prepend(kIcon('check-circle', { size: 20 })); }

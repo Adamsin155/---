@@ -1,0 +1,682 @@
+// "טבלת ניהול" on owner.html#process (docs/ops.md, section 163): the owners and the managers.
+// The numbers and the states: app/process-table.js (pure). This module loads the data, draws the
+// table (a computer) or a card per client (a phone), and saves a mark made in a cell
+// (app/process-data.js saveProcessMark). Every ~30 seconds while it is on screen it reads the data
+// again and redraws, keeping the search, the filter, the tab and the scroll. No prices anywhere.
+import { h, fill, who, errorText } from './protocol-ui.js';
+import { loadClients, loadChecks, loadTasks } from './protocol-data.js';
+import { loadAccessStatus } from './owner-data.js';
+import { loadEditorProgress, loadEditorMonths, loadDriveCounts } from './production-data.js';
+import { loadPostedGraphics } from './gantt-data.js';
+import { loadContentMonths } from './card-metricool.js';
+import { byClient } from './content-month-logic.js';
+import { monthKey } from './edit-count.js';
+import { supabase, quoteLink } from './supa.js';
+import { canSeeQuoteList } from './manager-rules.js';
+import { PEOPLE } from './protocol.js';
+import { domainsOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows } from './process-mine.js';
+import {
+  loadProcessMarks, saveProcessMark, loadEvidence, loadProposals, decideProposal, loadComplaints, saveComplaint,
+} from './process-data.js';
+import {
+  DOMAINS, STATES, STATE_WORDS, processTable, filterRows, domainRows, sentQuotes, FILTERS, MORE_FILTERS, dayText, finished, stepOf, domainOf,
+  AUTO_NOTE, markHistory, previousMark, contractCounts, latestBy,
+} from './process-table.js';
+
+const REFRESH_MS = 30e3;
+const HEAVY_MS = 5 * 60e3; // the counters and Metricool: every five minutes
+const COUNT_STEPS = new Set(['pkg.videos', 'pkg.graphics', 'pkg.shootdays']);
+const PHONE_TILES = [['char', 'אפיון'], ['sched', 'יום צילום'], ['setup', 'הקמה'], ['scripts', 'תסריטים'], ['edit', 'עריכה'], ['ops', 'שוטף']];
+const COMPLAINT_STATUS = [['open', 'פתוח'], ['check', 'לבדוק'], ['handled', 'טופל']];
+const HANDLERS = ['anna', 'nadia', 'irit', 'lior', 'omer', 'ilai', 'amit', 'ofir'].filter((k) => PEOPLE[k]);
+const clientUrl = (id) => `client.html?id=${encodeURIComponent(id)}`;
+const ganttUrl = (id) => `gantt.html?id=${encodeURIComponent(id)}`;
+const contentUrl = (id) => `client.html?id=${encodeURIComponent(id)}#content-months`;
+const settled = (p) => p.then((v) => v, () => null);
+// The office's step settings (app/process-settings.js, added separately): read when the file exists.
+let settingsFn = null;
+let settingsLoad = null;
+const SETTINGS_MODULE = './process-settings.js'; // optional: a variable, so the page builds without it
+const SETTINGS_DATA = './process-settings-data.js';
+const settingsAsked = Promise.all([import(SETTINGS_MODULE), import(SETTINGS_DATA).catch(() => null)]).then(([m, d]) => {
+  settingsFn = typeof m.settingsFor === 'function' ? m.settingsFor : null;
+  settingsLoad = typeof d?.loadSettings === 'function' ? d.loadSettings : null;
+}, () => {});
+let settingRows = [];
+const NEW_KEY = 'astrateg:pt-new-from';
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private window */ } } };
+
+// el: the section to draw into. Returns { show, hide }.
+// `mine`: a person key for "הטבלה שלי" (the person's own domains only, docs/ops.md, section 169);
+// without it the managers' table, with "העולם של" at the top to see one person's table.
+export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } = {}) {
+  const seesQuotes = !mine && canSeeQuoteList(viewer);
+  let world = mine || '';  // "העולם של": '' is everyone
+  let data = null;        // the raw rows
+  let table = null;       // processTable(...)
+  let heavyAt = 0;
+  let tab = 'table';      // 'table' | a domain key | 'quotes'
+  let q = '';
+  let filter = 'all';
+  let compact = false;
+  let moreOpen = false;
+  let waOpen = false;
+  let timer = null;
+  let loading = null;
+  let error = '';
+  let pending = [];       // marks that failed to save: on screen as "לא נשמר", with "לנסות שוב"
+  let newFrom = store.get(NEW_KEY) || '';  // "רק לקוחות חדשים": the deal from this day (off when empty)
+  const dlg = h('dialog', { class: 'pt-dlg', 'aria-labelledby': 'pt-dlg-h' });
+  document.body.append(dlg);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+  // ── Data ──
+  async function load() {
+    loading ||= (async () => {
+      const now = new Date();
+      const heavy = !data || Date.now() - heavyAt > HEAVY_MS;
+      await settingsAsked;
+      // The saved settings (before the migration: none, and the defaults).
+      if (settingsLoad) {
+        const got = await settled(settingsLoad());
+        settingRows = got || [];
+        if (got && !got.missing) cacheSettingRows(got); // the menu's "הטבלה שלי" (app/process-mine.js)
+      }
+      const [clients, checks, tasks, access, marks, evidence, proposals, complaints, quotes, work, months] = await Promise.all([
+        loadClients(), loadChecks(), settled(loadTasks({ openOnly: true })), settled(loadAccessStatus()),
+        settled(loadProcessMarks()), settled(loadEvidence()), settled(loadProposals({ status: null })), settled(loadComplaints({})),
+        seesQuotes ? settled(loadSentQuotes()) : null,
+        heavy ? Promise.all([settled(loadEditorProgress()), settled(loadEditorMonths(null, monthKey(now))), settled(loadDriveCounts()), settled(loadPostedGraphics())]) : null,
+        heavy ? settled(loadContentMonths(null)) : null,
+      ]);
+      const keep = data || {};
+      data = {
+        clients, checks, tasks: tasks || [], access: access || [], marks: marks || keep.marks || [], evidence: evidence || keep.evidence || [],
+        proposals: proposals || keep.proposals || [], complaints: complaints || keep.complaints || [], quotes: quotes || keep.quotes || [],
+        work: heavy ? (work ? { progress: work[0] || [], months: work[1] || [], drive: work[2] || [], posted: work[3] || {} } : null) : keep.work,
+        contentMonths: heavy ? (months ? byClient(months) : null) : keep.contentMonths,
+        missing: { marks: !marks, complaints: !complaints, proposals: !proposals, quotes: seesQuotes && !quotes },
+      };
+      // The signed contracts' own numbers (no price), to show where they differ from the card.
+      if (heavy) {
+        const ids = [...new Set(clients.map((c) => c.quote_id).filter(Boolean))];
+        const rows = ids.length ? await settled(loadContracts(ids)) : [];
+        const byQuote = new Map((rows || []).map((q) => [q.id, contractCounts(q)]));
+        data.contracts = new Map(clients.filter((c) => byQuote.get(c.quote_id)).map((c) => [c.id, byQuote.get(c.quote_id)]));
+        heavyAt = Date.now();
+      } else data.contracts = keep.contracts || null;
+      compute();
+      error = '';
+    })().catch((err) => { error = errorText(err); }).finally(() => { loading = null; });
+    return loading;
+  }
+  // The quotes sent: only the columns named here, never an amount.
+  async function loadSentQuotes() {
+    const { data: rows, error: err } = await supabase.from('quotes')
+      .select('id, token, number, client_name, created_at, created_by_email, status, first_viewed_at, signed_at, expires_at, company:model->client->>company')
+      .eq('status', 'sent').order('created_at', { ascending: false }).limit(300);
+    if (err) throw err;
+    return rows || [];
+  }
+  async function loadContracts(ids) {
+    const out = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data: rows, error: err } = await supabase.from('quotes').select('id, package_id:model->package->>id, selection:model->selection, term_months:model->>termMonths').in('id', ids.slice(i, i + 100));
+      if (err) throw err;
+      out.push(...(rows || []));
+    }
+    return out;
+  }
+  function compute() {
+    if (!data) return;
+    table = processTable({ ...data, pending }, new Date(), { nameOf: who, settings: settingsFn && ((id, def) => settingsFn(id, def, settingRows)) });
+  }
+
+  // ── One person's world: their domains only ("הטבלה שלי", "העולם של") ──
+  const worldDomains = () => (world ? domainsOf(world, settingRows) : null);
+  const shownDomains = () => { const ks = worldDomains(); return ks ? DOMAINS.filter((d) => ks.includes(d.key)) : DOMAINS; };
+  const lateIn = (r) => { const ks = worldDomains(); return ks ? r.late.filter((x) => ks.includes(x.domain)) : r.late; };
+  const mayMark = (id) => canMarkStep(viewer, id, settingRows);
+  const worldName = () => PEOPLE[world]?.name || world;
+  // "העולם של": the managers' table only; the people who own a step, from the settings.
+  function worldBox() {
+    if (mine) return null;
+    const people = peopleWithSteps(settingRows);
+    const sel = h('select', {
+      class: 'input', id: 'pt-world',
+      onchange: (e) => { world = e.target.value; tab = 'table'; filter = 'all'; moreOpen = false; render(); document.getElementById('pt-world')?.focus({ preventScroll: true }); },
+    }, h('option', { value: '' }, 'כולם'), ...people.map((p) => h('option', { value: p.key }, p.name)));
+    sel.value = people.some((p) => p.key === world) ? world : '';
+    return h('div', { class: 'pt-world' }, h('label', { for: 'pt-world' }, 'העולם של'), sel,
+      world ? h('span', { class: 'pt-sub' }, `רואים בדיוק את מה ש${worldName()} רואה ב"הטבלה שלי"`) : null);
+  }
+
+  // ── Drawing ──
+  function render() {
+    if (el.hidden) return;
+    const wrap = el.querySelector('.pt-wrap');
+    const keep = { left: wrap?.scrollLeft || 0, top: window.scrollY, focus: document.activeElement?.id || null };
+    if (!table) {
+      fill(el, h('p', { class: 'pt-state', role: 'status' }, error || 'טוען…'));
+      return;
+    }
+    if (world && !worldDomains().length) {
+      fill(el, worldBox(), h('p', { class: 'pt-empty' }, mine ? 'אין לך שלבים בטבלה. מי אחראי על כל שלב נקבע במסך "הגדרות שלבים".' : `ל${worldName()} אין שלבים בטבלה.`));
+      return;
+    }
+    if (world && !['table', ...worldDomains()].includes(tab)) tab = 'table';
+    fill(el,
+      worldBox(),
+      stats(),
+      world ? null : waBox(),
+      tabsRow(),
+      unsavedBox(),
+      error ? h('p', { class: 'pt-err', role: 'alert' }, error) : null,
+      tab === 'table' ? mainView() : tab === 'complaints' ? complaintsView() : tab === 'quotes' ? quotesView() : domainView(tab));
+    const w2 = el.querySelector('.pt-wrap');
+    if (w2) w2.scrollLeft = keep.left;
+    window.scrollTo({ top: keep.top });
+    if (keep.focus) document.getElementById(keep.focus)?.focus({ preventScroll: true });
+  }
+
+  function stats() {
+    const t = table.totals;
+    const tile = (n, label, hot) => h('li', { class: `pt-stat${hot && n ? ' is-hot' : ''}` }, h('b', { class: 'num' }, String(n)), h('span', {}, label));
+    if (world) {
+      return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים' },
+        tile(t.active, 'לקוחות פעילים'), tile(table.rows.filter((r) => lateIn(r).length).length, mine ? 'באיחור אצלי' : `באיחור אצל ${worldName()}`, true));
+    }
+    return h('ul', { class: 'pt-stats', 'aria-label': 'במספרים' },
+      tile(t.active, 'לקוחות פעילים'), tile(t.late, 'באיחור לפי ימי עבודה', true), tile(t.stuck, 'תקועים, מחכים ללקוח', false), tile(t.missingMonth, 'חסרים סרטונים החודש', true));
+  }
+
+  // "N הצעות מוואטסאפ מחכות לאישור": what Ofir's Claude read in the groups, approved or rejected here.
+  function waBox() {
+    const waiting = data.proposals.filter((p) => p.status === 'waiting');
+    if (!waiting.length) return null;
+    const names = new Map(data.clients.map((c) => [c.id, c.business || c.name || '']));
+    return h('section', { class: 'pt-wa', 'aria-labelledby': 'pt-wa-h' },
+      h('div', { class: 'pt-wa-head' },
+        h('h2', { id: 'pt-wa-h' }, waiting.length === 1 ? 'הצעה אחת מוואטסאפ מחכה לאישור' : `${waiting.length} הצעות מוואטסאפ מחכות לאישור`),
+        h('button', { type: 'button', class: 'btn btn-sm', id: 'pt-wa-toggle', 'aria-expanded': String(waOpen), onclick: () => { waOpen = !waOpen; render(); } }, waOpen ? 'סגירה' : 'לראות')),
+      waOpen ? h('ul', { class: 'pt-wa-list' }, ...waiting.map((p) => h('li', {},
+        h('div', { class: 'pt-wa-text' }, h('b', {}, names.get(p.client_id) || 'לקוח'), ` · ${p.kind}${p.on_date ? ` · ${dayText(p.on_date)}` : ''}`, h('p', {}, p.text)),
+        h('div', { class: 'pt-wa-acts' },
+          h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: (e) => decide(p, 'approved', e.currentTarget) }, 'אישור'),
+          h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: (e) => decide(p, 'rejected', e.currentTarget) }, 'דחייה'))))) : null);
+  }
+  async function decide(p, status, btn) {
+    btn.disabled = true;
+    try {
+      await decideProposal(p.id, status);
+      p.status = status;
+      p.decided_at = new Date().toISOString();
+      compute();
+      toast(status === 'approved' ? 'אושר' : 'נדחה');
+      render();
+    } catch (err) {
+      btn.disabled = false;
+      toast(errorText(err));
+    }
+  }
+
+  // Marks that did not save: they stay, with one button to try again.
+  function unsavedBox() {
+    if (!pending.length) return null;
+    return h('div', { class: 'pt-unsaved', role: 'alert' },
+      h('span', {}, pending.length === 1 ? 'סימון אחד לא נשמר. הוא מסומן "לא נשמר" בטבלה.' : `${pending.length} סימונים לא נשמרו. הם מסומנים "לא נשמר" בטבלה.`),
+      h('button', { type: 'button', class: 'btn btn-sm', id: 'pt-retry', onclick: retryAll }, 'לנסות שוב'));
+  }
+  async function retryAll(e) {
+    e.currentTarget.disabled = true;
+    const left = [];
+    for (const m of pending) {
+      try { const saved = await saveProcessMark(m); data.marks.push(saved && saved.step ? saved : { ...m, source: 'manual', at: new Date().toISOString() }); } catch { left.push(m); }
+    }
+    pending = left;
+    compute();
+    toast(left.length ? 'עדיין לא נשמר. בדקו את החיבור ונסו שוב' : 'נשמר');
+    render();
+  }
+  function tabsRow() {
+    const late = (key) => table.rows.filter((r) => r.late.some((x) => x.domain === key)).length;
+    const open = data.complaints.filter((c) => c.status === 'open').length;
+    const first = mine ? 'הטבלה שלי' : world ? `הטבלה של ${worldName()}` : 'טבלת ניהול';
+    const list = [['table', first], ...shownDomains().map((d) => [d.key, `${d.no}. ${d.name}`]), ...(seesQuotes && !world ? [['quotes', 'הצעות שנשלחו']] : [])];
+    return h('div', { class: 'pt-tabs', role: 'tablist', 'aria-label': 'תחומים' }, ...list.map(([k, label]) => {
+      const n = k === 'complaints' ? open : k === 'table' || k === 'quotes' ? 0 : late(k);
+      return h('button', {
+        type: 'button', role: 'tab', class: 'pt-tab', id: `pt-tab-${k}`, 'aria-selected': String(tab === k),
+        onclick: () => { tab = k; filter = 'all'; render(); el.querySelector('.pt-tabs [aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); },
+      }, label, n ? h('span', { class: 'pt-tab-n' }, String(n)) : null);
+    }));
+  }
+
+  function tools(domain = null) {
+    const chip = (f) => {
+      const n = f.key === 'late' ? table.rows.filter((r) => (domain ? r.late.some((x) => x.domain === domain) : lateIn(r).length)).length : null;
+      return h('button', { type: 'button', class: 'chip', id: `pt-f-${f.key}`, 'aria-pressed': String(filter === f.key), onclick: () => { filter = filter === f.key && f.key !== 'all' ? 'all' : f.key; render(); } },
+        f.label, n ? h('span', { class: 'pt-chip-n' }, String(n)) : null);
+    };
+    const moreOn = MORE_FILTERS.some((f) => f.key === filter);
+    return h('div', { class: 'pt-tools', role: 'search', 'aria-label': 'סינון' },
+      h('input', {
+        class: 'input pt-q', id: 'pt-q', type: 'search', placeholder: 'חיפוש לקוח', 'aria-label': 'חיפוש לקוח', autocomplete: 'off', value: q,
+        oninput: (e) => { q = e.target.value; drawBody(); },
+      }),
+      h('div', { class: 'pt-chips' },
+        // One person's table: only "הכול" and "באיחור" (a simple screen).
+        ...(world ? FILTERS.filter((f) => f.key === 'all' || f.key === 'late') : FILTERS).map(chip),
+        world ? null : h('button', { type: 'button', class: `chip pt-more${moreOn ? ' is-on' : ''}`, id: 'pt-more', 'aria-expanded': String(moreOpen), onclick: () => { moreOpen = !moreOpen; render(); } }, 'עוד סינונים ▾'),
+        tab === 'table' ? h('button', { type: 'button', class: 'chip', id: 'pt-compact', 'aria-pressed': String(compact), onclick: () => { compact = !compact; render(); } }, 'תצוגה מקוצרת') : null),
+      moreOpen && !world ? h('div', { class: 'pt-chips pt-more-list' }, ...MORE_FILTERS.map(chip)) : null,
+      h('div', { class: 'pt-new' },
+        h('label', { class: 'pt-switch' }, h('input', {
+          type: 'checkbox', id: 'pt-new', checked: !!newFrom, role: 'switch',
+          onchange: (e) => { newFrom = e.target.checked ? (store.get(`${NEW_KEY}:last`) || new Date().toISOString().slice(0, 10)) : ''; store.set(NEW_KEY, newFrom); render(); },
+        }), h('span', {}, 'רק לקוחות חדשים')),
+        newFrom ? h('label', { class: 'pt-new-from' }, h('span', {}, 'עסקה מ־'), h('input', {
+          class: 'input', type: 'date', id: 'pt-new-from', value: newFrom,
+          onchange: (e) => { if (!e.target.value) return; newFrom = e.target.value; store.set(NEW_KEY, newFrom); store.set(`${NEW_KEY}:last`, newFrom); render(); },
+        })) : null));
+  }
+  // Typing in the search redraws only the rows (the field keeps its focus and its caret).
+  function drawBody() {
+    const body = el.querySelector('#pt-body');
+    if (!body) return;
+    fill(body, tab === 'table' ? tableBody() : domainBody(tab));
+  }
+
+  // ── The main table ──
+  function shownRows(domain = null) {
+    // "באיחור" in one person's table: late in one of their domains.
+    if (world && !domain && filter === 'late') return filterRows(table.rows, { q, filter: 'all', newFrom: newFrom || null }).filter((r) => lateIn(r).length);
+    return filterRows(table.rows, { q, filter, domain, newFrom: newFrom || null });
+  }
+  function mainView() {
+    return h('div', { class: 'pt-main' }, tools(), h('div', { id: 'pt-body' }, tableBody()), legend());
+  }
+  function tableBody() {
+    const rows = shownRows();
+    if (!rows.length) return h('p', { class: 'pt-empty' }, table.rows.length ? 'אין לקוחות שמתאימים לסינון' : 'אין לקוחות פעילים');
+    const doms = shownDomains();
+    const head1 = h('tr', {}, h('th', { class: 'pt-client', scope: 'col', rowspan: compact ? 1 : 2 }, 'לקוח'), h('th', { class: 'pt-hl-h', scope: 'col', rowspan: compact ? 1 : 2 }, 'דגשים'),
+      ...doms.map((d) => h('th', { class: 'grp', scope: 'colgroup', colspan: compact ? 1 : d.steps.length }, `${d.no}. ${d.name}`)));
+    const head2 = compact ? null : h('tr', {}, ...doms.flatMap((d) => d.steps.map((s, i) => h('th', { class: i === 0 ? 'grp' : null, scope: 'col' }, s.short || s.label))));
+    return h('div', { class: 'pt-list' },
+      h('p', { class: 'pt-count', role: 'status' }, rows.length === table.rows.length ? `${rows.length} לקוחות` : `${rows.length} מתוך ${table.rows.length} לקוחות`),
+      h('div', { class: 'pt-wrap', tabindex: '0', role: 'region', 'aria-label': 'טבלת הלקוחות והשלבים' },
+        // One person's table has fewer columns: as wide as its steps need (the whole one is 2900px).
+        h('table', { class: `pt-table${compact ? ' is-compact' : ''}`, style: world ? `min-width:${Math.max(720, 380 + (compact ? doms.length : doms.reduce((n, d) => n + d.steps.length, 0)) * 90)}px` : null },
+          h('thead', {}, head1, head2),
+          h('tbody', {}, ...rows.map((r) => h('tr', {},
+            clientCell(r),
+            h('td', { class: `pt-hl${r.highlights ? '' : ' is-empty'}` }, r.highlights || ''),
+            ...(compact ? doms.map((d) => h('td', { class: 'grp' }, domainCell(r, d.key)))
+              : doms.flatMap((d) => d.steps.map((s, i) => h('td', { class: i === 0 ? 'grp' : null }, stepCell(r, s.id)))))))))),
+      h('div', { class: 'pt-cards' }, ...rows.map(card)));
+  }
+  function clientCell(r) {
+    return h('th', { class: 'pt-client', scope: 'row' },
+      h('button', { type: 'button', class: 'pt-cn', onclick: () => openMap(r) }, r.name),
+      h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
+      h('div', { class: 'pt-dates' }, datesText(r)),
+      h('div', { class: 'pt-links' },
+        h('a', { class: 'pt-link', href: ganttUrl(r.id) }, 'גאנט'),
+        h('a', { class: 'pt-link', href: contentUrl(r.id) }, 'תכנים')));
+  }
+  const datesText = (r) => [r.deal ? `סגירה ${dayText(r.deal)}` : '', r.end ? `סיום ${dayText(r.end)}` : ''].filter(Boolean).join(' · ') || 'בלי תאריכים';
+
+  // One cell: a button that opens the step's panel.
+  function stepCell(r, id) {
+    const s = r.steps[id];
+    const late = !!s.lateDays && !finished(s.state);
+    const label = `${r.name}, ${s.label}: ${late ? `באיחור, ${s.lateText}` : s.stateText}${s.text ? `. ${s.text}` : ''}`;
+    let face;
+    let tone;
+    if (COUNT_STEPS.has(id) && s.count?.total) {
+      const c = s.count;
+      const pct = c.done === null ? 0 : Math.min(100, Math.round((c.done / c.total) * 100));
+      return h('button', { type: 'button', class: 'pt-cell pt-cnt', 'aria-label': label, onclick: () => openStep(r, id) },
+        h('span', { class: 'pt-cnt-n' }, h('b', { class: 'num' }, c.done === null ? '?' : String(c.done)), ` מתוך ${c.total}`),
+        h('span', { class: 'pt-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${pct}%` })),
+        h('span', { class: 'pt-sub' }, c.done === null ? 'לא ידוע' : c.done >= c.total ? 'הכול בוצע' : `נשארו ${c.total - c.done}`),
+        s.conflict ? h('span', { class: 'pt-conflict' }, `בחוזה ${s.conflict.contract}, בכרטיס ${s.conflict.card}`) : null,
+        s.pending ? h('span', { class: 'pt-src is-late' }, 'לא נשמר') : s.manual ? h('span', { class: 'pt-src' }, 'ידני') : null);
+    }
+    if (s.state === 'stuck') { face = 'תקוע'; tone = 'late'; }
+    else if (late) { face = 'באיחור'; tone = 'late'; }
+    else if (s.state === 'done') { face = s.value || '✓'; tone = 'ok'; }
+    else if (s.state === 'work') { face = s.value || 'בעבודה'; tone = 'part'; }
+    else if (s.state === 'stuck') { face = 'תקוע'; tone = 'late'; }
+    else if (s.state === 'missing') { face = s.value && id !== 'complaints' ? s.value : 'חסר'; tone = 'late'; }
+    else if (s.state === 'na') { face = '-'; tone = 'na'; }
+    else if (s.state === 'unknown') { face = 'לא ידוע'; tone = 'unk'; }
+    else { face = '-'; tone = 'open'; }
+    if (id === 'complaints' && s.state === 'stuck') face = s.value;
+    const dom = r.domains.find((d) => d.key === s.domain);
+    const under = late ? h('span', { class: 'pt-sub is-late' }, s.lateText)
+      : s.state === 'done' && s.date && !s.value ? h('span', { class: 'pt-sub' }, `בוצע ${dayText(s.date)}`)
+        : !finished(s.state) && dom?.target && s.state !== 'unknown' ? h('span', { class: 'pt-sub' }, `יעד ${dayText(dom.target)}`)
+          : s.state === 'missing' && s.text ? h('span', { class: 'pt-sub is-late' }, short(s.text)) : null;
+    const src = s.pending ? 'לא נשמר' : s.manual ? 'ידני' : /^Claude/.test(s.source || '') ? 'Claude' : s.source === 'מהיומן' && s.state === 'done' && s.value ? 'מהיומן' : null;
+    if (s.pending) tone = `${tone} is-pending`;
+    return h('button', { type: 'button', class: `pt-cell is-${tone}`, 'aria-label': label, title: [s.text || s.stateText, sourceLine(s)].filter(Boolean).join('. '), onclick: () => openStep(r, id) },
+      h('span', { class: 'pt-face' }, face), under, src ? h('span', { class: 'pt-src' }, src) : null);
+  }
+  // "מהיומן, נבדק 29.12".
+  const sourceLine = (s) => (s.source ? `${s.source}${s.checked && !s.pending ? `, נבדק ${dayText(s.checked)}` : ''}` : '');
+  const short = (t) => (t.length > 22 ? `${t.slice(0, 21)}…` : t);
+  // The compact view: one cell per domain.
+  function domainCell(r, key) {
+    const d = r.domains.find((x) => x.key === key);
+    const tone = { done: 'ok', late: 'late', stuck: 'late', missing: 'late', work: 'part', none: 'open' }[d.state] || 'open';
+    const face = d.state === 'done' ? '✓' : d.state === 'late' ? 'באיחור' : d.state === 'stuck' ? 'תקוע' : d.state === 'missing' ? 'חסר' : `${d.done}/${d.of}`;
+    return h('button', { type: 'button', class: `pt-cell is-${tone}`, 'aria-label': `${r.name}, ${d.name}: ${face}${d.lateText ? `, ${d.lateText}` : ''}`, onclick: () => { tab = key; render(); } },
+      h('span', { class: 'pt-face' }, face), d.lateText ? h('span', { class: 'pt-sub is-late' }, d.lateText) : d.when ? h('span', { class: 'pt-sub' }, d.when) : null);
+  }
+  function legend() {
+    return h('ul', { class: 'pt-legend', 'aria-label': 'מקרא' },
+      h('li', {}, h('i', { class: 'is-ok' }), 'בוצע'), h('li', {}, h('i', { class: 'is-part' }), 'בעבודה / חלקי'),
+      h('li', {}, h('i', { class: 'is-late' }), 'באיחור, תקוע או חסר'), h('li', {}, h('i', { class: 'is-open' }), 'עוד לא הגיע הזמן'));
+  }
+
+  // ── A card per client (the phone) ──
+  function card(r) {
+    const top = lateIn(r)[0];
+    const ks = worldDomains();
+    const tiles = ks ? ks.map((k) => PHONE_TILES.find(([x]) => x === k) || [k, domainOf(k).name]) : PHONE_TILES;
+    const next = r.next && (!ks || ks.includes(r.next.domain)) ? r.next : null;
+    return h('article', { class: 'pt-card' },
+      h('div', { class: 'pt-card-head' },
+        h('button', { type: 'button', class: 'pt-cn', onclick: () => openMap(r) }, r.name),
+        h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
+        h('div', { class: 'pt-dates' }, datesText(r))),
+      top ? h('p', { class: 'pt-card-late' }, `באיחור: ${top.text}`) : next ? h('p', { class: 'pt-card-next' }, `הבא: ${next.text}`) : h('p', { class: 'pt-card-next' }, r.highlights || 'הכול לפי התוכנית'),
+      ks ? null : h('div', { class: 'pt-card-counts' }, countBox(r, 'pkg.videos', 'סרטונים'), countBox(r, 'pkg.graphics', 'גרפיקות')),
+      h('div', { class: 'pt-card-steps' }, ...tiles.map(([k, label]) => {
+        const d = r.domains.find((x) => x.key === k);
+        const tone = { done: 'ok', late: 'late', stuck: 'late', missing: 'late', work: 'part' }[d.state] || 'open';
+        const face = d.state === 'done' ? '✓' : d.state === 'late' ? 'באיחור' : d.state === 'stuck' ? 'תקוע' : d.state === 'missing' ? 'חסר' : d.target && d.state === 'none' ? `יעד ${dayText(d.target)}` : d.state === 'work' ? `${d.done}/${d.of}` : '-';
+        return h('button', { type: 'button', class: `pt-tile is-${tone}`, onclick: () => openMap(r, k) }, h('span', {}, label), h('b', {}, face));
+      })),
+      h('div', { class: 'pt-card-links' },
+        h('a', { class: 'btn btn-sm btn-ghost', href: ganttUrl(r.id) }, 'גאנט'),
+        h('a', { class: 'btn btn-sm btn-ghost', href: contentUrl(r.id) }, 'תכנים'),
+        h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => openMap(r) }, 'כל השלבים')));
+  }
+  function countBox(r, id, label) {
+    const c = r.steps[id].count;
+    return h('button', { type: 'button', class: 'pt-count-box', onclick: () => openStep(r, id) }, h('span', {}, label),
+      c?.total ? h('span', {}, h('b', { class: 'num' }, c.done === null ? '?' : String(c.done)), ` מתוך ${c.total}`) : h('span', {}, 'לא ידוע'));
+  }
+
+  // ── A domain's tab: every client, the target and the actual ──
+  function domainView(key) {
+    return h('div', { class: 'pt-main' }, tools(key), h('div', { id: 'pt-body' }, domainBody(key)));
+  }
+  function domainBody(key) {
+    const d = domainOf(key);
+    const ids = new Set(shownRows(key).map((r) => r.id));
+    const list = domainRows(table.rows, key).filter((x) => ids.has(x.row.id));
+    if (!list.length) return h('p', { class: 'pt-empty' }, 'אין לקוחות שמתאימים לסינון');
+    const notes = (r) => d.steps.map((s) => r.steps[s.id]).filter((s) => s.note).map((s) => `${s.short || s.label}: ${s.note}`).join(' · ');
+    return h('div', { class: 'pt-wrap pt-dwrap', tabindex: '0', role: 'region', 'aria-label': `${d.name}: כל הלקוחות` },
+      h('table', { class: 'pt-table pt-domain' },
+        h('thead', {}, h('tr', {}, h('th', { class: 'pt-client', scope: 'col' }, 'לקוח'), ...d.steps.map((s) => h('th', { scope: 'col' }, s.short || s.label)),
+          h('th', { scope: 'col' }, 'יעד'), h('th', { scope: 'col' }, 'בפועל'), h('th', { scope: 'col' }, 'מצב'), h('th', { scope: 'col', class: 'pt-hl-h' }, 'הערות'))),
+        h('tbody', {}, ...list.map(({ row: r, domain: x }) => h('tr', {},
+          clientCell(r),
+          ...d.steps.map((s) => h('td', {}, stepCell(r, s.id))),
+          h('td', { class: 'pt-when' }, x.target ? dayText(x.target) : '-'),
+          h('td', { class: 'pt-when' }, x.actual ? dayText(x.actual) : '-'),
+          h('td', { class: `pt-when${x.lateDays ? ' is-late' : ''}` }, x.lateText || (x.state === 'done' ? 'הושלם' : STATE_WORDS[x.state] || (x.state === 'late' ? 'באיחור' : ''))),
+          h('td', { class: 'pt-hl' }, notes(r)))))));
+  }
+
+  // ── "תלונות לקוח": every complaint, its status and who handles it ──
+  function complaintsView() {
+    const names = new Map(data.clients.map((c) => [c.id, c.business || c.name || '']));
+    const order = { open: 0, check: 1, handled: 2 };
+    const list = [...data.complaints].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || String(b.on_date || '').localeCompare(String(a.on_date || '')));
+    const t = q.trim();
+    const shown = t ? list.filter((c) => `${names.get(c.client_id) || ''} ${c.about || ''} ${c.said || ''}`.includes(t)) : list;
+    return h('div', { class: 'pt-main' },
+      h('div', { class: 'pt-tools' }, h('input', { class: 'input pt-q', id: 'pt-q', type: 'search', placeholder: 'חיפוש תלונה', 'aria-label': 'חיפוש תלונה', value: q, oninput: (e) => { q = e.target.value; render(); } }),
+        mayMark('complaints') ? h('button', { type: 'button', class: 'btn btn-sm', id: 'pt-cr-new', onclick: () => openComplaint(null) }, 'תלונה חדשה') : null),
+      data.missing.complaints ? h('p', { class: 'pt-empty' }, 'רשימת התלונות עוד לא הופעלה במערכת.')
+        : !shown.length ? h('p', { class: 'pt-empty' }, 'אין תלונות')
+          : h('ul', { class: 'pt-cr-list' }, ...shown.map((c) => h('li', { class: `pt-cr is-${c.status}` },
+            h('div', { class: 'pt-cr-main' },
+              h('div', { class: 'pt-cr-top' }, h('b', {}, names.get(c.client_id) || 'לקוח'), c.on_date ? h('span', { class: 'pt-sub' }, dayText(c.on_date)) : null, c.about ? h('span', { class: 'pt-cr-about' }, c.about) : null),
+              c.said ? h('p', { class: 'pt-cr-said' }, c.said) : null,
+              c.what ? h('p', { class: 'pt-cr-what' }, `מה נעשה: ${c.what}`) : null),
+            h('div', { class: 'pt-cr-side' },
+              h('span', { class: `pt-cr-st is-${c.status}` }, (COMPLAINT_STATUS.find(([k]) => k === c.status) || [, c.status])[1]),
+              h('span', { class: 'pt-sub' }, c.handler ? `מטפל: ${PEOPLE[c.handler]?.name || c.handler}` : 'אין מטפל'),
+              mayMark('complaints') ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => openComplaint(c) }, 'עריכה') : null)))));
+  }
+  function openComplaint(c) {
+    const isNew = !c;
+    const row = c ? { ...c } : { client_id: '', on_date: new Date().toISOString().slice(0, 10), about: '', said: '', status: 'open', handler: '', what: '' };
+    const err = h('p', { class: 'err', role: 'alert', hidden: true });
+    const sel = (id, label, opts, value) => h('div', { class: 'field' }, h('label', { for: id }, label),
+      h('select', { class: 'input', id }, ...opts.map(([k, t]) => { const o = h('option', { value: k }, t); if (k === value) o.selected = true; return o; })));
+    const txt = (id, label, value, area = false) => h('div', { class: 'field' }, h('label', { for: id }, label),
+      area ? h('textarea', { class: 'input', id, rows: '3', maxlength: '1000' }, value || '') : h('input', { class: 'input', id, value: value || '', maxlength: '160' }));
+    const clients = [...data.clients].filter((x) => x.status === 'active' || x.status === 'ending').sort((a, b) => String(a.business || a.name).localeCompare(String(b.business || b.name), 'he'));
+    fill(dlg,
+      h('form', { method: 'dialog', novalidate: true, onsubmit: async (e) => {
+        e.preventDefault();
+        const v = (id) => dlg.querySelector(`#${id}`).value.trim();
+        const out = { ...row, client_id: v('pt-cr-client'), about: v('pt-cr-about'), said: v('pt-cr-said'), status: v('pt-cr-status'), handler: v('pt-cr-handler') || null, what: v('pt-cr-what') || null };
+        if (!out.client_id) { err.textContent = 'בחרו לקוח'; err.hidden = false; return; }
+        if (isNew) out.id = `web-${globalThis.crypto?.randomUUID?.() || Date.now()}`;
+        const btn = dlg.querySelector('[type="submit"]');
+        btn.disabled = true;
+        try {
+          const saved = await saveComplaint(out);
+          const keep = saved || out;
+          data.complaints = [...data.complaints.filter((x) => x.id !== keep.id), keep];
+          compute();
+          dlg.close();
+          toast('התלונה נשמרה');
+          render();
+        } catch (ex) { err.textContent = errorText(ex); err.hidden = false; btn.disabled = false; }
+      } },
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, isNew ? 'תלונה חדשה' : 'תלונה'), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' },
+        sel('pt-cr-client', 'לקוח', [['', 'בחרו לקוח'], ...clients.map((x) => [x.id, x.business || x.name])], row.client_id),
+        txt('pt-cr-about', 'על מה', row.about), txt('pt-cr-said', 'מה הלקוח אמר', row.said, true),
+        sel('pt-cr-status', 'מצב', COMPLAINT_STATUS, row.status),
+        sel('pt-cr-handler', 'מי מטפל', [['', 'עוד לא נקבע'], ...HANDLERS.map((k) => [k, PEOPLE[k].name])], row.handler || ''),
+        txt('pt-cr-what', 'מה נעשה', row.what, true), err),
+      h('div', { class: 'dlg-foot' }, h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg.close() }, 'ביטול'), h('button', { type: 'submit', class: 'btn btn-primary' }, 'שמירה'))));
+    dlg.showModal();
+  }
+
+  // ── "הצעות שנשלחו": sent and not signed, no amounts ──
+  function quotesView() {
+    if (data.missing.quotes) return h('p', { class: 'pt-empty' }, 'לא הצלחנו לטעון את ההצעות.');
+    const list = sentQuotes(data.quotes, new Date(), { nameOf: who, business: (x) => x.company || x.client_name });
+    if (!list.length) return h('p', { class: 'pt-empty' }, 'אין הצעות שמחכות לחתימה');
+    return h('div', { class: 'pt-main' },
+      h('p', { class: 'pt-count', role: 'status' }, list.length === 1 ? 'הצעה אחת מחכה לחתימה' : `${list.length} הצעות מחכות לחתימה`),
+      h('div', { class: 'pt-wrap pt-qwrap', tabindex: '0', role: 'region', 'aria-label': 'הצעות שנשלחו' },
+        h('table', { class: 'pt-table pt-quotes' },
+          h('thead', {}, h('tr', {}, ...['עסק', 'נשלחה', 'על ידי', 'מצב', 'ימים מאז', ''].map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', {}, ...list.map((x) => h('tr', {},
+            h('th', { scope: 'row', class: 'pt-qname' }, x.business),
+            h('td', { 'data-l': 'נשלחה' }, x.sent ? dayText(x.sent) : '-'),
+            h('td', { 'data-l': 'על ידי' }, x.by || '-'),
+            h('td', { 'data-l': 'מצב' }, h('span', { class: `pt-qst is-${x.state}` }, x.stateText)),
+            h('td', { 'data-l': 'ימים מאז', class: x.old ? 'is-late' : null }, x.days === null ? '-' : x.days === 0 ? 'היום' : x.days === 1 ? 'יום אחד' : `${x.days} ימים`),
+            h('td', {}, x.token ? h('a', { class: 'btn btn-sm btn-ghost', href: quoteLink(x.token), target: '_blank', rel: 'noopener' }, 'פתיחה') : null)))))));
+  }
+
+  // ── The step's panel: state, date, note, link; the history; back to the system's value ──
+  // One save path for the panel, "להחזיר לערך הקודם" and "חזרה לנתון מהמערכת". Before writing, the
+  // step's latest mark is read again: if someone saved it since the panel opened, what they saved is
+  // shown and the save waits for a second "שמירה". A failed save keeps its message, and the mark
+  // stays on screen as "לא נשמר" with "לנסות שוב".
+  const latestOf = (rows, r, id) => latestBy((rows || []).filter((m) => m.client_id === r.id && m.step === id), () => 'k').get('k') || null;
+  async function writeMark(mark, { seen, err, btn, force }) {
+    btn.disabled = true;
+    err.hidden = true;
+    let fresh = null;
+    try { fresh = latestOf(await loadProcessMarks([mark.client_id]), { id: mark.client_id }, mark.step); } catch { fresh = undefined; }
+    if (!force && fresh && String(fresh.id) !== String(seen?.id ?? '')) {
+      const said = fresh.note === AUTO_NOTE ? 'הנתון מהמערכת' : STATE_WORDS[fresh.state] || fresh.state;
+      err.textContent = `${who(fresh.by_email)} שמר/ה בינתיים: ${said}${fresh.note && fresh.note !== AUTO_NOTE ? ` (${fresh.note})` : ''}. ללחוץ שוב על "שמירה" כדי לשמור בכל זאת.`;
+      err.hidden = false;
+      btn.disabled = false;
+      btn.dataset.force = '1';
+      if (fresh && !data.marks.some((m) => String(m.id) === String(fresh.id))) { data.marks.push(fresh); compute(); render(); }
+      return false;
+    }
+    try {
+      const saved = await saveProcessMark(mark);
+      data.marks.push(saved && saved.step ? saved : { ...mark, source: 'manual', at: new Date().toISOString() });
+      pending = pending.filter((m) => !(m.client_id === mark.client_id && m.step === mark.step));
+      compute();
+      dlg.close();
+      toast('הסימון נשמר');
+      render();
+      return true;
+    } catch (ex) {
+      err.textContent = `לא נשמר: ${errorText(ex)}. הסימון נשאר בטבלה כ"לא נשמר", ואפשר לנסות שוב.`;
+      err.hidden = false;
+      btn.disabled = false;
+      pending = [...pending.filter((m) => !(m.client_id === mark.client_id && m.step === mark.step)), mark];
+      compute();
+      render();
+      return false;
+    }
+  }
+  function openStep(r, id) {
+    if (!mayMark(id)) { openStepRead(r, id); return; }
+    const s = r.steps[id];
+    const step = stepOf(id);
+    const dom = domainOf(step.domain);
+    const seen = latestOf(data.marks, r, id);
+    const history = markHistory(data.marks, r.id, id, { nameOf: who });
+    let chosen = s.manual ? s.state : null;
+    const err = h('p', { class: 'err', role: 'alert', hidden: true });
+    const btns = h('div', { class: 'pt-states', role: 'group', 'aria-label': 'מצב' }, ...STATES.map((k) => h('button', {
+      type: 'button', class: 'chip', 'data-state': k, 'aria-pressed': String(chosen === k),
+      onclick: (e) => {
+        chosen = k;
+        for (const b of btns.children) b.setAttribute('aria-pressed', String(b.dataset.state === k));
+        const d = dlg.querySelector('#pt-s-date');
+        if (k === 'done' && !d.value) d.value = new Date().toISOString().slice(0, 10);
+        e.currentTarget.focus();
+      },
+    }, STATE_WORDS[k])));
+    const late = s.lateDays && !finished(s.state);
+    const sideBtn = (label, mark) => h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: (e) => writeMark(mark, { seen, err, btn: e.currentTarget, force: e.currentTarget.dataset.force === '1' }) }, label);
+    fill(dlg,
+      h('form', { method: 'dialog', novalidate: true, onsubmit: async (e) => {
+        e.preventDefault();
+        if (!chosen) { err.textContent = 'בחרו מצב'; err.hidden = false; return; }
+        const note = dlg.querySelector('#pt-s-note').value.trim();
+        const link = dlg.querySelector('#pt-s-link').value.trim();
+        if (chosen === 'stuck' && !note) { err.textContent = 'תקוע צריך הערה: מה תקוע ולמה'; err.hidden = false; dlg.querySelector('#pt-s-note').focus(); return; }
+        if (link && !/^https:\/\//.test(link)) { err.textContent = 'קישור מתחיל ב-https://'; err.hidden = false; return; }
+        const btn = dlg.querySelector('[type="submit"]');
+        await writeMark({ client_id: r.id, step: id, state: chosen, done_on: dlg.querySelector('#pt-s-date').value || null, note: note || null, link: link || null },
+          { seen, err, btn, force: btn.dataset.force === '1' });
+      } },
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, r.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' },
+        h('p', { class: 'pt-dlg-sub' }, `${dom.no}. ${dom.name} - ${s.label}${s.owner ? ` · אחראי: ${PEOPLE[s.owner]?.name || s.owner}` : ''}`),
+        h('p', {}, h('b', {}, late ? `באיחור, ${s.lateText}` : s.stateText), s.text ? ` · ${s.text}` : ''),
+        s.source ? h('p', { class: 'pt-sub' }, `המקור: ${sourceLine(s)}`) : null,
+        s.manual && s.auto ? h('p', { class: 'pt-sub' }, `מהמערכת: ${STATE_WORDS[s.auto.state] || ''}${s.auto.text ? `, ${s.auto.text}` : ''}${s.auto.source ? ` (${s.auto.source})` : ''}`) : null,
+        s.note ? h('p', {}, `הערה: ${s.note}`) : null,
+        s.link ? h('p', {}, h('a', { href: s.link, target: '_blank', rel: 'noopener' }, 'פתיחת המסמך')) : null,
+        step.manual && !s.manual ? h('p', { class: 'pt-sub' }, 'שלב שאין לו תהליך במערכת: מסמנים אותו כאן.') : null,
+        s.manual && !s.pending ? h('div', { class: 'pt-side-acts' }, sideBtn('חזרה לנתון מהמערכת', { client_id: r.id, step: id, state: 'none', done_on: null, note: AUTO_NOTE, link: null })) : null,
+        btns,
+        h('div', { class: 'field' }, h('label', { for: 'pt-s-date' }, 'תאריך ביצוע'), h('input', { class: 'input', id: 'pt-s-date', type: 'date', value: s.manual && s.date ? s.date : '' })),
+        h('div', { class: 'field' }, h('label', { for: 'pt-s-note' }, 'הערה'), h('textarea', { class: 'input', id: 'pt-s-note', rows: '3', maxlength: '1000' }, s.manual ? s.note || '' : '')),
+        h('div', { class: 'field' }, h('label', { for: 'pt-s-link' }, 'קישור למסמך'), h('input', { class: 'input', id: 'pt-s-link', dir: 'ltr', inputmode: 'url', placeholder: 'https://', value: s.manual ? s.link || '' : '' })),
+        err,
+        history.length ? h('details', { class: 'pt-hist' }, h('summary', {}, `היסטוריה (${history.length})`),
+          h('ol', {}, ...history.map((x, i) => h('li', {},
+            h('span', {}, `${x.by}: ${x.from} ← ${x.to}`), h('span', { class: 'pt-sub' }, `${dayText(String(x.at).slice(0, 10))}${x.note ? ` · ${x.note}` : ''}`),
+            i === 0 ? sideBtn('להחזיר לערך הקודם', previousMark(history, 0)) : null)))) : null),
+      h('div', { class: 'dlg-foot' },
+        h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg.close() }, 'ביטול'),
+        h('button', { type: 'submit', class: 'btn btn-primary' }, s.pending ? 'לנסות שוב' : 'שמירה'))));
+    dlg.showModal();
+  }
+
+  // A step that is someone else's ("הטבלה שלי"): what it says, who marks it, and no way to change it.
+  function openStepRead(r, id) {
+    const s = r.steps[id];
+    const dom = domainOf(stepOf(id).domain);
+    const late = s.lateDays && !finished(s.state);
+    const owners = ownerWords(id, settingRows);
+    fill(dlg,
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, r.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' },
+        h('p', { class: 'pt-dlg-sub' }, `${dom.no}. ${dom.name} - ${s.label}${owners ? ` · אחראי: ${owners}` : ''}`),
+        h('p', {}, h('b', {}, late ? `באיחור, ${s.lateText}` : s.stateText), s.text ? ` · ${s.text}` : ''),
+        s.source ? h('p', { class: 'pt-sub' }, `המקור: ${sourceLine(s)}`) : null,
+        s.note ? h('p', {}, `הערה: ${s.note}`) : null,
+        h('p', { class: 'pt-readonly', role: 'note' }, owners ? `את השלב הזה מסמן/ת ${owners}. אפשר רק לראות.` : 'את השלב הזה מסמנים המנהלים. אפשר רק לראות.')),
+      h('div', { class: 'dlg-foot' },
+        h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => dlg.close() }, 'סגירה')));
+    dlg.showModal();
+  }
+
+  // ── The client's map: every domain, the next step, what is late ──
+  function openMap(r, focusKey = null) {
+    const row = table.rows.find((x) => x.id === r.id) || r;
+    fill(dlg,
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, row.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body pt-map' },
+        h('p', { class: 'pt-sub' }, `${row.tags.join(' · ')} · ${datesText(row)}`),
+        lateIn(row).length ? h('p', { class: 'pt-map-late' }, `באיחור: ${lateIn(row).map((x) => x.text).join(' · ')}`) : null,
+        row.next && (!worldDomains() || worldDomains().includes(row.next.domain)) ? h('p', { class: 'pt-map-next' }, `הבא: ${row.next.text}`) : null,
+        row.highlights ? h('p', { class: 'pt-map-hl' }, `דגשים: ${row.highlights}`) : null,
+        h('ol', { class: 'pt-map-list' }, ...row.domains.filter((d) => !worldDomains() || worldDomains().includes(d.key)).map((d) => h('li', { class: `pt-map-d is-${d.state}`, id: `pt-map-${d.key}` },
+          h('div', { class: 'pt-map-dh' }, h('b', {}, `${d.no}. ${d.name}`), h('span', { class: d.lateDays ? 'is-late' : 'pt-sub' }, d.lateText || d.when || (d.state === 'done' ? 'הושלם' : ''))),
+          h('ul', {}, ...d.steps.map((id) => {
+            const s = row.steps[id];
+            return h('li', {}, h('button', { type: 'button', class: 'pt-map-step', onclick: () => openStep(row, id) },
+              h('span', { class: `pt-dot is-${finished(s.state) ? 'ok' : s.lateDays ? 'late' : s.state === 'work' ? 'part' : ['stuck', 'missing'].includes(s.state) ? 'late' : 'open'}` }),
+              h('span', {}, s.label), h('span', { class: 'pt-sub' }, [s.value && !COUNT_STEPS.has(id) ? s.value : '', s.text || s.stateText].filter(Boolean).join(' · '))));
+          })))))),
+      h('div', { class: 'dlg-foot' },
+        h('a', { class: 'btn btn-ghost', href: ganttUrl(row.id) }, 'גאנט'),
+        h('a', { class: 'btn btn-ghost', href: contentUrl(row.id) }, 'תכנים'),
+        h('a', { class: 'btn', href: clientUrl(row.id) }, 'כרטיס הלקוח')));
+    dlg.showModal();
+    if (focusKey) dlg.querySelector(`#pt-map-${focusKey}`)?.scrollIntoView({ block: 'center' });
+  }
+
+  // ── Live: every ~30 seconds while on screen, never while a panel is open or a field is typed in ──
+  function tick() {
+    if (el.hidden || document.hidden || dlg.open) return;
+    load().then(() => {
+      const typing = document.activeElement?.id === 'pt-q';
+      if (typing) drawBody(); else render();
+    });
+  }
+  return {
+    // Called on every drawing of the page: draws only when the tab is opened (the timer keeps it fresh).
+    async show() {
+      el.hidden = false;
+      if (timer) return;
+      timer = setInterval(tick, REFRESH_MS);
+      if (!table) { render(); await load(); }
+      render();
+    },
+    hide() { clearInterval(timer); timer = null; },
+    // For the tests and the MCP tools later: the computed table as it is now.
+    snapshot: () => table,
+  };
+}

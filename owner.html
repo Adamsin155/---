@@ -33,6 +33,8 @@
   <link rel="stylesheet" href="app/styles/owner.css">
   <link rel="stylesheet" href="app/styles/landing.css">
   <link rel="stylesheet" href="app/styles/manager.css" data-manager-css>
+  <link rel="stylesheet" href="app/styles/process-table.css">
+  <link rel="stylesheet" href="app/styles/process-settings.css">
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/shell.css">
   <!-- Written at publish (scripts/build-pages.mjs): what this page will load, asked for together. -->
@@ -40,81 +42,83 @@
   <link rel="preload" as="font" type="font/woff2" href="app/fonts/heebo-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="app/fonts/varela-round-hebrew.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="app/fonts/varela-round-latin.woff2" crossorigin>
-  <link rel="modulepreload" href="app/production-data.js">
-  <link rel="modulepreload" href="app/gantt-data.js">
-  <link rel="modulepreload" href="app/tracking-logic.js">
-  <link rel="modulepreload" href="app/edit-count.js">
-  <link rel="modulepreload" href="app/approvals-ui.js">
-  <link rel="modulepreload" href="app/protocol.js">
-  <link rel="modulepreload" href="app/protocol-logic.js">
-  <link rel="modulepreload" href="app/protocol-data.js">
-  <link rel="modulepreload" href="app/owner-data.js">
-  <link rel="modulepreload" href="app/health.js">
-  <link rel="modulepreload" href="app/health-ui.js">
-  <link rel="modulepreload" href="app/protocol-ui.js">
+  <link rel="modulepreload" href="app/new-system.js">
+  <link rel="modulepreload" href="app/live/production-data.js">
+  <link rel="modulepreload" href="app/live/gantt-data.js">
+  <link rel="modulepreload" href="app/live/tracking-logic.js">
+  <link rel="modulepreload" href="app/live/edit-count.js">
+  <link rel="modulepreload" href="app/live/approvals-ui.js">
+  <link rel="modulepreload" href="app/live/protocol.js">
+  <link rel="modulepreload" href="app/live/protocol-logic.js">
+  <link rel="modulepreload" href="app/live/protocol-data.js">
+  <link rel="modulepreload" href="app/live/owner-data.js">
+  <link rel="modulepreload" href="app/live/health.js">
+  <link rel="modulepreload" href="app/live/health-ui.js">
+  <link rel="modulepreload" href="app/live/protocol-ui.js">
   <link rel="modulepreload" href="app/team-rules.js">
-  <link rel="modulepreload" href="app/landing-control.js">
-  <link rel="modulepreload" href="app/insights.js">
-  <link rel="modulepreload" href="app/messages-logic.js">
+  <link rel="modulepreload" href="app/live/landing-control.js">
+  <link rel="modulepreload" href="app/live/insights.js">
+  <link rel="modulepreload" href="app/live/messages-logic.js">
   <link rel="modulepreload" href="app/tz.js">
-  <link rel="modulepreload" href="app/manager-rules.js">
-  <link rel="modulepreload" href="app/content-month-ui.js">
-  <link rel="modulepreload" href="app/manager-table.js">
-  <link rel="modulepreload" href="app/contract-summary.js">
-  <link rel="modulepreload" href="app/shoot-table.js">
-  <link rel="modulepreload" href="app/week-chart.js">
-  <link rel="modulepreload" href="app/shell.js">
-  <link rel="modulepreload" href="app/manager-data.js">
-  <link rel="modulepreload" href="app/day-summary.js">
-  <link rel="modulepreload" href="app/work-history-logic.js">
-  <link rel="modulepreload" href="app/work-history-data.js">
+  <link rel="modulepreload" href="app/live/manager-rules.js">
+  <link rel="modulepreload" href="app/live/content-month-ui.js">
+  <link rel="modulepreload" href="app/live/manager-table.js">
+  <link rel="modulepreload" href="app/live/contract-summary.js">
+  <link rel="modulepreload" href="app/live/shoot-table.js">
+  <link rel="modulepreload" href="app/live/week-chart.js">
+  <link rel="modulepreload" href="app/live/shell.js">
+  <link rel="modulepreload" href="app/live/manager-data.js">
+  <link rel="modulepreload" href="app/live/day-summary.js">
+  <link rel="modulepreload" href="app/live/late-off.js">
+  <link rel="modulepreload" href="app/live/work-history-logic.js">
+  <link rel="modulepreload" href="app/live/work-history-data.js">
   <link rel="modulepreload" href="app/kit.js">
-  <link rel="modulepreload" href="app/supa.js">
+  <link rel="modulepreload" href="app/live/supa.js">
   <link rel="modulepreload" href="app/files-logic.js">
-  <link rel="modulepreload" href="app/landing-data.js">
-  <link rel="modulepreload" href="app/year-data.js">
-  <link rel="modulepreload" href="app/tracking-fix-logic.js">
-  <link rel="modulepreload" href="app/package-parts.js">
-  <link rel="modulepreload" href="app/production.js">
+  <link rel="modulepreload" href="app/live/landing-data.js">
+  <link rel="modulepreload" href="app/live/year-data.js">
+  <link rel="modulepreload" href="app/live/tracking-fix-logic.js">
+  <link rel="modulepreload" href="app/live/package-parts.js">
+  <link rel="modulepreload" href="app/live/production.js">
   <link rel="modulepreload" href="app/quote-doc.js">
   <link rel="modulepreload" href="app/pricing.js">
-  <link rel="modulepreload" href="app/approvals-logic.js">
+  <link rel="modulepreload" href="app/live/approvals-logic.js">
   <link rel="modulepreload" href="app/catalog.js">
   <link rel="modulepreload" href="app/holidays.js">
-  <link rel="modulepreload" href="app/protocol-versions.js">
+  <link rel="modulepreload" href="app/live/protocol-versions.js">
   <link rel="modulepreload" href="app/access-logic.js">
   <link rel="modulepreload" href="app/log-brief.js">
-  <link rel="modulepreload" href="app/characterization.js">
-  <link rel="modulepreload" href="app/shoot-prep.js">
-  <link rel="modulepreload" href="app/session-store.js">
-  <link rel="modulepreload" href="app/set-password.js">
+  <link rel="modulepreload" href="app/live/characterization.js">
+  <link rel="modulepreload" href="app/live/shoot-prep.js">
+  <link rel="modulepreload" href="app/live/session-store.js">
+  <link rel="modulepreload" href="app/live/set-password.js">
   <link rel="modulepreload" href="app/login-ui.js">
-  <link rel="modulepreload" href="app/visit.js">
-  <link rel="modulepreload" href="app/whatsapp.js">
-  <link rel="modulepreload" href="app/landing-logic.js">
+  <link rel="modulepreload" href="app/live/visit.js">
+  <link rel="modulepreload" href="app/live/whatsapp.js">
+  <link rel="modulepreload" href="app/live/landing-logic.js">
   <link rel="modulepreload" href="app/surveys.js">
-  <link rel="modulepreload" href="app/access-nudge.js">
-  <link rel="modulepreload" href="app/card-metricool.js">
-  <link rel="modulepreload" href="app/content-month-logic.js">
+  <link rel="modulepreload" href="app/live/access-nudge.js">
+  <link rel="modulepreload" href="app/live/card-metricool.js">
+  <link rel="modulepreload" href="app/live/content-month-logic.js">
   <link rel="modulepreload" href="app/feel.js">
-  <link rel="modulepreload" href="app/shell-state.js">
-  <link rel="modulepreload" href="app/staff-notes-ui.js">
-  <link rel="modulepreload" href="app/shell-rules.js">
-  <link rel="modulepreload" href="app/late-chain.js">
-  <link rel="modulepreload" href="app/office-marks.js">
-  <link rel="modulepreload" href="app/client-waits.js">
-  <link rel="modulepreload" href="app/qa-logic.js">
-  <link rel="modulepreload" href="app/auto-assign.js">
+  <link rel="modulepreload" href="app/live/shell-state.js">
+  <link rel="modulepreload" href="app/live/staff-notes-ui.js">
+  <link rel="modulepreload" href="app/live/shell-rules.js">
+  <link rel="modulepreload" href="app/live/late-chain.js">
+  <link rel="modulepreload" href="app/live/office-marks.js">
+  <link rel="modulepreload" href="app/live/client-waits.js">
+  <link rel="modulepreload" href="app/live/qa-logic.js">
+  <link rel="modulepreload" href="app/live/auto-assign.js">
   <link rel="modulepreload" href="app/vendor/supabase.js">
   <link rel="modulepreload" href="app/legal.js">
   <link rel="modulepreload" href="app/contract-text.js">
   <link rel="modulepreload" href="app/data-cache.js">
-  <link rel="modulepreload" href="app/client-open.js">
-  <link rel="modulepreload" href="app/staff-notes-logic.js">
-  <link rel="modulepreload" href="app/ask-logic.js">
-  <link rel="modulepreload" href="app/handoffs.js">
-  <link rel="modulepreload" href="app/clocks.js">
-  <link rel="modulepreload" href="app/fast-ladder.js">
+  <link rel="modulepreload" href="app/live/client-open.js">
+  <link rel="modulepreload" href="app/live/staff-notes-logic.js">
+  <link rel="modulepreload" href="app/live/ask-logic.js">
+  <link rel="modulepreload" href="app/live/handoffs.js">
+  <link rel="modulepreload" href="app/live/clocks.js">
+  <link rel="modulepreload" href="app/live/fast-ladder.js">
 </head>
 <body>
   <header class="topbar">
@@ -173,9 +177,11 @@
           <button type="button" role="tab" class="tab" id="tab-all" aria-controls="view-all">כל הלקוחות במבט</button>
           <button type="button" role="tab" class="tab" id="tab-eod" aria-controls="view-eod" hidden>סיכום היום</button>
           <button type="button" role="tab" class="tab" id="tab-work" aria-controls="view-work" hidden>עבודה לפי עובד</button>
+          <button type="button" role="tab" class="tab" id="tab-process" aria-controls="view-process" hidden>טבלת ניהול</button>
           <button type="button" role="tab" class="tab" id="tab-table" aria-controls="view-table" hidden>טבלה</button>
           <button type="button" role="tab" class="tab" id="tab-shoots" aria-controls="view-shoots" hidden>ימי צילום</button>
           <button type="button" role="tab" class="tab" id="tab-content" aria-controls="view-content" hidden>תכנים מול החוזה</button>
+          <button type="button" role="tab" class="tab" id="tab-settings" aria-controls="view-settings" hidden>הגדרות שלבים</button>
           <button type="button" role="tab" class="tab" id="tab-archive" aria-controls="view-archive" hidden>ארכיון</button>
         </div>
 
@@ -221,9 +227,9 @@
               <caption class="sr-only">באיחור ומה שלא בוצע היום, לפי עובד</caption>
               <thead><tr>
                 <th scope="col">עובד</th>
-                <th scope="col" class="is-num">באיחור עכשיו</th>
+                <th scope="col" class="is-num eod-late-col">באיחור עכשיו</th>
                 <th scope="col" class="is-num">מהיום, לא בוצע</th>
-                <th scope="col">האיחור הארוך</th>
+                <th scope="col" class="eod-late-col">האיחור הארוך</th>
               </tr></thead>
               <tbody id="eod-body"></tbody>
               <tfoot id="eod-foot"></tfoot>
@@ -236,9 +242,14 @@
           <p class="eod-note" id="eod-about">נספר מה שעבר את היעד שלו ונמצא אצל מישהו מהצוות, ומה שהיעד שלו היום ועוד פתוח. לקוחות בקליטה, ״ממתין ללקוח״ ועריכה עצורה לא נספרים. ההודעה היומית יוצאת ב־19:00 (בערב חג ב־13:00).</p>
         </section>
 
+        <!-- "טבלת ניהול" (app/process-table-ui.js; docs/ops.md, section 163): every client and every
+             step of the 11 domains, the owners and the managers. No prices. -->
+        <section class="block ow-view pt-view" id="view-process" role="tabpanel" aria-labelledby="tab-process" hidden></section>
+
         <!-- The contents of each month against the contract (app/content-month-ui.js; docs/ops.md, section 144):
              the owner and the managers. -->
         <section class="block ow-view cmo" id="view-content" role="tabpanel" aria-labelledby="tab-content" hidden></section>
+        <section class="block ow-view ps-view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
 
         <!-- Who did what on which day (app/work-history-logic.js; docs/ops.md, section 82). -->
         <section class="block ow-view wh-view" id="view-work" role="tabpanel" aria-labelledby="tab-work" hidden>
@@ -355,6 +366,6 @@
   </dialog>
 
   <div class="toast pr-toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app/owner.js"></script>
+  <script type="module" src="app/boot.js" data-entry="owner.js"></script>
 </body>
 </html>

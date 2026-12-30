@@ -28,6 +28,7 @@
   <link rel="preload" as="font" type="font/woff2" href="app/fonts/heebo-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="app/fonts/varela-round-hebrew.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="app/fonts/varela-round-latin.woff2" crossorigin>
+  <link rel="modulepreload" href="app/new-system.js">
   <link rel="modulepreload" href="app/catalog.js">
   <link rel="modulepreload" href="app/pricing.js">
   <link rel="modulepreload" href="app/quote-doc.js">
@@ -39,21 +40,22 @@
   <link rel="modulepreload" href="app/mcp-draft.js">
   <link rel="modulepreload" href="app/edit-sent-logic.js">
   <link rel="modulepreload" href="app/login-ui.js">
-  <link rel="modulepreload" href="app/shell.js">
+  <link rel="modulepreload" href="app/live/shell.js">
   <link rel="modulepreload" href="app/legal.js">
-  <link rel="modulepreload" href="app/supa.js">
+  <link rel="modulepreload" href="app/live/supa.js">
   <link rel="modulepreload" href="app/feel.js">
-  <link rel="modulepreload" href="app/shell-state.js">
-  <link rel="modulepreload" href="app/staff-notes-ui.js">
-  <link rel="modulepreload" href="app/protocol.js">
-  <link rel="modulepreload" href="app/manager-rules.js">
-  <link rel="modulepreload" href="app/shell-rules.js">
-  <link rel="modulepreload" href="app/session-store.js">
+  <link rel="modulepreload" href="app/live/shell-state.js">
+  <link rel="modulepreload" href="app/live/staff-notes-ui.js">
+  <link rel="modulepreload" href="app/live/protocol.js">
+  <link rel="modulepreload" href="app/live/manager-rules.js">
+  <link rel="modulepreload" href="app/live/shell-rules.js">
+  <link rel="modulepreload" href="app/live/session-store.js">
   <link rel="modulepreload" href="app/vendor/supabase.js">
-  <link rel="modulepreload" href="app/staff-notes-logic.js">
+  <link rel="modulepreload" href="app/live/staff-notes-logic.js">
   <link rel="modulepreload" href="app/team-rules.js">
-  <link rel="modulepreload" href="app/ask-logic.js">
+  <link rel="modulepreload" href="app/live/ask-logic.js">
   <link rel="modulepreload" href="app/data-cache.js">
+  <link rel="modulepreload" href="app/live/late-off.js">
 </head>
 <body class="is-choosing">
   <header class="topbar">
@@ -451,6 +453,6 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <div id="print-root"></div>
 
-  <script type="module" src="app/builder.js"></script>
+  <script type="module" src="app/boot.js" data-entry="builder.js"></script>
 </body>
 </html>

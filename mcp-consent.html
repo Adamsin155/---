@@ -21,9 +21,10 @@
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/mcp-consent.css">
   <!-- Written at publish (scripts/build-pages.mjs): what this page will load, asked for together. -->
-  <link rel="modulepreload" href="app/supa.js">
+  <link rel="modulepreload" href="app/new-system.js">
+  <link rel="modulepreload" href="app/live/supa.js">
   <link rel="modulepreload" href="app/login-ui.js">
-  <link rel="modulepreload" href="app/mcp-logic.js">
+  <link rel="modulepreload" href="app/live/mcp-logic.js">
   <link rel="modulepreload" href="app/vendor/supabase.js">
 </head>
 <body>
@@ -48,6 +49,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="app/mcp-consent.js"></script>
+  <script type="module" src="app/boot.js" data-entry="mcp-consent.js"></script>
 </body>
 </html>
