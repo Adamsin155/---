@@ -45,6 +45,8 @@ const calls = [];
 async function signedIn(engine, opts, { who = 'irit', path = `client.html?id=${A}`, ready = '#cc-head h1' } = {}) {
   const fake = makeFlowFake(db);
   const ctx = await engine.newContext({ ...opts, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
+  // The new system (app/new-system.js; docs/ops.md, section 167): the owner's device only, so the tests choose it.
+  await ctx.addInitScript((f) => { try { localStorage.setItem('astrateg.ns.force', f); } catch { /* none */ } }, process.env.NS_FORCE || 'new');
   await ctx.clock.install({ time: NOW });
   await ctx.route(`${SUPA}/**`, async (r) => {
     const req = r.request();

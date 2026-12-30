@@ -13,6 +13,10 @@ import { PROCESSES } from '../app/protocol.js';
 import { dateIL } from '../app/tz.js';
 import { pushPayload } from '../app/reminder-engine.js';
 import { encryptPayload, b64uEncode, MAX_PAYLOAD } from '../supabase/functions/reminders/webpush.js';
+import { NEW_FOR_ALL } from '../app/new-system.js';
+// The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
+// these checks of the new server behaviour wait for NEW_FOR_ALL.
+const SERVER_LIVE = !NEW_FOR_ALL && 'the server runs the live system until NEW_FOR_ALL (docs/ops.md, section 167)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const KEY = 'B' + 'A'.repeat(86);
@@ -157,7 +161,7 @@ test('first run on old data: nothing late is sent, it is recorded as stale', asy
   assert.equal(db.log.filter(today).length, 1);
 });
 
-test('overnight: a deal at 22:00 waits; the 08:30 digest carries it and the 09:05 step, then marks them sent', async () => {
+test('overnight: a deal at 22:00 waits; the 08:30 digest carries it and the 09:05 step, then marks them sent', { skip: SERVER_LIVE }, async () => {
   const db = fakeDb({ clients: [deal(IL(2026, 10, 4, 22), 'לילה')], subs: [{ email: 'irit@x', endpoint: 'https://push.test/phone' }] });
   const { push, sent } = fakePush();
   const night = IL(2026, 10, 4, 22);
@@ -437,7 +441,7 @@ test('a burst in a tick: six rings for Irit in one minute are one push that list
   assert.deepEqual(sent.map((s) => s.payload.title), ['6 הודעות חדשות', '6 הודעות חדשות']);
 });
 
-test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own late item is one batch, sent once by overlapping ticks', async () => {
+test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own late item is one batch, sent once by overlapping ticks', { skip: SERVER_LIVE }, async () => {
   // The characterization ended at 12:00: Ilai's graphics (7), Ofir's Highlights (8) and
   // Lior's part (10) are due two office hours later, and nobody did them.
   const c = { ...deal(IL(2026, 9, 1, 10), 'מאחר'), char_at: IL(2026, 10, 6, 10).toISOString() };

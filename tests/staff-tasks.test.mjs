@@ -23,6 +23,10 @@ import { waPlan } from '../app/wa-logic.js';
 import { runTick } from '../supabase/functions/reminders/tick.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { EMPTY_DAY } from '../app/day-summary.js';
+import { NEW_FOR_ALL } from '../app/new-system.js';
+// The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
+// these checks of the new server behaviour wait for NEW_FOR_ALL.
+const SERVER_LIVE = !NEW_FOR_ALL && 'the server runs the live system until NEW_FOR_ALL (docs/ops.md, section 167)';
 
 const IL = (y, m, d, h = 0, mi = 0, s = 0) => dateIL(y, m, d, h, mi, s);
 const MIN = 6e4;
@@ -394,7 +398,7 @@ test('a tick every minute: one push per 30 minutes to every device, two overlapp
   assert.equal(db.log.filter((r) => OURS.has(r.rule)).length, 5);
 });
 
-test('a ring at 19:40 goes out by push; someone with no phone connected still gets it in the app', async () => {
+test('a ring at 19:40 goes out by push; someone with no phone connected still gets it in the app', { skip: SERVER_LIVE }, async () => {
   const db = fakeDb({ staffTasks: [task({ created_at: IL(2026, 10, 6, 19, 40).toISOString() }), task({ id: '33333333-3333-4333-8333-333333333333', assignee: 'eli', created_at: IL(2026, 10, 6, 19, 40).toISOString() })], subs: [{ email: 'nadia@x', endpoint: 'https://push.test/phone' }] });
   const { push, sent } = fakePush();
   const now = IL(2026, 10, 6, 19, 40);

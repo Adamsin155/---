@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
-import { build, commitSite, publishEdits, scriptsOf, withPreloads, EAGER, FONTS, FILES, SW_MARK } from '../scripts/build-pages.mjs';
+import { build, commitSite, publishEdits, scriptsOf, withPreloads, bootEntries, EAGER, FONTS, FILES, SW_MARK } from '../scripts/build-pages.mjs';
 import { SUPABASE_URL } from '../app/supa.js';
 import { nextPage, quietPage } from '../app/feel.js';
 
@@ -100,7 +100,8 @@ test('published pages: the same policy, no code written in, and the scripts each
       assert.ok(built.has(href), `${page}: ${href} is not published`);
     }
     assert.equal(new Set(preloads).size, preloads.length, `${page}: a script listed twice`);
-    const entries = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    // app/boot.js and the page's live module behind it (docs/ops.md, section 167).
+    const entries = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*>/g)].flatMap((m) => bootEntries(m[0], m[1], built));
     assert.deepEqual(preloads, [...new Set(entries.flatMap((e) => scriptsOf(e, built)))].filter((s) => !entries.includes(s)), page);
     // The app's fonts on the pages with the app shell, and only there.
     assert.deepEqual(fonts, html.includes('app/styles/shell.css') && entries.length ? FONTS : [], page);
@@ -343,7 +344,8 @@ test('a new publish: the old version answers until the new one is whole, a page 
 
 test('the staff pages are built out of sight and shown whole; the phone gets its safe areas and pressed states', () => {
   const sessionPages = PAGES.filter((p) => {
-    const entry = /<script type="module" src="(app\/[^"]+)"/.exec(read(p))?.[1];
+    const entry = /<script type="module" src="app\/boot\.js" data-entry="([^"]+)"/.exec(read(p))?.[1];
+    if (entry) return /\bmountSession\(/.test(read(`app/${entry}`)) && p !== 'gantt.html';
     // gantt.html is also the client's own page (no sign-in there): it starts the wait from its script.
     return entry && /\bmountSession\(/.test(read(entry)) && p !== 'gantt.html';
   });

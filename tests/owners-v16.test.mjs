@@ -59,7 +59,11 @@ test('the characterization is Ofir\'s: Amit left the list, her old clients are h
   assert.deepEqual(['amit', 'ofir', 'shiel', 'lior', null, 'noam'].map((characterizer) => characterizerOf({ characterizer })), ['ofir', 'ofir', 'shiel', 'lior', 'ofir', 'ofir']);
   assert.deepEqual(procOwners({ ...base, characterizer: 'amit' }, 'p04'), ['ofir']);
   assert.deepEqual(procOwners({ ...base, characterizer: 'shiel' }, 'p04'), ['shiel']);
-  for (const page of ['client.html', 'clients.html']) assert.doesNotMatch(src(page), /<option value="amit">/, page);
+  // The pages still list her for the live system (docs/ops.md, section 167); the new system's code removes her.
+  for (const [page, code] of [['client.html', 'app/client-card.js'], ['clients.html', 'app/clients.js']]) {
+    assert.match(src(page), /<option value="amit">/, page);
+    assert.match(src(code), /option\[value="amit"\][^\n]*\?\.remove\(\)/, code);
+  }
 });
 
 test('the accesses (5), the pages\' setup with Metricool (6) and the campaign (30): Anna and Nadia, the client\'s editor first', () => {

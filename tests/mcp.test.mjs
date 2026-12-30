@@ -56,7 +56,7 @@ const PEOPLE_ROWS = {
   stranger: { office: false, person: null, money: false },
 };
 
-function world({ on = ['owner', 'lior', 'ofir'], env = {}, getUserThrows = false, noAccessFn = false, noGateKey = false } = {}) {
+function world({ on = ['owner', 'lior', 'ofir'], env = {}, getUserThrows = false, noAccessFn = false, noGateKey = false, newSystem } = {}) {
   const usage = [];
   const writes = [];
   const reads = [];
@@ -64,6 +64,7 @@ function world({ on = ['owner', 'lior', 'ofir'], env = {}, getUserThrows = false
   const headersSeen = [];
   const state = { on: new Set(on), revoked: new Set(), at: NOW, keyAsked: 0 };
   const deps = {
+    ...(newSystem === undefined ? {} : { newSystem }),
     env: (k) => ({ SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'anon', ...env })[k],
     serviceKey: () => 'service',
     now: () => state.at,
@@ -170,8 +171,20 @@ test('ping, unknown methods, tools/list', async () => {
   assert.ok(names.includes('drive_files'));
 });
 
-test('the management table (30.12.2026): listed for the owners and the managers who connect, not for others', async () => {
+test('the management table: off on the server until the new system opens to all (docs/ops.md, section 167)', async () => {
   const { handle } = world({ on: ['owner', 'lior', 'ofir', 'irit'] });
+  for (const who of ['owner', 'ofir']) {
+    const { result } = await (await post(handle, rpc('tools/list'), { token: tokenFor(who) })).json();
+    for (const t of PROCESS_TOOLS) assert.ok(!result.tools.some((x) => x.name === t.name), `${who} ${t.name}`);
+  }
+  const init = await (await post(handle, rpc('initialize', { protocolVersion: LATEST_VERSION, capabilities: {}, clientInfo: { name: 't', version: '1' } }), { token: tokenFor('owner') })).json();
+  assert.doesNotMatch(init.result.instructions, /Management table/);
+  const res = await post(handle, rpc('tools/call', { name: 'process_mark', arguments: { client_id: 'not-an-id', step: 'sched.cmd', state: 'done', update_id: 'demo-1', dry_run: true } }), { token: tokenFor('ofir') });
+  assert.equal((await res.json()).error?.message, 'unknown tool');
+});
+
+test('the management table (30.12.2026): listed for the owners and the managers who connect, not for others', async () => {
+  const { handle } = world({ on: ['owner', 'lior', 'ofir', 'irit'], newSystem: true });
   for (const who of ['owner', 'ofir', 'irit', 'lior']) {
     const { result } = await (await post(handle, rpc('tools/list'), { token: tokenFor(who) })).json();
     const names = result.tools.map((t) => t.name);

@@ -67,6 +67,8 @@ const step = async (name, fn) => {
 async function open(browser, size, person, db, hash = 'owner.html#process') {
   const fake = makeFlowFake(db);
   const ctx = await browser.newContext({ ...size.opts, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
+  // The new system (app/new-system.js; docs/ops.md, section 167): the owner's device only, so the tests choose it.
+  await ctx.addInitScript((f) => { try { localStorage.setItem('astrateg.ns.force', f); } catch { /* none */ } }, process.env.NS_FORCE || 'new');
   await ctx.clock.install({ time: NOW });
   let failNext = 0;
   await ctx.route(`${SUPA}/**`, (r) => {

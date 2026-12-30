@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readdirSync, readFileSync } from 'node:fs';
-import { publishEdits, scriptsOf } from '../scripts/build-pages.mjs';
+import { publishEdits, scriptsOf, bootEntries } from '../scripts/build-pages.mjs';
 import { loginDoor, LOGIN_TEXT, LOGIN_TIMES } from '../app/login-ui.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -124,8 +124,10 @@ test('the publish carries the new files: the module in every staff page\'s prelo
     // gantt.html is first the client's page: it asks for the staff's code only when someone signs in.
     if (page === 'gantt.html') { assert.ok(!html.includes('href="app/login-ui.js"'), 'the client\'s gantt does not fetch the sign-in screen'); continue; }
     assert.ok(html.includes('<link rel="modulepreload" href="app/login-ui.js">'), `${page}: app/login-ui.js is asked for with the rest`);
-    const entry = /<script type="module" src="(app\/[^"]+)"/.exec(html)[1];
-    assert.ok(scriptsOf(entry, files).includes('app/login-ui.js'), page);
+    // The page's module behind app/boot.js, as the publish preloads it (docs/ops.md, section 167).
+    const tag = /<script type="module"[^>]*>/.exec(html)[0];
+    const entries = bootEntries(tag, /src="([^"]+)"/.exec(tag)[1], files);
+    assert.ok(entries.some((e) => scriptsOf(e, files).includes('app/login-ui.js')), page);
   }
   const kept = JSON.parse(/^const BUILD = (\{.*\});$/m.exec(edits.get('sw.js').toString('utf8'))[1]).files;
   for (const file of ['app/login-ui.js', 'app/login-gate.js', 'app/styles/login.css']) assert.ok(kept[file], `${file} is kept on the device`);

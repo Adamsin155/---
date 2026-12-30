@@ -214,6 +214,8 @@ for (const size of SIZES) {
       const ctx = size.device
         ? await browser.newContext({ ...size.device, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' })
         : await browser.newContext({ locale: 'he-IL', timezoneId: 'Asia/Jerusalem', viewport: { width: size.width, height: size.phone ? 844 : 900 }, isMobile: size.phone, hasTouch: size.phone });
+      // The system to sweep (app/new-system.js; docs/ops.md, section 167): NS_FORCE=new for the owner's new one.
+      if (process.env.NS_FORCE) await ctx.addInitScript((f) => { try { localStorage.setItem('astrateg.ns.force', f); } catch { /* none */ } }, process.env.NS_FORCE);
       await ctx.clock.install({ time: NOW });
       await ctx.route(`${SUPA}/**`, async (r) => (await extra(r)) ?? fake.route(r));
       await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));

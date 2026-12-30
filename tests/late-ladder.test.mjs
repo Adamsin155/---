@@ -23,6 +23,10 @@ import { isOwnerView } from '../app/team-rules.js';
 import { runTick } from '../supabase/functions/reminders/tick.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { clocksFor, fixAnswered } from '../app/clocks.js';
+import { NEW_FOR_ALL } from '../app/new-system.js';
+// The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
+// these checks of the new server behaviour wait for NEW_FOR_ALL.
+const SERVER_LIVE = !NEW_FOR_ALL && 'the server runs the live system until NEW_FOR_ALL (docs/ops.md, section 167)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -301,7 +305,7 @@ const fiveLateEach = (dueOn) => {
   return w;
 };
 
-test('several things that became late overnight are ONE morning message with the list, not one per item (section 166)', async () => {
+test('several things that became late overnight are ONE morning message with the list, not one per item (section 166)', { skip: SERVER_LIVE }, async () => {
   const w = fiveLateEach('2026-10-05'); // due Monday: late from Tuesday morning
   const db = fakeDb(w);
   const { push, sent } = phones();
@@ -319,7 +323,7 @@ test('several things that became late overnight are ONE morning message with the
   assert.equal(LATE_BATCH_MINUTES, 30);
 });
 
-test('the volume of a day: with 5 late items each, a person gets the two daily reminders and one "became late" ring, never a message per item', async () => {
+test('the volume of a day: with 5 late items each, a person gets the two daily reminders and one "became late" ring, never a message per item', { skip: SERVER_LIVE }, async () => {
   // Day 1 (Tuesday 6.10): the day they become late. Day 2: a full day of lateness. Day 3: the owners' day.
   const w = fiveLateEach('2026-10-05');
   const db = fakeDb(w);
@@ -354,7 +358,7 @@ test('the volume of a day: with 5 late items each, a person gets the two daily r
   assert.equal(d2.find((s) => s.to === 'irit' && s.at.endsWith('14:00') && /באיחור אצלך/.test(s.title)).body.split('\n').length, 6);
 });
 
-test('a deploy on old data: what has been late for days sends no "became late" ring and no manager ring; each late person gets the one grouped reminder', async () => {
+test('a deploy on old data: what has been late for days sends no "became late" ring and no manager ring; each late person gets the one grouped reminder', { skip: SERVER_LIVE }, async () => {
   const w = fiveLateEach('2026-09-24'); // late for more than a week
   const db = fakeDb(w);
   const { push, sent } = phones();
@@ -547,7 +551,7 @@ test('the 19:00 table: a row per employee with what is late, what was for today 
   assert.equal(lateWords(IL(2026, 10, 6, 9), IL(2026, 10, 6, 12)), '3 שעות');
 });
 
-test('the 19:00 message: every working day at the end of the sending window, to both owners, also on a day with nothing late; not on the weekend; erev chag at 13:00', async () => {
+test('the 19:00 message: every working day at the end of the sending window, to both owners, also on a day with nothing late; not on the weekend; erev chag at 13:00', { skip: SERVER_LIVE }, async () => {
   assert.deepEqual([EOD.at, EOD.erevAt, EOD.url, DIGESTS.owner], ['19:00', '13:00', 'owner.html#eod', '19:00']);
   assert.deepEqual([ownerDigestAt(IL(2026, 10, 6, 12)), ownerDigestAt(IL(2027, 4, 21, 12))], ['19:00', '13:00']);
   const w = world();

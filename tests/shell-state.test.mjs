@@ -76,8 +76,10 @@ test('nobody identified: nothing is assumed, and the frame is one entry', () => 
 });
 
 test('the gate is in the <head> of every staff page, before the styles, and is a plain script of this site', () => {
-  const staff = readdirSync(new URL('../', import.meta.url)).filter((f) => f.endsWith('.html') && /<script type="module" src="app\/[^"]+"/.test(read(f)))
-    .filter((f) => { const entry = /<script type="module" src="(app\/[^"]+)"/.exec(read(f))[1]; return /\bmountSession\(/.test(read(entry)) || f === 'quotes.html'; });
+  // The page's own module is app/boot.js's data-entry (docs/ops.md, section 167).
+  const entryOf = (html) => { const m = /<script type="module" src="app\/boot\.js" data-entry="([^"]+)"/.exec(html); return m ? `app/${m[1]}` : null; };
+  const staff = readdirSync(new URL('../', import.meta.url)).filter((f) => f.endsWith('.html') && entryOf(read(f)))
+    .filter((f) => /\bmountSession\(/.test(read(entryOf(read(f)))) || f === 'quotes.html');
   assert.ok(staff.length >= 19, staff.join(' '));
   for (const page of staff) {
     const html = read(page);

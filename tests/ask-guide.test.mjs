@@ -12,6 +12,10 @@ import { examplesFor, HOWTO_EXAMPLES } from '../app/ask-logic.js';
 import { runTool, guardDb, TOOLS, OUTPUT_MAX } from '../supabase/functions/ask/tools.js';
 import { ENTRIES, check, deployFiles } from '../scripts/sync-functions.mjs';
 import { fakeClient } from './fake-pgrest.mjs';
+import { NEW_FOR_ALL } from '../app/new-system.js';
+// The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
+// these checks of the new server behaviour wait for NEW_FOR_ALL.
+const SERVER_LIVE = !NEW_FOR_ALL && 'the server runs the live system until NEW_FOR_ALL (docs/ops.md, section 167)';
 
 const v = (me) => ({ me, scope: scopeOf(me), error: null });
 const OWNER = v(null);
@@ -161,7 +165,7 @@ test('the chips: one or two how-tos for each role, of its own screens', () => {
   assert.deepEqual(examplesFor({ me: null, scope: 'own', error: null }), []);
 });
 
-test('the tool app_guide: the caller\'s guide, reads nothing, keeps nothing of others', async () => {
+test('the tool app_guide: the caller\'s guide, reads nothing, keeps nothing of others', { skip: SERVER_LIVE }, async () => {
   assert.ok(TOOLS.some((t) => t.name === 'app_guide' && /מבט מנהל/.test(t.description)));
   const raw = fakeClient({});
   const run = async (viewer, input) => {

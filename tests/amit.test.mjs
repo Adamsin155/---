@@ -83,9 +83,12 @@ test('the people: Amit on the team, an own screen; since v16 (30.12.2026) the pa
   assert.deepEqual([amits, ofirs, shiels, liors, nobodys, noams].map(characterizerOf), ['ofir', 'ofir', 'shiel', 'lior', 'ofir', 'ofir']);
   assert.deepEqual([amits, ofirs, shiels, liors, nobodys, noams].map(pagesOwnerOf), ['anna', 'anna', 'anna', 'anna', 'anna', 'anna']);
   // The pickers written in the pages: the card's edit form and "קביעת מועד" (Lior stays last), no Amit.
-  assert.match(src('client.html'), /<option value="">טרם נקבע<\/option><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
-  assert.match(src('clients.html'), /id="meet-who"><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
-  assert.doesNotMatch(src('client.html') + src('clients.html'), /<option value="amit">/);
+  // The pages are shared with the live system (docs/ops.md, section 167), which still offers her:
+  // the new system's code takes her out of both lists.
+  assert.match(src('client.html'), /<option value="">טרם נקבע<\/option><option value="amit">עמית<\/option><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
+  assert.match(src('clients.html'), /id="meet-who"><option value="amit">עמית<\/option><option value="ofir">אופיר<\/option><option value="shiel">שיאל<\/option><option value="lior">/);
+  assert.match(src('app/client-card.js'), /charSel\.querySelector\('option\[value="amit"\]:not\(\[data-former\]\)'\)\?\.remove\(\);/);
+  assert.match(src('app/clients.js'), /\$\('meet-who'\)\.querySelector\('option\[value="amit"\]'\)\?\.remove\(\);/);
   // She sees every client in the database, as Ilai and Shiel (public.is_office()): only the owner makes her sign-in link.
   assert.ok(OFFICE_PERSONS.includes('amit'));
   assert.deepEqual(FN_OFFICE, OFFICE_PERSONS);

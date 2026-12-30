@@ -4,6 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFeed, runGoogle, codeOf } from '../supabase/functions/calendar/google.js';
+import { NEW_FOR_ALL } from '../app/new-system.js';
+// The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
+// these checks of the new server behaviour wait for NEW_FOR_ALL.
+const SERVER_LIVE = !NEW_FOR_ALL && 'the server runs the live system until NEW_FOR_ALL (docs/ops.md, section 167)';
 
 const URL_OK = 'https://calendar.google.com/calendar/ical/irit%40gmail.com/private-0123456789abcdef0123456789abcdef/basic.ics';
 const URL_2 = 'https://calendar.google.com/calendar/ical/lior%40gmail.com/private-fedcba9876543210/basic.ics';
@@ -54,7 +58,7 @@ test('runGoogle: each connected person\'s rows in one call; a failure is a code 
 });
 
 // ── The shoot day set from the calendar by itself (the owner, 30.12.2026; google.js autoShoot) ──
-test('runGoogle: our own invite\'s shoot day is set by itself; name-only and "לא קשור" are not; a repeat changes nothing; over the cap none', async () => {
+test('runGoogle: our own invite\'s shoot day is set by itself; name-only and "לא קשור" are not; a repeat changes nothing; over the cap none', { skip: SERVER_LIVE }, async () => {
   const A = '0b5e8f3c-1a2b-4c3d-8e9f-0123456789ab';
   const B = '1c6f9a4d-2b3c-4d4e-9f0a-123456789abc';
   const ev = (uid, day, id, title = 'יום צילום') => ['BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${day}T070000Z`, `DTEND:${day}T100000Z`, `SUMMARY:${title}`,
@@ -101,4 +105,27 @@ test('runGoogle: our own invite\'s shoot day is set by itself; name-only and "ל
   assert.deepEqual([s2.ok, s2.failed, s2.auto], [1, 0, undefined], 'a failed "לא קשור" look-up skips the automatic step only');
   const s3 = await runGoogle({ db: { ...broken, shootClients: boom }, fetch: f, now: NOW });
   assert.deepEqual([s3.ok, s3.failed, s3.auto], [1, 0, { error: true }]);
+});
+
+// The automatic shoot day is the new system's (docs/ops.md, section 167): off on the server until NEW_FOR_ALL.
+test('runGoogle: no shoot day is set by itself while the new system is the owner\'s only', async () => {
+  const id = '0b5e8f3c-1a2b-4c3d-8e9f-0123456789ab';
+  const feed = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:own', 'DTSTART:20261024T070000Z', 'DTEND:20261024T100000Z', 'SUMMARY:יום צילום',
+    `DESCRIPTION:כרטיס הלקוח: https://app.example/client.html?id=${id}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const asked = [];
+  const db = {
+    feeds: async () => [{ email: 'irit@astrateg.test', url: URL_OK }],
+    clients: async () => [{ id, name: 'נועה', business: 'סטודיו נועה' }],
+    apply: async () => {},
+    dismissed: async () => { asked.push('dismissed'); return []; },
+    shootClients: async () => { asked.push('shootClients'); return []; },
+    shootChecks: async () => ({}),
+    setShoot: async () => { asked.push('setShoot'); return true; },
+    held: async () => { asked.push('held'); },
+  };
+  const stats = await runGoogle({ db, fetch: fetchOf({ [URL_OK]: { body: feed } }), now: NOW });
+  assert.equal(NEW_FOR_ALL, false);
+  assert.equal(stats.auto, undefined);
+  assert.deepEqual(asked, []);
+  assert.equal(stats.ok, 1, 'the calendar itself is still read');
 });
