@@ -28,6 +28,11 @@ import { monthlyRoundPlans } from '../_shared/app/monthly-rounds.js';
 import { ganttReadyPlans } from '../_shared/app/gantt-auto.js';
 import { editorReadyPlans } from '../_shared/app/editor-auto.js';
 import { clientState } from '../_shared/app/protocol-logic.js';
+// The new system's notifications only (docs/ops.md, section 168): app/new-system.js, app/notify-scope.js.
+import { NEW_FOR_ALL } from '../_shared/app/new-system.js';
+// While NEW_FOR_ALL is false the shared engine is the live one (scripts/sync-functions.mjs), which
+// has no dueSteps: it is looked up on the module, never imported by name, so the live engine loads.
+import * as engine from '../_shared/app/reminder-engine.js';
 
 const MIN = 6e4;
 // How long a push may wait at the push service before it is dropped (a ring is
@@ -194,15 +199,15 @@ async function handToOfir({ db, input, now, stats }) {
   }
 }
 
-/** @param {{ db: any, push: any, wa?: any, now?: Date }} args */
-export async function runTick({ db, push, wa = null, now = new Date() }) {
+/** @param {{ db: any, push: any, wa?: any, now?: Date, newForAll?: boolean }} args */
+export async function runTick({ db, push, wa = null, now = new Date(), newForAll = NEW_FOR_ALL }) {
   const stats = { steps: 0, pushed: 0, queued: 0, app: 0, stale: 0, digests: 0, failed: 0, removed: 0, noDevice: 0, dropped: 0, recovered: 0, lost: 0, rejected: 0, errors: 0, monthly: 0, monthlyFailed: 0, scheduled: 0, scheduledFailed: 0, handedToOfir: 0, handedToOfirFailed: 0 };
   const input = await db.load(now);
   if (typeof db.openMonthlyRound === 'function') await openMonthlyRounds({ db, input, now, stats });
   if (typeof db.writeMarks === 'function') await closeScheduling({ db, input, now, stats });
   if (typeof db.writeMarks === 'function') await handToOfir({ db, input, now, stats });
   const env = buildEnv({ ...input, now });
-  const all = candidates(env);
+  const all = newForAll ? engine.dueSteps(env, { on: true }) : candidates(env);
   const active = new Set(all.map((r) => r.key));
   const known = await db.known([...active]);
   let fresh = all.filter(notKnown(known));
@@ -229,9 +234,9 @@ export async function runTick({ db, push, wa = null, now = new Date() }) {
   // The 08:30 digest also carries what is due 09:00–09:30 today.
   const morning = atIL(now, DIGESTS.morning);
   const lookahead = isBusinessDay(now) && now >= morning && now - morning < 60 * MIN
-    ? computeReminders({ env, log: new Set([...known, ...planned.map((r) => r.key)]), until: atIL(now, FOLD.to) })
+    ? computeReminders({ env, log: new Set([...known, ...planned.map((r) => r.key)]), until: atIL(now, FOLD.to), on: newForAll })
     : [];
-  const digests = planDigests({ env, now, log: [...input.log, ...inserted], active, lookahead });
+  const digests = planDigests({ env, now, log: [...input.log, ...inserted], active, lookahead, on: newForAll });
   const sends = inserted.filter((r) => r.channel === 'push' && r.status === 'pending').map((row) => ({ row, kind: 'ring' }));
   for (const d of digests) {
     if (d.drop?.length) {
