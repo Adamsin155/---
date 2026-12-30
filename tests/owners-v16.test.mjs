@@ -88,17 +88,24 @@ test('the Highlights (8) are Amit\'s; the graphics (7) Ilai\'s; the scripts (12)
   assert.equal(mayWrite({ person: 'amit', client: base, key: 'p08.ok' }), true);
 });
 
-test('the settings screen\'s default owners are the protocol\'s, step by step', () => {
-  for (const [step, proc] of Object.entries(OWNER_PROCS)) {
-    const all = ownersAll(base, proc);
-    const owners = (all.length ? all : procOwners(base, proc)).filter((p) => p !== 'editor'); // a process of optional lines: its own owners
-    // Each default owner does that process (7, for one, has Ofir's check and Irit's sending too).
-    for (const p of ownersOf(DEFAULT_OWNERS[step])) assert.ok(owners.includes(p), `${step}: ${p} in ${proc} (${owners})`);
-    assert.ok(ownersOf(DEFAULT_OWNERS[step]).length > 0, step);
-  }
-  assert.equal(DEFAULT_OWNERS['edit.edited'], 'yariv');
-  assert.equal(DEFAULT_OWNERS['keep.upgrade'], 'stav');
-  assert.equal(DEFAULT_OWNERS['sched.date'], 'irit');
+// Since 30.12.2026 (the owner: "בדיוק כמו האיפיון של אופיר") the table's default owners are Ofir's table, per
+// domain, not the protocol's processes (the protocol's own owners, its reminders and its writers, are unchanged).
+test('the settings screen\'s default owners are Ofir\'s table, domain by domain', () => {
+  const dom = (k) => [...new Set(Object.entries(DEFAULT_OWNERS).filter(([id]) => (id === 'complaints' ? 'complaints' : id.split('.')[0]) === k).map(([, o]) => o))];
+  assert.deepEqual(dom('pkg'), ['omer']);
+  assert.deepEqual(dom('sales'), ['stav']);
+  assert.deepEqual(dom('char'), ['ofir']);
+  assert.deepEqual(dom('sched'), ['irit']);
+  assert.deepEqual(dom('setup'), ['amit,ilai,anna,nadia']);
+  assert.deepEqual(dom('scripts'), ['omer']);
+  assert.deepEqual(dom('shoot'), ['lior']);
+  assert.deepEqual(dom('edit'), ['yariv,anna,nadia']);
+  assert.deepEqual(dom('ops'), ['irit,ilai,anna,nadia']);
+  assert.deepEqual(dom('complaints'), ['irit,anna,nadia,lior,ofir']);
+  assert.deepEqual(dom('keep'), ['stav']);
+  for (const [step, o] of Object.entries(DEFAULT_OWNERS)) assert.ok(ownersOf(o).length > 0, step);
+  // OWNER_PROCS still names the process behind a step (for reading), every one a step with an owner.
+  for (const step of Object.keys(OWNER_PROCS)) assert.ok(DEFAULT_OWNERS[step], step);
 });
 
 test('the hand-offs: the accesses to Anna or Nadia, the approved videos to whoever runs the campaign; old records keep their words', () => {

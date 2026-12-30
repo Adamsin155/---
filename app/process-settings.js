@@ -18,24 +18,31 @@ export const SETTINGS_COLS = 'step, owner, target_days, label, updated_by, updat
 export const LABEL_MAX = 40;
 export const TARGET_MAX = 60;
 
-// Who owns each step by default (the owner's list of 30.12.2026, "מי צריך משתמש"), as person keys.
-// Where a protocol process does the step, its owners in app/protocol.js (the test compares them).
-// The package's own steps (pkg.*) are data of the contract: nobody's.
-const ACCESS = ACCESS_PAIR.join(',');
-export const DEFAULT_OWNERS = {
-  'sales.paid': 'irit', 'sales.charcall': 'irit',
-  'char.done': 'ofir', 'char.access': ACCESS,
-  'sched.date': 'irit', 'sched.cmd': 'irit',
-  'setup.gfx': 'ilai', 'setup.pages': 'amit', 'setup.metricool': ACCESS,
-  'scripts.written': 'lior', 'scripts.zoom': 'lior', 'scripts.ok': 'lior',
-  'shoot.confirm': 'lior', 'shoot.done': 'eli',
-  // Yariv answers for the editing on time; the editors do the editing (the client's editor).
-  'edit.edited': EDIT_TIMING, 'edit.sent': 'irit', 'edit.approved': 'irit',
-  'ops.gantt': 'irit', 'ops.scheduled': 'ilai', 'ops.campaign': ACCESS, 'ops.talk': 'irit',
-  complaints: 'irit',
-  'keep.upgrade': 'stav',
+// Who owns each step by default, as person keys: exactly Ofir's table ("ניהול תהליכים", the owners of each
+// domain, ST[].own in his logic.js; the owner, 30.12.2026: "בדיוק כמו האיפיון של אופיר"). Every step of a
+// domain has the domain's owners. Adam (an owner account, no person) and Semion are left out: the owners and
+// the managers see and mark everything anyway, and Semion is never on the table. Complaints have five
+// owners, one more than the settings screen lets anyone save (settingRow: 4; the database's check too).
+const D = (keys) => keys.join(',');
+const OFIR_OWNERS = {
+  pkg: D(['omer']),
+  sales: D(['stav']),
+  char: D(['ofir']),
+  sched: D(['irit']),
+  setup: D(['amit', 'ilai', ...ACCESS_PAIR]),
+  scripts: D(['omer']),
+  shoot: D(['lior']),
+  edit: D([EDIT_TIMING, ...ACCESS_PAIR]),
+  ops: D(['irit', 'ilai', ...ACCESS_PAIR]),
+  complaints: D(['irit', ...ACCESS_PAIR, 'lior', 'ofir']),
+  keep: D(['stav']),
 };
-// The protocol process behind a step whose default owner is that process's (for the test).
+const PKG_STEPS = ['pkg.videos', 'pkg.graphics', 'pkg.shootdays', 'pkg.campaign', 'pkg.contract', 'pkg.influencers', 'pkg.extras'];
+const STEP_IDS_OWNED = [...PKG_STEPS, 'sales.paid', 'sales.charcall', 'char.done', 'char.access', 'sched.date', 'sched.cmd',
+  'setup.gfx', 'setup.pages', 'setup.metricool', 'scripts.written', 'scripts.zoom', 'scripts.ok', 'shoot.confirm', 'shoot.done',
+  'edit.edited', 'edit.sent', 'edit.approved', 'ops.gantt', 'ops.scheduled', 'ops.campaign', 'ops.talk', 'complaints', 'keep.upgrade'];
+export const DEFAULT_OWNERS = Object.fromEntries(STEP_IDS_OWNED.map((id) => [id, OFIR_OWNERS[id === 'complaints' ? 'complaints' : id.split('.')[0]]]));
+// The protocol process behind a step (until 30.12.2026 its owners were the step's default owners).
 export const OWNER_PROCS = {
   'sales.paid': 'p01', 'sales.charcall': 'p03', 'char.done': 'p04', 'char.access': 'p05', 'sched.date': 'p11',
   'setup.gfx': 'p07', 'setup.pages': 'p08', 'setup.metricool': 'p06', 'scripts.written': 'p12', 'scripts.zoom': 'p13',
@@ -46,6 +53,8 @@ export const OWNER_PROCS = {
 // (the owner's list of 30.12.2026; the same ids and words as app/process-table.js, which stays the source:
 // at the merge the screen may take its STEPS instead). `target`: null where the domain has none.
 export const SETTINGS_DOMAINS = [
+  // The package (Omer's in Ofir's table): its counts come from the system; its owner may still be changed.
+  { key: 'pkg', name: 'חבילה', target: null, steps: [['pkg.videos', 'סרטונים'], ['pkg.graphics', 'גרפיקות'], ['pkg.shootdays', 'ימי צילום'], ['pkg.campaign', 'עשינו קמפיין'], ['pkg.contract', 'חוזה'], ['pkg.influencers', 'משפיענים'], ['pkg.extras', 'תוספות']] },
   { key: 'sales', name: 'מכירות', target: null, steps: [['sales.paid', 'סליקה וחוזה'], ['sales.charcall', 'קביעת שיחת אפיון']] },
   { key: 'char', name: 'אפיון', target: 3, steps: [['char.done', 'אפיון בוצע'], ['char.access', 'גישות התקבלו']] },
   { key: 'sched', name: 'קביעת יום צילום', target: 10, steps: [['sched.date', 'תאריך סגור עם כולם'], ['sched.cmd', 'פקודה להתחיל תסריטים']] },

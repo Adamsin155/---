@@ -41,20 +41,24 @@ test('the default owners in the SQL are the app\'s', () => {
   assert.deepEqual(got, DEFAULT_OWNERS);
 });
 
-test('the owners and the managers mark every step; anyone else only their own', async () => {
-  assert.equal(await mark('owner', 'setup.pages'), 'ok');
+test('the owners and the managers mark every step; anyone else only their own (Ofir\'s table)', async () => {
+  assert.equal(await mark('owner', 'complaints'), 'ok'); // Adam: the owner account marks everything
   assert.equal(await mark('irit', 'setup.gfx'), 'ok'); // a manager
-  assert.equal(await mark('ilai', 'setup.gfx'), 'ok');
-  assert.equal(await mark('ilai', 'setup.pages'), '42501');
-  assert.equal(await mark('amit', 'setup.pages'), 'ok');
-  assert.equal(await mark('amit', 'setup.gfx'), '42501');
-  assert.equal(await mark('omer', 'scripts.written'), '42501');
+  assert.equal(await mark('ilai', 'setup.pages'), 'ok');
+  assert.equal(await mark('ilai', 'scripts.ok'), '42501');
+  assert.equal(await mark('amit', 'setup.gfx'), 'ok');
+  assert.equal(await mark('amit', 'ops.gantt'), '42501');
+  assert.equal(await mark('omer', 'scripts.written'), 'ok');
+  assert.equal(await mark('omer', 'pkg.contract'), 'ok');
+  assert.equal(await mark('omer', 'char.done'), '42501');
   assert.equal(await mark('nirel', 'edit.edited'), '42501');
 });
 
 test('a change on the settings screen moves who may mark', async () => {
-  await db.query("insert into public.process_settings (step, owner) values ('scripts.written', 'omer') on conflict (step) do update set owner = excluded.owner");
-  assert.equal(await mark('omer', 'scripts.written'), 'ok');
-  await db.query("update public.process_settings set owner = null where step = 'scripts.written'");
+  await db.query("insert into public.process_settings (step, owner) values ('scripts.written', 'amit') on conflict (step) do update set owner = excluded.owner");
+  assert.equal(await mark('amit', 'scripts.written'), 'ok');
   assert.equal(await mark('omer', 'scripts.written'), '42501');
+  await db.query("update public.process_settings set owner = null where step = 'scripts.written'");
+  assert.equal(await mark('omer', 'scripts.written'), 'ok');
+  assert.equal(await mark('amit', 'scripts.written'), '42501');
 });

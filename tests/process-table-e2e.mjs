@@ -79,7 +79,8 @@ async function open(browser, size, person, db, hash = 'owner.html#process') {
   });
   await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => { if (!/Skipping view transition/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); }); // the shell's page move, not this screen
+  // Not this screen: the shell's page move, and WebKit's word for the WhatsApp consent check cut off when a test closes its page.
+  page.on('pageerror', (e) => { if (!/Skipping view transition|whatsapp_my_consent due to access control/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
   await page.goto(`${BASE}${hash}`);
   const form = await page.waitForSelector('#lg-email', { timeout: 8000 }).catch(() => null);
   if (form) {
@@ -284,8 +285,8 @@ for (const size of SIZES) {
       assert.equal(await o.page.inputValue('#pt-world'), '');
       const names = await o.page.locator('#pt-world option').allTextContents();
       assert.equal(names[0], 'כולם');
-      for (const n of ['עילאי', 'עמית', 'יריב', 'אופיר', 'עירית', 'ליאור', 'סתיו']) assert.ok(names.includes(n), n);
-      assert.equal(names.some((n) => /סמיון|שיאל|נעם|העורך/.test(n)), false, names.join('|'));
+      // Ofir's table (30.12.2026): these ten, never Eli, Shiel, Nirel, Semion or someone who left.
+      assert.deepEqual([...names.slice(1)].sort(), ['אופיר', 'אנה', 'יריב', 'נדיה', 'סתיו', 'עומר', 'עילאי', 'עירית', 'עמית', 'ליאור'].sort());
       await o.page.selectOption('#pt-world', 'ilai');
       await o.page.waitForFunction(() => document.querySelector('.pt-tab')?.textContent.startsWith('הטבלה של עילאי'));
       assert.deepEqual(await tabNames(o.page), ['הטבלה של עילאי', '5. הקמה', '9. ניהול שוטף']);
@@ -308,6 +309,8 @@ for (const size of SIZES) {
     // "הטבלה שלי": Ilai's own domains; his step he marks, someone else's opens read only.
     await step(`${size.name}: Ilai's "הטבלה שלי": his domains, his steps only`, async () => {
       const db = world();
+      // In Ofir's table every step of a domain is its owners'; the settings screen gave "עיצוב עמודים" to Amit alone.
+      db.process_settings = [{ step: 'setup.pages', owner: 'amit', target_days: null, label: null, updated_by: emailOf('irit'), updated_at: '2026-12-30T08:00:00Z' }];
       const o = await open(browser, size, 'ilai', db, 'my-table.html');
       current = o.page;
       await o.page.waitForSelector('#view-mine .pt-stats', { timeout: 15000 });

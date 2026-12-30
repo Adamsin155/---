@@ -55,7 +55,8 @@ test('everything each role may open, in one order', () => {
     assert.deepEqual(ids(v(m)), ['mine', 'manager', 'mytable', 'clients', 'gantt', 'tracking', 'qa', 'pass', 'decisions', 'insights', 'year', 'prep', 'messages', 'editor', 'shoot', 'calendar', 'shoot-table', 'quote', 'ask'], m);
     for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.equal(ids(v(m)).includes(id), false, `${m}: ${id}`);
   }
-  assert.deepEqual(ids(v('eli')), ['mine', 'mytable', 'clients', 'shoot', 'calendar', 'ask']);
+  // Eli is not on Ofir's table (30.12.2026): his shoot page stays, no "הטבלה שלי".
+  assert.deepEqual(ids(v('eli')), ['mine', 'clients', 'shoot', 'calendar', 'ask']);
   // The field agents: their own page, and the bot (29.10.2026).
   // Stav also has "יומן" since 22.11.2026: which days are taken by shoot days (SALES_CALENDAR).
   const ASK = { id: 'ask', href: 'ask.html', label: 'שאלו את המערכת', short: 'שאלו' };
@@ -267,7 +268,7 @@ test('the phone\'s bar: the role\'s three screens and "עוד"; four or fewer al
   assert.deepEqual(bar(v('yariv')), [['mine', 'clients', 'editor', 'calendar'], 2]); // the bot and my table
   // Nadia (a manager since 8.12.2026): her own profile's bar is the editors' bar, as before.
   assert.deepEqual(barOf(profileMenu(v('nadia'), 'mine'), v('nadia')).bar.map((it) => it.id), ['mine', 'clients', 'editor', 'calendar']);
-  assert.deepEqual(bar(v('eli')), [['mine', 'clients', 'shoot', 'calendar'], 2]);
+  assert.deepEqual(bar(v('eli')), [['mine', 'clients', 'shoot', 'calendar'], 1]);
   assert.deepEqual(barOf(menuOf(v('yariv')), v('yariv')).more.map((it) => it.id), ['mytable', 'ask']);
   // The field sales: their deals, Stav's calendar (22.11.2026) and the bot, all in the bar.
   assert.deepEqual(bar(v('stav')), [['deal', 'mytable', 'calendar', 'ask'], 0]);

@@ -51,9 +51,9 @@ test('settingsFor: the defaults when nothing was changed; a changed field on top
   // Only the name changed.
   const l = settingsFor('char.done', d, [{ step: 'char.done', owner: null, target_days: null, label: 'פגישת אפיון' }]);
   assert.deepEqual([l.owners, l.target_days, l.label, l.changed.label, l.changed.owner], [['ofir'], 3, 'פגישת אפיון', true, false]);
-  // Without defaults: the list of 30.12.2026, and the id as its name.
+  // Without defaults: Ofir's table (30.12.2026), and the id as its name.
   const bare = settingsFor('char.access');
-  assert.deepEqual([bare.owners, bare.target_days, bare.label], [['anna', 'nadia'], null, 'char.access']);
+  assert.deepEqual([bare.owners, bare.target_days, bare.label], [['ofir'], null, 'char.access']);
   // A bad row (an owner who is not on the team, a target out of range) does not break the default.
   const bad = settingsFor('char.done', d, [{ step: 'char.done', owner: 'nobody', target_days: 999 }]);
   assert.deepEqual([bad.owners, bad.target_days], [['ofir'], 3]);
@@ -71,7 +71,7 @@ test('the newest row of a step wins; rows read as a map work too; allSettings fo
   assert.deepEqual([...by.keys()], ['sched.cmd']);
   assert.deepEqual(settingsFor('sched.cmd', {}, by).owners, ['ofir']);
   const all = allSettings([{ id: 'sched.cmd', label: 'פקודה' }, { id: 'edit.edited', label: 'נערך' }], rows, (s) => (s.id === 'edit.edited' ? 14 : null));
-  assert.deepEqual(all.map((s) => [s.step, s.owners.join(), s.target_days, s.label]), [['sched.cmd', 'ofir', null, 'פקודה'], ['edit.edited', 'yariv', 14, 'נערך']]);
+  assert.deepEqual(all.map((s) => [s.step, s.owners.join(), s.target_days, s.label]), [['sched.cmd', 'ofir', null, 'פקודה'], ['edit.edited', 'yariv,anna,nadia', 14, 'נערך']]);
 });
 
 test('settingRow: checked as the database checks it; empty fields go back to the default', () => {

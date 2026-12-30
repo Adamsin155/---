@@ -81,7 +81,7 @@ test('no leaks: a screen or a how-to is in a guide only when the person has its 
     for (const word of ['מבט מנהל', 'הצעות שנשלחו', 'לקוח חדש', 'עריכת פרטים', 'הכספת', 'פיימנט', 'צוות וכניסות', 'החלפת עורך', 'שליחת זימון']) assert.ok(!text.includes(word), `${ed}: ${word}`);
   }
   // Eli: his shoot days; Ilai: his Gantt and the Drive links; the field sales: their deals only.
-  assert.deepEqual(ids(guideOf(v('eli')).mine), ['mine', 'mytable', 'clients', 'shoot', 'calendar', 'ask']);
+  assert.deepEqual(ids(guideOf(v('eli')).mine), ['mine', 'clients', 'shoot', 'calendar', 'ask']);
   const ilai = guideOf(v('ilai'));
   assert.deepEqual(ids(ilai.mine), ['mine', 'mytable', 'clients', 'gantt', 'tracking', 'ask']);
   assert.ok(qs(ilai).includes('איך מושכים קישורים מהדרייב לגאנט?'));

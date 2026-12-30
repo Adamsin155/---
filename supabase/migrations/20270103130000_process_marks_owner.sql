@@ -4,8 +4,9 @@
 -- the office (Eli, Yariv, Stav) any step at all.
 --   - the owners and the managers (public.is_manager()): every step, as before (and their connected app);
 --   - anyone else: only a step they own, on a client they see. The owner of a step is the settings screen's
---     (public.process_settings.owner) and, where it set none, the default below: the same list as
---     app/process-settings.js DEFAULT_OWNERS (tests/sql/process-marks-owner.test.mjs holds them equal).
+--     (public.process_settings.owner) and, where it set none, the default below: Ofir's table, the same list as
+--     app/process-settings.js DEFAULT_OWNERS (tests/sql/process-marks-owner.test.mjs holds them equal). Complaints
+--     have five default owners; the settings column holds at most four, so only the default can have five.
 -- Reading is unchanged. Additive and safe to run again. Not run: waits for the owner's "מאשר להריץ את ה-SQL".
 
 -- The default owners: step -> person keys ('anna,nadia').
@@ -13,28 +14,35 @@ create or replace function private.process_default_owner(p_step text) returns te
 language sql immutable set search_path = '' as $$
   select case p_step
     -- process-owners:begin (app/process-settings.js DEFAULT_OWNERS)
-    when 'sales.paid' then 'irit'
-    when 'sales.charcall' then 'irit'
+    when 'pkg.videos' then 'omer'
+    when 'pkg.graphics' then 'omer'
+    when 'pkg.shootdays' then 'omer'
+    when 'pkg.campaign' then 'omer'
+    when 'pkg.contract' then 'omer'
+    when 'pkg.influencers' then 'omer'
+    when 'pkg.extras' then 'omer'
+    when 'sales.paid' then 'stav'
+    when 'sales.charcall' then 'stav'
     when 'char.done' then 'ofir'
-    when 'char.access' then 'anna,nadia'
+    when 'char.access' then 'ofir'
     when 'sched.date' then 'irit'
     when 'sched.cmd' then 'irit'
-    when 'setup.gfx' then 'ilai'
-    when 'setup.pages' then 'amit'
-    when 'setup.metricool' then 'anna,nadia'
-    when 'scripts.written' then 'lior'
-    when 'scripts.zoom' then 'lior'
-    when 'scripts.ok' then 'lior'
+    when 'setup.gfx' then 'amit,ilai,anna,nadia'
+    when 'setup.pages' then 'amit,ilai,anna,nadia'
+    when 'setup.metricool' then 'amit,ilai,anna,nadia'
+    when 'scripts.written' then 'omer'
+    when 'scripts.zoom' then 'omer'
+    when 'scripts.ok' then 'omer'
     when 'shoot.confirm' then 'lior'
-    when 'shoot.done' then 'eli'
-    when 'edit.edited' then 'yariv'
-    when 'edit.sent' then 'irit'
-    when 'edit.approved' then 'irit'
-    when 'ops.gantt' then 'irit'
-    when 'ops.scheduled' then 'ilai'
-    when 'ops.campaign' then 'anna,nadia'
-    when 'ops.talk' then 'irit'
-    when 'complaints' then 'irit'
+    when 'shoot.done' then 'lior'
+    when 'edit.edited' then 'yariv,anna,nadia'
+    when 'edit.sent' then 'yariv,anna,nadia'
+    when 'edit.approved' then 'yariv,anna,nadia'
+    when 'ops.gantt' then 'irit,ilai,anna,nadia'
+    when 'ops.scheduled' then 'irit,ilai,anna,nadia'
+    when 'ops.campaign' then 'irit,ilai,anna,nadia'
+    when 'ops.talk' then 'irit,ilai,anna,nadia'
+    when 'complaints' then 'irit,anna,nadia,lior,ofir'
     when 'keep.upgrade' then 'stav'
     -- process-owners:end
     else null end
