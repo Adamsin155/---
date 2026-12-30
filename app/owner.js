@@ -53,6 +53,8 @@ import { countUp, growOnce, glide } from './shell.js';
 import { loadFinance, loadDeliverableFiles, loadArchived, restoreClient, purgeClient } from './manager-data.js';
 // The owners' end of the day (docs/ops.md, section 48): the same numbers as the 19:00 message.
 import { daySummary, headline, waitingText, assignText } from './day-summary.js';
+// Lateness hidden (the owner, 30.12.2026): no "מה דורש אותי" / "כל הלקוחות במבט", no late column.
+import { SHOW_LATE } from './late-view.js';
 // Who did what on which day (docs/ops.md, section 82).
 import { WORK_DAYS, canSeeWorkHistory, workHistory, lastWork, allDays, driveCoverage } from './work-history-logic.js';
 import { loadWorkHistory } from './work-history-data.js';
@@ -220,7 +222,8 @@ const tabsShown = () => TABS.filter((t) => !$(`tab-${t}`).hidden);
 const VIEW_TITLES = {
   now: ['מה דורש אותי', 'רק מה שחרג, עם שם אחד וסיבה אחת. הכול מחושב ממה שהצוות מסמן.'],
   all: ['כל הלקוחות במבט', 'איפה כל לקוח, מה הבא, מי ומתי. לחיצה על לקוח מציגה את השאר.'],
-  eod: ['סיכום היום', 'כמה פריטים באיחור אצל כל עובד, ומה היה להיום ועוד לא בוצע.'],
+  eod: SHOW_LATE ? ['סיכום היום', 'כמה פריטים באיחור אצל כל עובד, ומה היה להיום ועוד לא בוצע.']
+    : ['סיכום היום', 'מה היה להיום ועוד לא בוצע, לפי עובד.'],
   work: ['עבודה לפי עובד', 'מה כל עובד עשה בכל יום. בוחרים עובד, ואז יום.'],
   process: ['טבלת ניהול', 'כל הלקוחות וכל השלבים במסך אחד. לוחצים על משבצת כדי לסמן או לראות פרטים.'],
   table: ['כל הלקוחות בטבלה', 'שורה לכל לקוח: מה בחוזה, איפה הוא עומד, מה הבא ומה בוצע. מיון, סינון וייצוא.'],
@@ -459,17 +462,24 @@ function renderEod() {
   $('eod-wrap').hidden = sum.empty;
   $('eod-items-h').hidden = sum.empty;
   const numCell = (n, late) => h('td', { class: `is-num num${late && n ? ' is-late' : ''}` }, n ? String(n) : '—');
+  // Lateness hidden: only the column "מהיום, לא בוצע" (the late ones are not in the html's head either).
+  const lateCells = (n) => (SHOW_LATE ? [numCell(n, true)] : []);
+  const longCell = (n, longest) => (SHOW_LATE ? h('td', {}, n ? longest : '—') : null);
+  for (const th of document.querySelectorAll('#eod .eod-late-col')) th.hidden = !SHOW_LATE;
+  if (!SHOW_LATE) {
+    $('eod').querySelector('caption').textContent = 'מה שהיה להיום ולא בוצע, לפי עובד';
+  }
   fill($('eod-body'), sum.rows.map((r) => h('tr', { 'data-person': r.person },
-    h('th', { scope: 'row' }, personChip(r.person)), numCell(r.late, true), numCell(r.today, false), h('td', {}, r.late ? r.longest : '—'))));
+    h('th', { scope: 'row' }, personChip(r.person)), ...lateCells(r.late), numCell(r.today, false), longCell(r.late, r.longest))));
   fill($('eod-foot'), sum.empty ? null : h('tr', {},
-    h('th', { scope: 'row' }, 'סך הכול'), numCell(sum.totals.late, true), numCell(sum.totals.today, false), h('td', {}, sum.totals.late ? sum.totals.longest : '—')));
+    h('th', { scope: 'row' }, 'סך הכול'), ...lateCells(sum.totals.late), numCell(sum.totals.today, false), longCell(sum.totals.late, sum.totals.longest)));
   fill($('eod-items'), sum.items.map((x) => h('li', { class: `eod-item is-${x.kind}` },
     h('a', { class: 'wclient', href: clientUrl(x.cid, x.taskId ? '#tasks' : x.procId ? `#${x.procId}` : '') }, x.name),
     h('span', { class: 'eod-what' }, x.what),
     h('span', { class: 'eod-who' }, ...x.who.map((p) => personChip(p))),
     h('span', { class: `eod-how${x.kind === 'late' ? ' is-late' : ''}` }, x.kind === 'late' ? `באיחור ${x.how}` : 'היעד היום'))));
   capList($('eod-items'), 12, 'ow:eod');
-  $('eod-wait').hidden = !sum.waiting.length;
+  $('eod-wait').hidden = !SHOW_LATE || !sum.waiting.length;
   $('eod-wait').textContent = waitingText(sum);
   $('eod-assign').hidden = !sum.assign;
   $('eod-assign').textContent = assignText(sum);
@@ -988,11 +998,13 @@ mountSession(async (staff) => {
   // docs/ops.md, section 169). Their code stays; no address opens them.
   $('tab-now').hidden = true;
   $('tab-all').hidden = true;
-  $('tab-table').hidden = !mayTable;
+  // "טבלה", "סיכום היום" and "עבודה לפי עובד" left the tabs on 30.12.2026 (the owner; docs/ops.md,
+  // section 171); their code stays. The archive moved to the clients list (app/archive-ui.js).
+  $('tab-table').hidden = true;
   $('tab-shoots').hidden = !mayShoots;
-  $('tab-eod').hidden = !mayEod;
-  $('tab-work').hidden = !canSeeWorkHistory(v);
-  $('tab-archive').hidden = !mayArchive;
+  $('tab-eod').hidden = true;
+  $('tab-work').hidden = true;
+  $('tab-archive').hidden = true;
   // "תכנים מול החוזה" (22.11.2026): the owner and the managers (Irit, Ofir, Lior).
   $('tab-content').hidden = !isManager(v);
   // "טבלת ניהול" (30.12.2026): the owners and the managers.
@@ -1002,10 +1014,11 @@ mountSession(async (staff) => {
   $('ow-tabs').hidden = tabsShown().length < 2;
   // Someone with a person of their own goes back to their own tasks; the owner to the team's work.
   if (v.me) $('link-work').textContent = 'המשימות שלי';
-  if (!isOwner) {
+  if (!isOwner && !$('tab-all').hidden) {
     $('nav-owner').textContent = 'כל הלקוחות במבט';
     $('nav-owner').href = 'owner.html#all';
   }
+  if (!SHOW_LATE && $('tab-now').hidden && $('tab-all').hidden) $('nav-owner').textContent = 'מבט מנהל';
   const fromHash = location.hash.slice(1);
   view = ownerTabFor(fromHash, tabsShown());
   await load();
@@ -1019,12 +1032,16 @@ mountSession(async (staff) => {
 // The blocks other modules draw (the landing control, the week in bars, the exceptional
 // contracts) take theirs when they are drawn.
 function dressOwner() {
+  // Lateness hidden (app/late-view.js): the end-of-day items are not "from the latest".
+  if (!SHOW_LATE) $('eod-items-h').textContent = 'הפריטים';
   for (const [hid, name, tone] of [['rows-h', 'alert', 'pink'], ['ans-h', 'chat', 'blue'], ['board-h', 'calendar', 'blue'], ['eod-items-h', 'clock', 'orange'], ['ar-h', 'archive', 'navy'],
     ['na-h', 'lock', 'navy'], ['landing-h', 'inbox', 'teal'], ['wk-h', 'chart', 'purple'], ['approvals-h', 'sign', 'orange']]) headIcon($(hid), name, tone);
   for (const [tid, name] of [['tab-now', 'alert'], ['tab-all', 'grid'], ['tab-eod', 'clock'], ['tab-process', 'grid'], ['tab-table', 'table'], ['tab-shoots', 'camera'], ['tab-content', 'chart'], ['tab-settings', 'edit'], ['tab-archive', 'archive']]) leadIcon($(tid), name);
   besideIcon($('eod-head'), 'clock', 'orange');
   const empty = $('ow-empty');
   if (empty && !empty.querySelector('.k-svg')) { empty.classList.add('k-emptyrow'); empty.prepend(kIcon('check-circle', { size: 20 })); }
+  // Lateness hidden (app/late-view.js): the note under the end-of-day table without the late part.
+  if (!SHOW_LATE) $('eod-about').textContent = 'נספר מה שהיעד שלו היום ועוד פתוח אצל מישהו מהצוות. לקוחות בקליטה, ״ממתין ללקוח״ ועריכה עצורה לא נספרים. ההודעה היומית יוצאת ב־19:00 (בערב חג ב־13:00), רק כשנשאר משהו פתוח.';
   for (const p of document.querySelectorAll('.mt-money-note, #eod-about')) leadIcon(p, 'info');
   leadIcon($('mt-csv'), 'download');
 }

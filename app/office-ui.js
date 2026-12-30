@@ -14,6 +14,8 @@ import {
   QA_KINDS, qaState, fixedKey, fixedItemKey, qaDue,
 } from './office-marks.js';
 import { ladderWords } from './fast-ladder.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-view.js';
 
 // ── The first screen ────────────────────────
 // One landing rule for everyone (the owner's rule, 9.10.2026; docs/ops.md, section 54):
@@ -117,7 +119,7 @@ export function fixList(ctx) {
     h('p', { class: 'fix-h', id: `${idBase}-h` },
       h('strong', {}, `הוחזר לתיקון · סבב ${r.n}`),
       ` · ${who(r.by) || 'אופיר'} · ${formatStamp(r.at)}`,
-      r.due ? h('span', { class: `fix-due${r.due < new Date() ? ' late' : ''}` }, ` · לתקן עד ${formatWhen(r.due)}`) : null),
+      r.due ? h('span', { class: `fix-due${SHOW_LATE && r.due < new Date() ? ' late' : ''}` }, ` · לתקן עד ${formatWhen(r.due)}`) : null),
     h('ol', { class: 'fix-items' }, ...r.issues.map((x, i) => {
       const fixed = r.fixed.has(i);
       const last = !fixed && left.length === 1;

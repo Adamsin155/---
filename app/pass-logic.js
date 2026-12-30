@@ -11,6 +11,8 @@ import {
   businessDaysBetween, isBusinessDay, addBusinessDays, weekKey, inLanding,
 } from './protocol-logic.js';
 import { dayKeyIL, dayFromKeyIL, weekdayIL, atTimeIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): Thursday's 13:00 target never "passed".
+import { SHOW_LATE } from './late-view.js';
 import {
   COLORS, lastActivity, currentStep, awaitedFromClient, personName, procName, THURSDAY_AT,
 } from './health.js';
@@ -63,6 +65,8 @@ const holders = (s) => holderKeys(s).map((k) => (k === 'editor' ? 'עורך' : p
 export function stuckOf(client, state, extras = {}, now = new Date()) {
   const out = [];
   if (inLanding(client)) return out; // never "stuck" before it was taken in
+  // No "לקוח תקוע" in the new system (app/late-view.js, the owner 30.12.2026): the pass goes on with "עברתי" / "פתח משימה".
+  if (!SHOW_LATE) return out;
   const late = state.states.filter((s) => s.status === 'overdue' && s.dueAt && businessDaysBetween(s.dueAt, now) > STUCK_LATE_DAYS);
   if (late.length) {
     const openSince = (s) => (s.startAt && s.startAt < s.dueAt ? s.startAt : s.dueAt);
@@ -276,7 +280,7 @@ export function summaryDraft(client, state, station, checks = {}, tasks = [], no
 export function thursdayTarget(now = new Date()) {
   if (weekdayIL(now) !== 4 || !isBusinessDay(now)) return null;
   const at = atTimeIL(now, THURSDAY_AT);
-  return { at, week: weekKey(now), late: now >= at };
+  return { at, week: weekKey(now), late: SHOW_LATE && now >= at };
 }
 
 export const ownerName = (k) => (k === 'owner' ? 'הבעלים' : PEOPLE[k]?.name || personName(k));

@@ -11,7 +11,9 @@
 import { h, fill, formatWhen, lateBy, peopleChips } from './protocol-ui.js';
 import { clockTime, clockDigits } from './clocks.js';
 import { clientLabel } from './protocol-logic.js';
-import { MEETING_WORDS } from './fast-ladder.js';
+import { MEETING_WORDS, FAST_NOW_WORDS } from './fast-ladder.js';
+// No lateness in the new system (the owner, 30.12.2026, app/late-view.js): a clock that ran out is a plain "now", not red.
+import { SHOW_LATE } from './late-view.js';
 
 export const clockDomId = (id) => String(id).replace(/[^\w-]/g, '_');
 const round = (proc) => /^r(\d+)-/.exec(proc.id)?.[1] || null;
@@ -63,12 +65,17 @@ export function ranOutText(row) {
 // While Ofir is in a characterization meeting the count waits (protocol v10): the row says so,
 // and the digits are what he will have when the meeting ends.
 // Past the minutes: "היעד עבר" until the business-day deadline, "באיחור" only after it (docs/ops.md, section 162).
+// With lateness off (app/late-view.js): a plain "to do now", never "באיחור", "היעד עבר" or red.
 const pastWord = (t) => (t.late ? 'באיחור' : 'היעד עבר');
-const fastLabel = (t, now) => (t.meeting ? (t.phase === 'late' ? `${pastWord(t)} · ${MEETING_WORDS}` : MEETING_WORDS)
+const fastLabel = (t, now) => (!SHOW_LATE && t.phase !== 'run' ? (t.meeting && t.phase === 'late' ? MEETING_WORDS : FAST_NOW_WORDS)
+  : t.meeting ? (t.phase === 'late' ? `${pastWord(t)} · ${MEETING_WORDS}` : MEETING_WORDS)
   : t.phase === 'run' ? (t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו') : pastWord(t));
 const fastLeft = (t) => (t.phase === 'run' ? clockDigits(t.remaining) : '');
-const stateLabel = (t, now) => (t.phase ? fastLabel(t, now) : t.state === 'expired' ? 'נגמר לפני' : t.state === 'passed' ? 'היעד עבר' : t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו');
-const leftText = (row, t, now) => (t.phase ? fastLeft(t) : t.state === 'expired' ? lateBy(row.deadline, now) : t.state === 'passed' ? '' : clockDigits(t.remaining));
+const stateLabel = (t, now) => (t.phase ? fastLabel(t, now) : (t.state === 'expired' || t.state === 'passed') && !SHOW_LATE ? 'עכשיו'
+  : t.state === 'expired' ? 'נגמר לפני' : t.state === 'passed' ? 'היעד עבר' : t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו');
+const leftText = (row, t, now) => (t.phase ? fastLeft(t) : t.state === 'expired' ? (SHOW_LATE ? lateBy(row.deadline, now) : '') : t.state === 'passed' ? '' : clockDigits(t.remaining));
+// The state on the row (its colour, protocol-now.css): with lateness off a clock that ran out is not red ('due').
+const domState = (t) => (!SHOW_LATE && (t.state === 'expired' || t.state === 'passed') ? 'due' : t.state);
 // The one action of a fast row: Ofir's screen, opened on this very check or assignment.
 function fastAct(row) {
   const sid = clockDomId(row.id);
@@ -100,7 +107,7 @@ function answerActs(row, onAnswered, expired) {
 function rowItem(row, now, everyone, onAnswered) {
   const t = clockTime(row, now);
   const sid = clockDomId(row.id);
-  return h('li', { class: `now-clock k-${row.kind}${t.paused ? ' is-paused' : ''}`, 'data-clock': row.id, 'data-state': t.state, 'data-phase': t.phase || null },
+  return h('li', { class: `now-clock k-${row.kind}${t.paused ? ' is-paused' : ''}`, 'data-clock': row.id, 'data-state': domState(t), 'data-phase': t.phase || null },
     // A timer is not a live region: the seconds are never read out, only on demand.
     h('div', { class: 'now-time', role: 'timer' },
       h('span', { class: 'now-state' }, stateLabel(t, now)), ' ',
@@ -140,8 +147,8 @@ export function updateNowBar(el, clocks, { now = new Date(), onAnswered }) {
     setText(li.querySelector('.now-left'), leftText(row, t, now));
     li.classList.toggle('is-paused', t.paused);
     if (t.phase && li.dataset.phase !== t.phase) li.dataset.phase = t.phase;
-    if (li.dataset.state === t.state) continue;
-    li.dataset.state = t.state;
+    if (li.dataset.state === domState(t)) continue;
+    li.dataset.state = domState(t);
     setText(li.querySelector('.now-what'), rowWhat(row, t));
     setText(li.querySelector('.now-meta'), rowMeta(row, t, now));
     if (row.kind !== 'answer' || t.state !== 'expired') continue;

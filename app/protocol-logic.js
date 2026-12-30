@@ -6,7 +6,10 @@
 import { PHASES, PROCESSES, WORK_HOURS, NO_BULK, APPROVALS, FAST_LADDER, PHOTOGRAPHERS, LATE_DOMAINS, isEditorOf, crewOf, starProcess, isRetired } from './protocol.js';
 import { SPECS, TERM_MONTHS, PACKAGES, PAID_ADDONS } from './catalog.js';
 import { holidayOn as closedOn, erevOn } from './holidays.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-view.js.
+import { SHOW_LATE } from './late-view.js';
 import { adjustForVersion, laterDue, itemSince, versionOf } from './protocol-versions.js';
+import { ownerSpec, wordsV17, titleV17 } from './owners-v17.js';
 import {
   dateIL, dayKeyIL, weekdayIL, atTimeIL, endOfDayIL, addDaysIL, daysBetweenIL, partsIL,
 } from './tz.js';
@@ -245,7 +248,8 @@ export function parseDate(v) {
 export const stagesOf = (spec) => (!spec?.afterMark ? [] : Array.isArray(spec.afterMark) ? spec.afterMark : [spec.afterMark]);
 export const isDaily = (proc) => proc?.recurring === 'daily';
 
-export const ownersOf = (entry, client) => (typeof entry.owners === 'function' ? entry.owners(client) : entry.owners || []);
+// The owners now: v17 (Ofir's domains, app/owners-v17.js) in the new system, the entry's own otherwise.
+export const ownersOf = (entry, client) => { const o = ownerSpec(entry); return typeof o === 'function' ? o(client) : o || []; };
 // A process or item a protocol version retired (`retired`, v12: Lior's work that left) applies
 // to no client, whatever version it started under: it is in no list, rings nobody and is never
 // late. Its marks stay in the history.
@@ -263,8 +267,8 @@ const said = (i, ctx) => { const v = i.variant?.(ctx); return v ? { ...i, ...v }
 const resolve = (p, ctx) => {
   const owners = ownersOf(p, ctx);
   return starProcess({
-    ...p, owners, keyBase: p.id,
-    items: p.items.filter((i) => applies(i, ctx)).map((i) => ({ ...said(i, ctx), owners: i.owners ? ownersOf(i, ctx) : owners })),
+    ...p, title: titleV17(p), owners, keyBase: p.id,
+    items: p.items.filter((i) => applies(i, ctx)).map((i) => ({ ...wordsV17(said(i, ctx)), owners: ownerSpec(i) ? ownersOf(i, ctx) : owners })),
   }, ctx.shoot_type);
 };
 
@@ -1027,12 +1031,16 @@ export function clientState(client, checks = {}, now = new Date()) {
     s.turn = !s.complete && !s.wait && clientTurnOf(s.proc, ctx, checks, open);
     const behind = !s.gap && open.length > 0 && open.every((i) => (blockers(i, ctx, checks)?.items || []).length > 0);
     const gone = client.status === 'cancelled' || (client.status === 'ended' && baseProcId(s.proc.id) !== 'p35');
-    s.late = !s.complete && pastDue && !s.turn && !behind && !gone && (!!s.gap || open.length > 0);
+    const behindDue = !s.complete && pastDue && !s.turn && !behind && !gone && (!!s.gap || open.length > 0);
+    // No lateness (app/late-view.js, the owner 30.12.2026): a passed deadline is an open item of today, never 'overdue'.
+    s.late = SHOW_LATE && behindDue;
+    const passed = !SHOW_LATE && behindDue;
     // Stuck ("תקוע"): waiting on the client, by a mark or by the client's own answer, past its deadline.
     s.stuck = !s.complete && !gone && (!!s.wait || (s.turn && pastDue));
     if (s.complete) s.status = 'done';
     else if (s.wait) s.status = 'client'; // stuck on the client, not on us
     else if (s.late) s.status = 'overdue';
+    else if (passed) s.status = 'today';
     else if (s.dueAt && sameDay(s.dueAt, now)) s.status = 'today';
     else s.status = s.ready ? 'open' : 'waiting';
   }

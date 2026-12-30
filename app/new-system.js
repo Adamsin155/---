@@ -55,3 +55,10 @@ export function isNewSystem(viewer = null) { // eslint-disable-line no-unused-va
   if (NEW_FOR_ALL) return true;
   try { return typeof document !== 'undefined' && document.documentElement.classList.contains(NS_CLASS); } catch { return false; }
 }
+
+// Who owns which protocol process: "v17 per Ofir" (app/owners-v17.js; docs/ops.md, section 170) in the
+// new system, the v16 owners otherwise. The tests and the generator of the at-switch writers
+// (scripts/protocol-writers.mjs) pick one with forceOwnersV17(true | false); null goes back to the page's.
+let ownersForced = null;
+export function forceOwnersV17(on) { ownersForced = on === null || on === undefined ? null : !!on; }
+export const ownersV17 = () => (ownersForced ?? isNewSystem());

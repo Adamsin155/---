@@ -29,6 +29,8 @@ import { QA_KINDS, GRAPHICS_KINDS, kindOfProc, qaState } from './office-marks.js
 import { fastCaseOf } from './fast-ladder.js';
 
 import { dayFromKeyIL, endOfDayIL, dayKeyIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): nothing is late, so nobody holds or waits for a late item.
+import { SHOW_LATE } from './late-view.js';
 
 // The numbers of the ladder: each is a one-line change.
 export const LATE_LADDER = {
@@ -142,6 +144,7 @@ export function chainOf(s, client, checks, states, tasks = [], now = new Date())
 // is what the page knows (setOfirMeetings in app/fast-ladder.js).
 export function lateItems({ clients = [], checksOf = () => ({}), stateOf, tasks = [], personOf = () => null, now = new Date(), grace = LATE_LADDER.graceMinutes, meetings = undefined }) {
   const out = [];
+  if (!SHOW_LATE) return out;
   const live = new Map();
   for (const c of clients) {
     if (inLanding(c) || (c.status !== 'active' && c.status !== 'ending')) continue;

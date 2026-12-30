@@ -7,6 +7,7 @@
 import { inSendHours, personName, OWNER, NAG } from './reminder-rules.js';
 import { PROCESSES } from './protocol.js';
 import { ownersOf, roundsOf, roundContext } from './protocol-logic.js';
+import { ownerSpec } from './owners-v17.js';
 import { TEMPLATES, JAKO_TEMPLATES, JAKO_BUTTONS, templateFor, taskIdOf, caseOfKey, simpleTask, TASK_RULES } from './wa-templates.js';
 
 // An Israeli mobile number as the database keeps it (972 5X XXX XXXX).
@@ -56,7 +57,7 @@ export function ownsProcess(ref, person, client = null) {
   const m = /^(?:r(\d+)\.)?(p\d+[ab]?)$/.exec(String(ref || ''));
   const proc = m && PROCESSES.find((p) => p.id === m[2]);
   if (!proc) return false;
-  if (typeof proc.owners !== 'function') return (proc.owners || []).includes(person);
+  if (typeof ownerSpec(proc) !== 'function') return ownersOf(proc, client || {}).includes(person);
   if (!client) return false;
   const round = m[1] ? roundsOf(client).find((r) => String(r.n) === m[1]) : null;
   if (m[1] && !round) return false;

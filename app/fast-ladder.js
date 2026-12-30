@@ -26,6 +26,7 @@
 //   - a process marked "ממתין ללקוח", and graphics that are back with Ilai for fixes
 //     (then the fix's own deadline holds, and it is his).
 import { FAST_LADDER } from './protocol.js';
+import { SHOW_LATE } from './late-view.js';
 import {
   addFastMinutes, fastMsBetween, fastOpen, nextFastMoment, inLanding, workFloor, clientLabel,
 } from './protocol-logic.js';
@@ -82,6 +83,8 @@ export function pauseNow(pauses, now = new Date()) {
   return m ? { from: new Date(m[0]), to: new Date(m[1]) } : null;
 }
 export const MEETING_WORDS = 'ממתין לסוף פגישת האפיון';
+// Past his minutes while lateness is hidden (app/late-view.js): a plain "to do now", never "באיחור".
+export const FAST_NOW_WORDS = 'לבדיקה עכשיו';
 
 const baseId = (id) => String(id).replace(/^r\d+-/, '');
 const preOf = (proc) => { const kb = proc.keyBase || proc.id; return kb.slice(0, kb.length - baseId(proc.id).length); };
@@ -175,8 +178,10 @@ export function ladderWords(c, now = new Date(), { waiting = false, whoName = '�
   if (waiting) {
     const where = `אצל ${whoName} לבדיקה`;
     if (t.meeting && t.phase === 'run') return `${where} · ${whoName} בפגישת אפיון`;
-    return t.phase === 'run' ? `${where} · נשארו ${left}` : `${where} · ${t.late ? 'באיחור' : 'היעד עבר'}`;
+    return t.phase === 'run' ? `${where} · נשארו ${left}` : SHOW_LATE ? `${where} · ${t.late ? 'באיחור' : 'היעד עבר'}` : where;
   }
+  // Lateness hidden (app/late-view.js): past his minutes it is simply to do now.
+  if (!SHOW_LATE && t.phase !== 'run') return t.meeting && t.phase === 'late' ? MEETING_WORDS : FAST_NOW_WORDS;
   // In a meeting the count waits; `left` is what he will have when it ends.
   if (t.meeting && t.phase === 'run') return `${MEETING_WORDS} · אחריה ${left}`;
   if (t.phase === 'run') return `נשארו ${left}`;

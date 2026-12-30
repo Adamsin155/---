@@ -125,6 +125,9 @@ import { legacyRows, legacySum } from './legacy-contract-logic.js';
 import { loadLegacyChar } from './legacy-char-data.js';
 import { legacyCharView, legacyCharSum } from './legacy-char-logic.js';
 import { legacyCharBlock } from './legacy-char-ui.js';
+// Lateness hidden (the owner, 30.12.2026): a task whose day passed is a normal open task; no "באיחור" words.
+import { SHOW_LATE } from './late-view.js';
+if (!SHOW_LATE) document.getElementById('wait-not-late')?.setAttribute('hidden', '');
 
 const id = new URLSearchParams(location.search).get('id');
 let client = null;
@@ -741,7 +744,7 @@ function landingNote() {
   const c = client;
   if (c.landing !== true || c.status === 'cancelled' || c.status === 'ended') return null;
   return h('div', { class: 'auto-note land-note', role: 'note', id: 'land-note' },
-    h('p', {}, h('span', { class: 'tag tag-landing' }, 'בקליטה'), ' הלקוח הגיע מהמערכת הישנה ועוד לא הופעל: אין עליו שעונים, איחורים או התראות. מה שיישאר פתוח יקבל מועד חדש ביום ההפעלה.'),
+    h('p', {}, h('span', { class: 'tag tag-landing' }, 'בקליטה'), (SHOW_LATE ? ' הלקוח הגיע מהמערכת הישנה ועוד לא הופעל: אין עליו שעונים, איחורים או התראות.' : ' הלקוח הגיע מהמערכת הישנה ועוד לא הופעל: אין עליו שעונים או התראות.') + ' מה שיישאר פתוח יקבל מועד חדש ביום ההפעלה.'),
     h('div', { class: 'auto-acts' },
       me ? h('a', { class: 'btn btn-sm', href: 'landing.html' }, 'לקליטת הלקוחות הקיימים') : null,
       // The owners and the managers activate (public.landing_activate; the managers since 4.11.2026).
@@ -2771,7 +2774,7 @@ function renderTasks() {
   const today = dayKeyIL(new Date());
   const row = (t) => {
     const tid = `t-${t.id}`;
-    const late = !t.done_at && t.due_on && t.due_on < today;
+    const late = SHOW_LATE && !t.done_at && t.due_on && t.due_on < today;
     return h('li', { class: `item fin-row${t.done_at ? ' is-done' : ''}` },
       h('label', { class: 'irow', for: tid },
         h('input', { type: 'checkbox', id: tid, class: 'cbx fin', checked: !!t.done_at, onchange: (e) => toggleTask(t, e.currentTarget) }),

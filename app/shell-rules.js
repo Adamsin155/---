@@ -16,6 +16,7 @@ import {
   isManager, hasProfiles, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL, isClientDesk,
 } from './manager-rules.js';
 import { hasMyTable, cachedSettingRows } from './process-mine.js';
+import { ownersV17 } from './new-system.js';
 
 const known = (v) => !!v && !v.error;
 const officeOf = (v) => known(v) && v.scope === 'office';
@@ -67,7 +68,7 @@ export function officeScreens(viewer) {
   return [
     // Since 4.11.2026 all three for Irit, Ofir and Lior too (the managers have every screen of the owners').
     ['qa', 'qa.html', 'בקרה ושיוך', me === 'ofir' || me === 'lior' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
-    ['pass', 'pass.html', 'מעבר על הלקוחות', me === 'irit' || me === 'ofir' || me === 'lior' || me === 'nadia' || me === 'anna' || owner, 'מעבר'],
+    // "מעבר על הלקוחות" (pass.html) left the menu on 30.12.2026 (the owner; docs/ops.md, section 171): the page stays.
     ['decisions', 'decisions.html', 'החלטות', me === 'lior' || me === 'ofir' || me === 'irit' || me === 'nadia' || me === 'anna' || owner],
     ['insights', 'insights.html', 'תובנות', seesInsights(viewer)],
     ['year', 'year.html', 'שנת החבילה', ok && ((viewer.scope === 'office' && !isClientDesk(viewer)) || me === 'ilai')], // not Omer's (9.12.2026)
@@ -93,6 +94,10 @@ const ASK_ITEM = { id: 'ask', href: 'ask.html', label: 'שאלו את המערכ
 // the copy last read on this device, else the defaults).
 export const MY_TABLE_ITEM = { id: 'mytable', href: 'my-table.html', label: 'הטבלה שלי', short: 'הטבלה' };
 const myTable = (viewer) => (hasMyTable(viewer, cachedSettingRows()) ? [MY_TABLE_ITEM] : []);
+// v17 (Ofir's domains, the new system only; app/owners-v17.js): Stav (1, 3, 34, 35) and Omer (12, 13) own
+// protocol items, so "המשימות שלי" is in their menu too (Omer starts on it; Stav keeps starting on her deals).
+const MINE_ITEM = () => ({ id: 'mine', href: MODES.mine.href, label: MODES.mine.label });
+const mineV17 = () => (ownersV17() ? [MINE_ITEM()] : []);
 // Every screen this person may open, in the menu's order. The owners, Irit, Ofir and
 // Lior see this list in two parts, one profile at a time: profileMenu below.
 export function menuOf(viewer) {
@@ -100,7 +105,7 @@ export function menuOf(viewer) {
   // The field sales: their deals, and "שאלו את המערכת" (everyone on the staff since 29.10.2026).
   // "יומן" for those in SALES_CALENDAR (22.11.2026): only which days are taken by shoot days.
   if (known(viewer) && isSales(me)) {
-    return [{ id: 'deal', href: 'deal.html', label: 'עסקה חדשה' }, ...myTable(viewer),
+    return [{ id: 'deal', href: 'deal.html', label: 'עסקה חדשה' }, ...mineV17(), ...myTable(viewer),
       ...(seesShootDaysOnly(me) ? [{ id: 'calendar', href: 'calendar.html', label: 'יומן' }] : []), ASK_ITEM];
   }
   // Natali's makeup artist (15.11.2026; docs/ops.md, section 133): her one screen, and nothing else.
@@ -108,7 +113,7 @@ export function menuOf(viewer) {
   // The bookkeeper (16.11.2026; docs/ops.md, section 137): her one screen, and nothing else.
   if (known(viewer) && isBookkeeper(me)) return [BOOKKEEPER_ITEM];
   // Omer, the clients' desk (9.12.2026; docs/ops.md, section 161): his own short menu, and nothing else.
-  if (isClientDesk(viewer)) return [...DESK_MENU, ...myTable(viewer)];
+  if (isClientDesk(viewer)) return [...mineV17(), ...DESK_MENU, ...myTable(viewer)];
   const list = [{ id: 'mine', href: MODES.mine.href, label: MODES.mine.label }];
   if (!known(viewer)) return list; // not identified: nothing is assumed
   const office = officeOf(viewer);
@@ -176,7 +181,7 @@ export const homeLink = (viewer) => (known(viewer) && isSales(viewer.me)
   ? { href: 'deal.html', label: 'מעבר לעסקה חדשה' }
   : known(viewer) && isMakeup(viewer.me) ? { href: 'makeup.html', label: 'מעבר לימים שלי עם נטלי' }
   : known(viewer) && isBookkeeper(viewer.me) ? { href: 'bookkeeper.html', label: 'מעבר ללקוחות לחשבוניות' }
-  : isClientDesk(viewer) ? { href: DESK_HOME, label: 'מעבר ללקוחות' }
+  : isClientDesk(viewer) && !ownersV17() ? { href: DESK_HOME, label: 'מעבר ללקוחות' }
     : { href: MODES.mine.href, label: 'מעבר להמשימות שלי' });
 
 // The person's home: the one answer to "where does this person start" (the owner's rule,
@@ -215,7 +220,7 @@ export const PERSONAL = {
   // invites from (15.10.2026), and building and following a contract.
   // "בקרה ושיוך" since 3.11.2026 (the owner).
   // "מעקב לקוחות" since 9.11.2026 (the owner: it is for her).
-  irit: ['mine', 'mytable', 'clients', 'tracking', 'qa', 'pass', 'prep', 'calendar', 'quote', 'quotes'],
+  irit: ['mine', 'mytable', 'clients', 'tracking', 'qa', 'prep', 'calendar', 'quote', 'quotes'],
   // Nadia and Anna (managers since 8.12.2026): their own editing stays their personal profile,
   // as before; every manager screen is behind "מבט מנהל".
   nadia: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],

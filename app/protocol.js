@@ -158,6 +158,7 @@
 //     has no clients screen (open question in the section).
 
 import { INFLUENCERS, STARS } from './catalog.js';
+import { ownersV17 } from './new-system.js';
 
 export const PROTOCOL_VERSION = 16;
 // The version that retired a process or an item (`retired`): what is retired applies to nobody.
@@ -326,14 +327,19 @@ export const CHAR_PAIR = ['ofir'];
 export const withPair = (list) => (list.some((p) => CHAR_PAIR.includes(p)) ? [...list, ...CHAR_PAIR.filter((p) => !list.includes(p))] : list);
 // Who answers for a step nobody took: the partner who was added by withPair (or withAccess) is not late for it.
 const PAIRS = [CHAR_PAIR, ACCESS_PAIR];
-export const answersFor = (owners = []) => { const pair = PAIRS.find((x) => x.length > 1 && x.includes(owners[0])); return pair ? owners.filter((p) => p === owners[0] || !pair.includes(p)) : owners; };
+// v17 (Ofir's domains, the new system only; app/owners-v17.js): the accesses (5, 5ב, 6) are Anna's, Nadia's and
+// Ofir's together. The first of them answers for a step nobody took; the others see it and share it.
+export const ACCESS_TRIO = [...ACCESS_PAIR, 'ofir'];
+export const answersFor = (owners = []) => { const pair = (ownersV17() ? [ACCESS_TRIO, ...PAIRS] : PAIRS).find((x) => x.length > 1 && x.includes(owners[0])); return pair ? owners.filter((p) => p === owners[0] || !pair.includes(p)) : owners; };
 // Who gets no notification at all (the owner, 9.11.2026: Shiel): no push, no WhatsApp, no reminder,
 // no line in the owners' 19:00 table, and nobody is reminded instead when his own work is late
 // (app/reminder-engine.js, app/day-summary.js). Nor is anyone offered to give them a task.
 // Gal, the bookkeeper (16.11.2026): nothing to be told of; her screen is a list to look at.
 // Omer (9.12.2026): no protocol reminders or nags (the owner).
 export const SILENT_PEOPLE = ['shiel', 'gal', 'omer'];
-export const isSilent = (person) => SILENT_PEOPLE.includes(person);
+// v17 (the new system): the scripts (12, 13) are Omer's, so he hears of them (the morning message, the hand-off).
+export const SILENT_PEOPLE_V17 = ['shiel', 'gal'];
+export const isSilent = (person) => (ownersV17() ? SILENT_PEOPLE_V17 : SILENT_PEOPLE).includes(person);
 
 // What each person sees when they sign in. 'office': their own work first, plus
 // the office screens (all clients, daily control, performance). 'own': only their

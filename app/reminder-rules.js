@@ -50,6 +50,9 @@
 //       url       (inst, env) → where this step opens, when not the case's own page
 import { ELI_ABSENT, PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, accessOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
 import { editingDaysOf } from './protocol-versions.js';
+// v17 (Ofir's domains, the new system only): a hand-off goes to whoever owns that work now (app/owners-v17.js).
+import { doerOf } from './owners-v17.js';
+import { ownersV17 } from './new-system.js';
 import {
   isBusinessDay, addWorkingMinutes, parseDate, IMPORT_NOTE, isImported, pauseOf, workFloor,
   businessDaysBetween, weekKey, erevOn, nextWorkMoment, CHAR_ENDED, clientLabel, clientState, blockers,
@@ -351,9 +354,9 @@ export const RULES = [
     },
     steps: [
       // v13: the contract's preparing and sending and the group left the protocol: only the meeting's date is asked.
-      { id: 'now', to: 'irit', level: 'ring', exempt: 'clock', title: (i) => `עסקה חדשה: ${i.name}`, body: (i, env) => `מועד אפיון עד ${whenText(i.anchors.due, env.now)}.` },
-      { id: 'due', from: 'due', to: 'irit', level: 'ring', exempt: 'clock', when: (i) => i.missing.some((m) => m !== 'חוזה'), title: (i) => `עברו 5 דקות: ${i.name}`, body: (i) => `עוד חסר: ${i.missing.filter((m) => m !== 'חוזה').join(', ')}.` },
-      { id: 'contract', from: 'contractDue', to: 'irit', level: 'ring', exempt: 'clock', when: (i) => i.missing.includes('חוזה'), title: (i) => `עברו ${DEAL_MINUTES} דקות בלי חוזה: ${i.name}`, body: () => 'החוזה עוד לא נשלח ללקוח.' },
+      { id: 'now', to: (i) => doerOf('p03', 'irit', i.ctx), level: 'ring', exempt: 'clock', title: (i) => `עסקה חדשה: ${i.name}`, body: (i, env) => `מועד אפיון עד ${whenText(i.anchors.due, env.now)}.` },
+      { id: 'due', from: 'due', to: (i) => doerOf('p03', 'irit', i.ctx), level: 'ring', exempt: 'clock', when: (i) => i.missing.some((m) => m !== 'חוזה'), title: (i) => `עברו 5 דקות: ${i.name}`, body: (i) => `עוד חסר: ${i.missing.filter((m) => m !== 'חוזה').join(', ')}.` },
+      { id: 'contract', from: 'contractDue', to: (i) => doerOf('p01', 'irit', i.ctx), level: 'ring', exempt: 'clock', when: (i) => i.missing.includes('חוזה'), title: (i) => `עברו ${DEAL_MINUTES} דקות בלי חוזה: ${i.name}`, body: () => 'החוזה עוד לא נשלח ללקוח.' },
       { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', title: (i) => `עסקה חדשה בלי טיפול: ${i.name}`, body: (i) => `עברו 30 דקות עבודה ועוד חסר: ${i.missing.join(', ')}.` },
       { id: 'board', officeMinutes: 60, to: OWNER, level: 'board', overdue: true, title: (i) => `עסקה חדשה בלי טיפול שעה: ${i.name}`, body: (i) => `חסר: ${i.missing.join(', ')}.` },
     ],
@@ -541,7 +544,7 @@ export const RULES = [
         .map((i) => ({ ...i, id: 'p07.ofir', anchors: { event: i.doneAt('p07.ofir') } }));
     },
     steps: [
-      { id: 'irit', to: 'irit', level: 'ring', title: (i) => `לשלוח ללקוח: 9 הגרפיקות · ${i.name}`, body: (i, env) => `אופיר אישר.${i.s.dueAt ? ` יעד ${whenText(i.s.goalAt || i.s.dueAt, env.now)}.` : ''}` },
+      { id: 'irit', to: (i) => doerOf('p07.sent', 'irit', i.ctx), level: 'ring', title: (i) => `לשלוח ללקוח: 9 הגרפיקות · ${i.name}`, body: (i, env) => `${ownersV17() ? 'הגרפיקות אושרו' : 'אופיר אישר'}.${i.s.dueAt ? ` יעד ${whenText(i.s.goalAt || i.s.dueAt, env.now)}.` : ''}` },
     ],
   },
 
@@ -773,7 +776,7 @@ export const RULES = [
       });
     },
     steps: [
-      { id: 'now', to: QA_PAIR, level: 'ring', title: (i) => `${i.round > 1 ? `התיקונים מוכנים לבדיקה (סבב ${i.round - 1})` : 'מוכן לבדיקה'}: ${i.name}`, body: (i, env) => `הסרטונים בדרייב. בקרה עד ${whenText(i.anchors.due60, env.now)}.` },
+      { id: 'now', to: (i) => (ownersV17() ? [doerOf('p25', 'ofir', i.ctx)] : QA_PAIR), level: 'ring', title: (i) => `${i.round > 1 ? `התיקונים מוכנים לבדיקה (סבב ${i.round - 1})` : 'מוכן לבדיקה'}: ${i.name}`, body: (i, env) => `הסרטונים בדרייב. בקרה עד ${whenText(i.anchors.due60, env.now)}.` },
       { id: 'again', from: 'due40', to: QA_PAIR, level: 'ring', title: (i) => `מחכה לבקרה 40 דקות: ${i.name}`, body: () => 'העורך מחכה לבקרת האיכות.' },
       { id: 'lior', from: 'due60', to: 'lior', level: 'digest', list: true, overdue: true, title: (i) => `בקרת איכות לא בוצעה תוך שעה: ${i.name}`, body: () => 'אופיר עוד לא אישר או החזיר לתיקון.' },
     ],
@@ -790,7 +793,7 @@ export const RULES = [
       }).filter((i) => i.send || i.campaign);
     },
     steps: [
-      { id: 'irit', to: 'irit', level: 'ring', when: (i) => i.send, title: (i) => `לשלוח ללקוח עכשיו: הסרטונים · ${i.name}`, body: () => 'אופיר אישר. אחרי השליחה רץ שעון של 5 דקות.' },
+      { id: 'irit', to: (i) => doerOf('p26', 'irit', i.ctx), level: 'ring', when: (i) => i.send, title: (i) => `לשלוח ללקוח עכשיו: הסרטונים · ${i.name}`, body: () => (ownersV17() ? 'הבקרה אישרה.' : 'אופיר אישר.') + ' אחרי השליחה רץ שעון של 5 דקות.' },
       // v16 (30.12.2026): the campaigns are Anna's and Nadia's (the step id stays 'lior').
       { id: 'lior', to: (i) => accessOwnerOf(i.ctx), level: 'quiet', when: (i) => i.campaign, title: (i) => `אפשר לבנות קמפיין: ${i.name}`, body: () => 'אופיר אישר את הסרטונים. יעד: יום עסקים.' },
     ],
@@ -2435,7 +2438,8 @@ const FAST_RULE = {
   },
   steps: (i, env) => {
     const w = FAST_WORDS[i.f.kind];
-    const who = FAST_LADDER.who;
+    // v17: Ofir's check of the graphics is Anna's and Nadia's (app/owners-v17.js).
+    const who = ownersV17() ? doerOf(`${baseId(i.f.procId)}.ofir`, FAST_LADDER.who, i.ctx) : FAST_LADDER.who;
     const base = { level: 'ring', exempt: 'clock', ownHours: true, noFold: true, when: () => fastOpen(env.now) };
     const waited = `${fastWaited(i.f, env.now)} דקות`;
     return [
