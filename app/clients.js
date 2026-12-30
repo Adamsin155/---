@@ -1073,6 +1073,7 @@ function openMeet(g, focusId) {
   $('meet-at').removeAttribute('aria-invalid');
   $('meet-ctx').textContent = clientLabel(g.client);
   $('meet-at').value = g.client.char_at ? inputValueIL(new Date(g.client.char_at)) : '';
+  $('meet-who').querySelector('option[value="amit"]')?.remove(); // v16: clients.html keeps her for the live system only
   $('meet-who').value = characterizerOf(g.client);
   meetDlg.showModal();
   $('meet-at').focus();

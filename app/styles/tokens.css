@@ -73,3 +73,6 @@
   --ds-gap: 14px;
   --ds-gutter: max(16px, calc((100vw - 1720px) / 2));
 }
+
+/* What only the new system shows (app/new-system.js, docs/ops.md section 167): hidden on the live one. */
+html:not(.ns-on) .ns-only { display: none !important; }

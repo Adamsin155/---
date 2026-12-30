@@ -12,6 +12,8 @@
 // spaces in a row, and the body is at most 1024 characters; a button's text is at
 // most 25 characters, a footer at most 60; quick replies come before the link.
 import { RULE_BY_ID, stepOfKey, personName, OWNER, NAG } from './reminder-rules.js';
+// Lateness hidden (the owner, 30.12.2026): no WhatsApp opens with "באיחור" (app/late-off.js).
+import { SHOW_LATE } from './late-off.js';
 
 export const WA_LANG = 'he';
 // The site the "פתיחה במערכת" button opens (the variable is the page, e.g.
@@ -125,7 +127,7 @@ export function templateFor(row, task = null) {
   if (row.rule === 'urgent' || row.rule === 'exception') return 'exception';
   const def = stepDefOf(row);
   if (SHOOT_RULES.has(row.rule) || def?.shoot) return 'shoot_day';
-  if (def?.overdue || LATE_STEPS.has(step) || row.rule === 'late') return 'late';
+  if (SHOW_LATE && (def?.overdue || LATE_STEPS.has(step) || row.rule === 'late')) return 'late';
   return 'due';
 }
 

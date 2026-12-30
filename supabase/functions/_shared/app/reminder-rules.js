@@ -49,7 +49,7 @@
 //       overdue   true: a digest lists it with what is late
 //       title / body (inst, env) → text (plain Hebrew; the title is also the digest line)
 //       url       (inst, env) → where this step opens, when not the case's own page
-import { ELI_ABSENT, PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, accessOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
+import { ELI_ABSENT, PEOPLE, STAFF_PEOPLE, TEAM_PEOPLE, PROCESSES, WORK_HOURS, FAST_LADDER, SOLO, PASS_OWNER, editorsOf, editorNames, isSolo, eliFilms, starShort, characterizerOf, pagesOwnerOf, answersFor, isSilent, GANTT_READY } from './protocol.js';
 import { editingDaysOf } from './protocol-versions.js';
 import {
   isBusinessDay, addWorkingMinutes, parseDate, IMPORT_NOTE, isImported, pauseOf, workFloor,
@@ -80,8 +80,6 @@ import { STATUS_RULES, STATUS_SOURCES } from './status-rules.js';
 import { YEAR_RULES } from './year-rules.js';
 // The ladder of a late item and the owners' end-of-day table (docs/ops.md, section 48).
 import { LATE_LADDER, LATE_URL, lateItems, lateWords } from './late-chain.js';
-// Section 166: the 08:30 morning reminder carries what is late, so the 09:00 hour and the overnight "באיחור" are folded into it.
-import { MORNING, NAG_FOLDED, toldInMorning } from './morning-digest.js';
 import { EOD } from './day-summary.js';
 
 export const OWNER = 'owner';
@@ -397,8 +395,7 @@ export const RULES = [
       const out = [];
       for (const c of env.clients) {
         // 8 (the Highlights) is the client's characterizer's since 1.11.2026: Ofir (pagesOwnerOf; Noam too from 1.11 to 10.11.2026).
-        // v16 (30.12.2026): 8 is Amit's, page design only.
-        const TEAM = [['ilai', ['p07', 'p09'], 'p07'], ['amit', ['p08'], 'p08'], ['lior', ['p10'], 'p10']];
+        const TEAM = [['ilai', ['p07', 'p09'], 'p07'], [pagesOwnerOf(c), ['p08'], 'p08'], ['lior', ['p10'], 'p10']];
         const p4 = env.stateOf(c).states.find((s) => s.proc.id === 'p04');
         if (!p4) continue;
         const i0 = procCase(env, c, p4);
@@ -411,13 +408,13 @@ export const RULES = [
           // Once the work was handed on inside the process (7: the graphics are with Ofir,
           // protocol v9) its deadline is the next person's: no "30 minutes left" to this one.
           const mc = procCase(env, c, m);
-          out.push({ ...mc, id: person, who: person, open, mainOpen: open.includes(m) && openOf(mc, person).some((it) => !blockers(it, mc.ctx, mc.checks)), anchors: { event: endAt, due: m.goalAt || m.dueAt } });
+          out.push({ ...mc, id: person, who: person, open, mainOpen: open.includes(m) && openOf(mc, person).some((it) => !blockers(it, mc.ctx, mc.checks)), anchors: { event: endAt, due: m.dueAt } });
         }
       }
       return out;
     },
     steps: [
-      { id: 'start', to: (i) => i.who, level: 'ring', exempt: 'clock', title: (i) => `השעון שלך התחיל: ${i.name}`, body: (i, env) => i.open.map((s) => (s.dueAt ? `${s.proc.title} עד ${whenText(s.goalAt || s.dueAt, env.now)}` : `${s.proc.title} (בלי זמן קצוב)`)).join(' · ') },
+      { id: 'start', to: (i) => i.who, level: 'ring', exempt: 'clock', title: (i) => `השעון שלך התחיל: ${i.name}`, body: (i, env) => i.open.map((s) => (s.dueAt ? `${s.proc.title} עד ${whenText(s.dueAt, env.now)}` : `${s.proc.title} (בלי זמן קצוב)`)).join(' · ') },
       { id: 'pre30', from: 'due', officeMinutes: -30, to: (i) => i.who, level: 'ring', exempt: 'clock', when: (i) => i.mainOpen, title: (i) => `עוד 30 דקות: ${i.name}`, body: (i, env) => `${i.proc.title} · יעד ${whenText(i.anchors.due, env.now)}.` },
     ],
   },
@@ -441,9 +438,8 @@ export const RULES = [
       // v10: whoever checks hears at his own deadline too (the deadline of 6: these same 30 office
       // minutes). Until then only Lior was rung, and the checker heard nothing until the next
       // morning's reminder (6 is in OWN_LATE: no "באיחור" of `lateOwn`). Nothing is added for Lior.
-      { id: 'ofir30', officeMinutes: 30, to: (i) => i.checker, level: 'ring', exempt: 'clock', overdue: true, title: (i) => `באיחור: לבדוק את הגישות של ${i.name}`, body: () => `עבר היעד לבדיקת הגישות. לבדוק אותן מהכספת ולסמן. ${personName('lior')} קיבל הודעה.` },
-      // v16: the checker is Anna or Nadia (pagesOwnerOf), hence the feminine words.
-      { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', overdue: true, title: (i) => `גישות לא נבדקו: ${i.name}`, body: (i) => `עבר היעד לבדיקת הגישות ו${personName(i.checker)} עוד לא סימנה שבדקה.` },
+      { id: 'ofir30', officeMinutes: 30, to: (i) => i.checker, level: 'ring', exempt: 'clock', overdue: true, title: (i) => `באיחור: לבדוק את הגישות של ${i.name}`, body: () => `עברו 30 דקות מקבלת הגישות. לבדוק אותן מהכספת ולסמן. ${personName('lior')} קיבל הודעה.` },
+      { id: 'lior', officeMinutes: 30, to: 'lior', level: 'ring', title: (i) => `גישות לא נבדקו: ${i.name}`, body: (i) => `עברו 30 דקות מקבלת הגישות ו${personName(i.checker)} עוד לא סימן שבדק.` },
     ],
   },
 
@@ -542,7 +538,7 @@ export const RULES = [
         .map((i) => ({ ...i, id: 'p07.ofir', anchors: { event: i.doneAt('p07.ofir') } }));
     },
     steps: [
-      { id: 'irit', to: 'irit', level: 'ring', title: (i) => `לשלוח ללקוח: 9 הגרפיקות · ${i.name}`, body: (i, env) => `אופיר אישר.${i.s.dueAt ? ` יעד ${whenText(i.s.goalAt || i.s.dueAt, env.now)}.` : ''}` },
+      { id: 'irit', to: 'irit', level: 'ring', title: (i) => `לשלוח ללקוח: 9 הגרפיקות · ${i.name}`, body: (i, env) => `אופיר אישר.${i.s.dueAt ? ` יעד ${whenText(i.s.dueAt, env.now)}.` : ''}` },
     ],
   },
 
@@ -559,7 +555,7 @@ export const RULES = [
       // Irit's list, and no ring says it has just opened.)
       const fromHistory = (i) => { const from = String(i.proc.start?.from || ''); return from.startsWith('item:') && i.checks[from.slice(5)]?.note === IMPORT_NOTE; };
       return ['p05b', 'p07a'].flatMap((b) => casesOf(env, b, (i) => !!i.s.ready && !!i.s.startAt && !!i.s.dueAt && !halted(i) && !fromHistory(i) && openOf(i, i.proc.owners[0]).length > 0)
-        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, url: MINE_URL, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } })));
+        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, url: MINE_URL, anchors: { event: i.s.startAt, due: i.s.dueAt } })));
     },
     steps: [
       { id: 'now', to: (i) => i.proc.owners[0], level: 'ring', exempt: 'clock', title: (i) => `${i.proc.items[0].label}: ${i.name}`, body: (i, env) => `מעתיקים את הקישור מהכרטיס ב״המשימות שלי״, שולחים ללקוח ומסמנים. יעד ${whenText(i.anchors.due, env.now)}.` },
@@ -600,7 +596,7 @@ export const RULES = [
     id: 'shootDate', event: 'יום צילום לא נסגר (11)', procs: ['p11'],
     instances(env) {
       return casesOf(env, 'p11', (i) => !!i.s.startAt && !!i.s.dueAt && !halted(i))
-        .map((i) => ({ ...i, id: i.proc.id, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } }));
+        .map((i) => ({ ...i, id: i.proc.id, anchors: { event: i.s.startAt, due: i.s.dueAt } }));
     },
     steps: (i, env) => [
       { id: 'start', to: 'irit', level: 'quiet', title: () => `לקבוע יום צילום: ${i.name}`, body: () => `במועד המוקדם ביותר. כשהתאריך במערכת, זה סגור. יעד: ${whenText(i.anchors.due, env.now)}.` },
@@ -723,7 +719,7 @@ export const RULES = [
           // Lior moved the deadlines (editing paused): days 2 and 3 move with them.
           const shift = readShift(i.checks[SHIFT_KEY(i.pre)]);
           return {
-            ...i, id: i.proc.id, who: editorsOf(i.ctx), todo: readTodo(i.checks[TODO_KEY(i.pre)]), days: editingDaysOf(i.client), url: EDITOR_URL(i.cid), ready: !!p24 && (p24.complete || i.resolved('p24.notify')), p24due: p24?.goalAt || p24?.dueAt, p27due: i.same('p27')?.goalAt || i.same('p27')?.dueAt,
+            ...i, id: i.proc.id, who: editorsOf(i.ctx), todo: readTodo(i.checks[TODO_KEY(i.pre)]), days: editingDaysOf(i.client), url: EDITOR_URL(i.cid), ready: !!p24 && (p24.complete || i.resolved('p24.notify')), p24due: p24?.dueAt, p27due: i.same('p27')?.dueAt,
             anchors: { event: assigned, days: shift ? businessDayFrom(assigned, shift) : assigned },
           };
         })
@@ -792,8 +788,7 @@ export const RULES = [
     },
     steps: [
       { id: 'irit', to: 'irit', level: 'ring', when: (i) => i.send, title: (i) => `לשלוח ללקוח עכשיו: הסרטונים · ${i.name}`, body: () => 'אופיר אישר. אחרי השליחה רץ שעון של 5 דקות.' },
-      // v16 (30.12.2026): the campaigns are Anna's and Nadia's (the step id stays 'lior').
-      { id: 'lior', to: (i) => accessOwnerOf(i.ctx), level: 'quiet', when: (i) => i.campaign, title: (i) => `אפשר לבנות קמפיין: ${i.name}`, body: () => 'אופיר אישר את הסרטונים. יעד: יום עסקים.' },
+      { id: 'lior', to: 'lior', level: 'quiet', when: (i) => i.campaign, title: (i) => `אפשר לבנות קמפיין: ${i.name}`, body: () => 'אופיר אישר את הסרטונים. יעד: יום עסקים.' },
     ],
   },
 
@@ -806,11 +801,11 @@ export const RULES = [
         const p29 = i.same('p29');
         const out = [];
         const open = !i.s.complete;
-        if (open && !i.s.wait) out.push({ ...i, id: i.proc.id, stage: 'ilai', anchors: { event: i.finishedAt('p27'), due: i.s.goalAt || i.s.dueAt } });
+        if (open && !i.s.wait) out.push({ ...i, id: i.proc.id, stage: 'ilai', anchors: { event: i.finishedAt('p27'), due: i.s.dueAt } });
         // v13: the Gantt is ready when the system closed the scheduling (GANTT_READY); before v13, Ilai's p29.filled.
         const filled = i.doneAt(GANTT_READY) || i.doneAt('p29.filled');
         // v10: her sending has its own clock from this moment (30 office minutes, the stage of 29's deadline).
-        if (filled && !i.resolved('p29.sent')) out.push({ ...i, id: `${i.proc.id}.gantt`, stage: 'irit', sendBy: p29?.goalAt || p29?.dueAt || null, anchors: { event: filled } });
+        if (filled && !i.resolved('p29.sent')) out.push({ ...i, id: `${i.proc.id}.gantt`, stage: 'irit', sendBy: p29?.dueAt || null, anchors: { event: filled } });
         return out;
       });
     },
@@ -1200,7 +1195,7 @@ export const RULES = [
         .map((i) => ({ ...i, id: i.proc.id, anchors: { event: i.doneAt('p25.approved') } }));
     },
     steps: [
-      { id: 'next', businessDays: 1, at: '08:30', to: (i) => accessOwnerOf(i.ctx), level: 'digest', title: (i) => `קמפיין היום: ${i.name}`, body: () => '' },
+      { id: 'next', businessDays: 1, at: '08:30', to: 'lior', level: 'digest', title: (i) => `קמפיין היום: ${i.name}`, body: () => '' },
     ],
   },
 
@@ -1322,7 +1317,7 @@ export const RULES = [
     steps: [
       { id: 'now', to: (i) => i.who, level: 'ring', title: (i) => `הוחזר לתיקון (סבב ${i.n}): ${i.name}`, body: (i, env) => `${i.what}: ${i.issues === 1 ? 'בעיה אחת' : `${i.issues} בעיות`} מאופיר.${i.anchors.due ? ` לתקן עד ${whenText(i.anchors.due, env.now)}.` : ''}` },
       { id: 'late', from: 'due', to: 'lior', level: 'digest', list: true, overdue: true, title: (i) => `תיקון לא הושלם במועד: ${i.name} · ${personName(i.who)}`, body: (i) => `${i.what}, סבב ${i.n}: עוד ${i.left} מתוך ${i.issues}.` },
-      { id: 'board', to: OWNER, level: 'board', overdue: true, notLate: true, when: (i) => i.n >= 2, title: (i) => `סבב תיקונים ${i.n} מאופיר: ${i.name}`, body: (i) => `${i.what} · ${personName(i.who)}` },
+      { id: 'board', to: OWNER, level: 'board', overdue: true, when: (i) => i.n >= 2, title: (i) => `סבב תיקונים ${i.n} מאופיר: ${i.name}`, body: (i) => `${i.what} · ${personName(i.who)}` },
     ],
   },
 
@@ -1489,7 +1484,7 @@ export const RULES = [
     id: 'graphicsUpload', event: 'גרפיקות אושרו: להעלות לרשתות (7ב, 23ב)', procs: ['p07b', 'p23b'],
     instances(env) {
       return ['p07b', 'p23b'].flatMap((b) => casesOf(env, b, (i) => !!i.s.startAt && !!i.s.dueAt && !halted(i)))
-        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } }));
+        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.dueAt } }));
     },
     steps: [
       { id: 'now', to: 'ilai', level: 'ring', exempt: 'clock', title: (i) => `הגרפיקות של ${i.name} אושרו — להעלות לרשתות`, body: (i, env) => `${i.proc.title}. יעד ${whenText(i.anchors.due, env.now)} (30 דקות עבודה).` },
@@ -1507,7 +1502,7 @@ export const RULES = [
     id: 'highlightsUpload', event: 'Highlights מוכנים: להעלות לרשתות (8ב)', procs: ['p08b'],
     instances(env) {
       return casesOf(env, 'p08b', (i) => !!i.finishedAt('p08') && !!i.s.startAt && !!i.s.dueAt && !halted(i))
-        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.goalAt || i.s.dueAt } }));
+        .map((i) => ({ ...i, id: `${i.proc.id}@${i.s.startAt.toISOString()}`, anchors: { event: i.s.startAt, due: i.s.dueAt } }));
     },
     steps: [
       { id: 'now', to: (i) => pagesOwnerOf(i.client), level: 'quiet', title: (i) => `ה־Highlights מוכנים: להעלות לרשתות תוך 30 דקות · ${i.name}`, body: (i, env) => `${i.proc.title}. יעד ${whenText(i.anchors.due, env.now)} (30 דקות עבודה).` },
@@ -1658,7 +1653,7 @@ RULES.push(
         // The new deal's ladder already rings Irit and Lior for this client's first day.
         covered: !workFloor(i.client) && !!parseDate(i.client.deal_at),
         what: i.s.gap.fields.includes('char_at') ? 'מועד לפגישת האפיון' : 'מי שיבצע את האפיון',
-        anchors: { event: i.s.goalAt || i.s.dueAt, due: i.s.goalAt || i.s.dueAt },
+        anchors: { event: i.s.dueAt, due: i.s.dueAt },
       }));
     },
     steps: (i, env) => [
@@ -2197,7 +2192,7 @@ const PEOPLE_RULES = [
         const d = readMark(mark);
         const at = d && parseDate(mark.at);
         if (!at || d.choice !== 'move' || !(Number(d.days) > 0)) return [];
-        return [{ ...i, id: `${i.proc.id}@${at.toISOString()}`, who: editorsOf(i.ctx), days: Number(d.days), p24due: i.same('p24')?.goalAt || i.same('p24')?.dueAt, url: EDITOR_URL(i.cid), anchors: { event: nextSendMoment(at) } }];
+        return [{ ...i, id: `${i.proc.id}@${at.toISOString()}`, who: editorsOf(i.ctx), days: Number(d.days), p24due: i.same('p24')?.dueAt, url: EDITOR_URL(i.cid), anchors: { event: nextSendMoment(at) } }];
       });
     },
     steps: [
@@ -2299,9 +2294,7 @@ const lateOf = (env) => (env.lateItems ||= allLate(env)
 const lateUrl = (x) => (x.kind === 'task' ? TASK_URL(x.cid) : clientUrl(x.cid, x.procId));
 const lateLine = (x, env) => `${x.name} · ${x.what} (באיחור ${lateWords(x.dueAt, env.now)})`;
 const listed = (lines, max = LATE_LADDER.listMax) => (lines.length > max ? [...lines.slice(0, max), `ועוד ${lines.length - max}`] : lines);
-// The hours the late reminder still rings at: 09:00 is the morning reminder's (section 166, MORNING.foldsNag).
-export const NAG_AT = LATE_LADDER.nagAt.filter((t) => !(MORNING.foldsNag && t === NAG_FOLDED));
-export const NAG_WORDS = `תזכורת בבוקר וב־${NAG_AT.join(' וב־')} בכל יום עבודה, עד שזה מסומן`;
+const NAG_WORDS = `תזכורת ב־${LATE_LADDER.nagAt.join(' וב־')} בכל יום עבודה, עד שזה מסומן`;
 // The first of the day's reminder hours at or after `d` (a working day, inside the sending hours).
 export function nextNagSlot(d) {
   let day = new Date(d);
@@ -2349,8 +2342,7 @@ const LADDER_RULES = [
     steps: [
       // Since 5.11.2026 (section 100) only whoever holds it: no "מתעכב אצל" to those who wait, no copy to
       // the managers or the owners (the owners' 19:00 table and the "באיחור" tab show everything late).
-      // Work that became late overnight is in the 08:30 morning reminder already (section 166): no second ring.
-      { id: 'own', to: (i) => i.x.holders.filter((p) => !toldByLate(i.x, p)), level: 'ring', batch: true, overdue: true, when: (i, env) => !i.x.rung && justLate(i, env) && !toldInMorning(i.x, env.now), title: (i) => `באיחור: ${i.name} · ${i.x.what}`, body: (i, env) => `היעד היה ${whenText(i.x.dueAt, env.now)}. ${NAG_WORDS}.` },
+      { id: 'own', to: (i) => i.x.holders.filter((p) => !toldByLate(i.x, p)), level: 'ring', batch: true, overdue: true, when: (i, env) => !i.x.rung && justLate(i, env), title: (i) => `באיחור: ${i.name} · ${i.x.what}`, body: (i, env) => `היעד היה ${whenText(i.x.dueAt, env.now)}. ${NAG_WORDS}.` },
     ],
   },
   {
@@ -2358,7 +2350,7 @@ const LADDER_RULES = [
     instances(env) {
       if (!isBusinessDay(env.now)) return [];
       // The slot `now` is in: the last of today's hours that passed (only inside the sending hours).
-      const slot = NAG_AT.map((t) => ({ t, at: atIL(env.now, t) })).filter((x) => x.at <= env.now && inSendHours(x.at)).at(-1);
+      const slot = LATE_LADDER.nagAt.map((t) => ({ t, at: atIL(env.now, t) })).filter((x) => x.at <= env.now && inSendHours(x.at)).at(-1);
       if (!slot) return [];
       const by = new Map();
       const held = heldAt(env, slot);
@@ -2518,7 +2510,7 @@ const V10_RULES = [
       return casesOf(env, 'p29b').flatMap((i) => {
         const out = [];
         const opened = i.finishedAt('p29');
-        if (opened && !i.s.complete && !halted(i)) out.push({ ...i, id: i.proc.id, stage: 'open', url: MINE_URL, anchors: { event: nextSendMoment(opened), due: i.s.goalAt || i.s.dueAt } });
+        if (opened && !i.s.complete && !halted(i)) out.push({ ...i, id: i.proc.id, stage: 'open', url: MINE_URL, anchors: { event: nextSendMoment(opened), due: i.s.dueAt } });
         const done = i.doneAt('p29b.done');
         if (done) out.push({ ...i, id: `${i.proc.id}.done`, stage: 'done', anchors: { event: nextSendMoment(done) } });
         return out;
@@ -2857,76 +2849,3 @@ RULES.push({
   ],
 });
 RULE_BY_ID.set(CONTENT_RULES.summary, RULES.at(-1));
-
-// ── The shoot day set from the Google calendar by itself (the owner, 30.12.2026; docs/ops.md, section 165) ──
-// The calendar function writes a row in public.calendar_shoot_auto for each change it made
-// (app/shoot-from-calendar.js autoShootPlan, migration 20270103120200_calendar_shoot_auto.sql), and
-// one with `held` when a reading wanted more changes than allowed and changed nothing. The reminders
-// function loads those of the last two days as env.calendarShootAuto. Irit hears of each change once
-// ("יום הצילום של X עודכן לפי היומן: 15.10 ← 13.10"; "נקבע לפי היומן" for a first date), like the
-// other date changes; the photographer's own message (shootSet above) follows from the new date by
-// itself, once. A held reading: Irit and the owner, once, to check the calendar.
-import { dayWords as calDay, AUTO_CAP as CAL_AUTO_CAP } from './shoot-from-calendar.js';
-export const CAL_SHOOT_RULES = { auto: 'calShootAuto', held: 'calShootHeld' };
-const calDayOf = (v) => (parseDate(v) ? calDay(dayKeyIL(parseDate(v))) : '');
-RULES.push({
-  id: CAL_SHOOT_RULES.auto, event: 'יום הצילום עודכן לפי היומן: לעירית', procs: ['p11'],
-  instances(env) {
-    return (env.calendarShootAuto || []).filter((r) => r && !r.held && r.client_id && env.clientById.has(r.client_id) && parseDate(r.at) && env.now - parseDate(r.at) < 2 * 864e5)
-      .map((r) => {
-        const c = env.clientById.get(r.client_id);
-        return { id: `cal${r.id}`, cid: c.id, client: c, name: clientLabel(c), from: r.old_value || null, to: r.new_value, noType: !c.shoot_type, url: clientUrl(c.id), anchors: { event: parseDate(r.at) } };
-      });
-  },
-  steps: (i) => [{
-    id: 'now', to: ['irit'], level: 'ring',
-    title: () => (i.from ? `יום הצילום של ${i.name} עודכן לפי היומן: ${calDayOf(i.from)} ← ${calDayOf(i.to)}` : `יום הצילום של ${i.name} נקבע לפי היומן: ${calDayOf(i.to)}`),
-    body: () => [i.from ? 'היומן קובע: התאריך בכרטיס עודכן לבד.' : 'היומן קובע: התאריך נכנס לכרטיס לבד.', i.noType ? 'חסר סוג יום הצילום: לבחור בכרטיס.' : null].filter(Boolean).join(' '),
-  }],
-});
-RULE_BY_ID.set(CAL_SHOOT_RULES.auto, RULES.at(-1));
-RULES.push({
-  id: CAL_SHOOT_RULES.held, event: 'עדכון ימי הצילום מהיומן נעצר: לבדוק', procs: [],
-  instances(env) {
-    return (env.calendarShootAuto || []).filter((r) => r && r.held && parseDate(r.at) && env.now - parseDate(r.at) < 864e5)
-      .slice(-1).map((r) => ({ id: `held${dayKeyIL(parseDate(r.at))}`, cid: null, count: r.held, url: 'calendar.html', anchors: { event: parseDate(r.at) } }));
-  },
-  steps: (i) => [{
-    id: 'now', to: ['irit', OWNER], level: 'ring',
-    title: () => `ימי הצילום מהיומן לא עודכנו: ${i.count} שינויים בבת אחת`,
-    body: () => `ביומן נמצאו ${i.count} שינויים של ימי צילום בקריאה אחת (המותר: עד ${CAL_AUTO_CAP}). כדי לא לשבש, שום תאריך לא שונה. לבדוק את היומן ב־Google, ואחר כך הכול ימשיך לבד.`,
-  }],
-});
-RULE_BY_ID.set(CAL_SHOOT_RULES.held, RULES.at(-1));
-
-// ── Hand-offs with no message of their own (the owner, 30.12.2026; docs/ops.md, section 166) ──
-// When a step closes, the owner of the next one hears it. Almost every hand-off of the protocol already
-// has its own ring (app/handoffs.js and the rules above: the accesses, the graphics, the editor, the
-// videos…); these are the ones that had none. Each: `ready(i, env)` says that `from` is closed for `to`'s
-// case (`to` open and started); `key(i)` names the moment, so the message goes once per moment (a shoot day
-// that moves is a new one). It is a line of the 08:30 morning message ('digest'), not a push of its own:
-// the owner wants one morning message, not a message per change.
-// (A shoot day closes 11 by its date alone, and the system has no "set at" of a date: the moment is the
-// minute the engine sees it, as the photographer's `shootSet` below does.)
-export const HAND_NEXT = [
-  {
-    // "פקודה להתחיל תסריטים": the shoot day was set (11), the scripts (12) can be written for it.
-    id: 'handScripts', from: 'p11', to: 'p12', event: 'יום צילום נקבע: לכתוב תסריטים (11→12)',
-    ready: (i, env) => !!i.same('p11')?.complete && !!shootAt(i) && shootAt(i) > env.now,
-    key: (i) => shootAt(i).toISOString(),
-    title: (i) => `נקבע יום צילום: ${i.name}`,
-    body: (i, env) => `${whenText(shootAt(i), env.now)}. אפשר להתחיל לכתוב את התסריטים.`,
-  },
-];
-for (const hn of HAND_NEXT) {
-  const rule = {
-    id: hn.id, event: hn.event, procs: [hn.to],
-    instances(env) {
-      return casesOf(env, hn.to, (i) => !halted(i) && !!i.s.startAt && hn.ready(i, env))
-        .map((i) => ({ ...i, id: `${i.proc.id}@${hn.key(i)}`, anchors: { event: env.now } }));
-    },
-    steps: [{ id: 'next', to: (i) => answersFor(i.proc.owners), level: 'digest', title: hn.title, body: hn.body }],
-  };
-  RULES.push(rule);
-  RULE_BY_ID.set(rule.id, rule);
-}

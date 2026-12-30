@@ -58,7 +58,7 @@ export function scriptsOf(entry, files) {
     for (const { spec, eager } of specs) {
       if (!spec.startsWith('./') && !spec.startsWith('../')) continue;
       const target = posix.normalize(posix.join(posix.dirname(file), spec));
-      if (seen.has(target) || !files.has(target) || !(eager || EAGER.includes(target))) continue;
+      if (seen.has(target) || !files.has(target) || !(eager || EAGER.includes(target.replace(/^app\/live\//, 'app/')))) continue;
       seen.add(target);
       out.push(target);
       queue.push(target);
@@ -67,10 +67,18 @@ export function scriptsOf(entry, files) {
   return out;
 }
 
+// app/boot.js opens the page's module from app/live/ for everyone but whoever sees the new system
+// first (app/new-system.js; docs/ops.md, section 167): what is preloaded is the live page.
+export function bootEntries(tag, src, files) {
+  const entry = /\bdata-entry="([^"]+)"/.exec(tag)?.[1];
+  if (src !== 'app/boot.js' || !entry) return [src];
+  return [src, files.has(`app/live/${entry}`) ? `app/live/${entry}` : `app/${entry}`];
+}
+
 // The page with its list of preloads before </head>. A page with no module script is left as it is.
 export function withPreloads(html, files) {
   if (html.includes(PRELOAD_NOTE) || !html.includes('</head>')) return html;
-  const entries = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]).filter((src) => files.has(src));
+  const entries = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*>/g)].flatMap((m) => bootEntries(m[0], m[1], files)).filter((src) => files.has(src));
   if (!entries.length) return html;
   const scripts = [...new Set(entries.flatMap((e) => scriptsOf(e, files)))].filter((s) => !entries.includes(s));
   const fonts = html.includes('app/styles/shell.css') ? FONTS.filter((f) => files.has(f)) : [];

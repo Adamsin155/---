@@ -2993,6 +2993,7 @@ function openEdit(focusId = 'ed-name') {
   // offers only who works here (client.html), so the name is added for this client alone.
   const charSel = $('ed-characterizer');
   charSel.querySelector('option[data-former]')?.remove();
+  charSel.querySelector('option[value="amit"]:not([data-former])')?.remove(); // v16: client.html keeps her for the live system only
   if (isFormer(c.characterizer)) charSel.append(h('option', { value: c.characterizer, 'data-former': true }, `${PEOPLE[c.characterizer].name} (כבר לא במשרד)`));
   charSel.value = c.characterizer || '';
   $('ed-logo').value = c.has_logo === null || c.has_logo === undefined ? '' : String(c.has_logo);

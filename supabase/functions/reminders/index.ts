@@ -27,6 +27,9 @@ import { VAPID_PUBLIC_KEY } from '../_shared/app/push-config.js';
 import { atTimeIL, addDaysIL, dayKeyIL, weekdayIL } from '../_shared/app/tz.js';
 import { weekKey } from '../_shared/app/protocol-logic.js';
 import { rangeOf } from '../_shared/app/content-month-logic.js';
+// The new system's parts (videos and graphics apart, the shoot day from the calendar) only once it is
+// open to all (app/new-system.js; docs/ops.md, section 167). Until then the live system, as deployed.
+import { NEW_FOR_ALL } from '../_shared/app/new-system.js';
 
 // The new secret key when the project has one, else the legacy service-role key.
 function serviceKey(): string {
@@ -288,7 +291,7 @@ async function loadContentMonths(now: Date): Promise<{ contentMonths: Row[] | nu
   const { from, to } = rangeOf(now);
   // Videos and graphics apart (30.12.2026, 20270103120000_content_months_kinds.sql): the alerts count
   // the videos only; until that migration runs, the old combined count.
-  const kinds = await admin.rpc('content_months_kinds', { p_from: from, p_to: to });
+  const kinds = NEW_FOR_ALL ? await admin.rpc('content_months_kinds', { p_from: from, p_to: to }) : { error: true };
   const { data, error } = kinds.error ? await admin.rpc('content_months', { p_from: from, p_to: to }) : kinds;
   if (error) {
     const code = (error as { code?: string })?.code;
@@ -303,6 +306,7 @@ async function loadContentMonths(now: Date): Promise<{ contentMonths: Row[] | nu
 // of public.calendar_shoot_auto of the last two days (rules calShootAuto, calShootHeld). Until migration
 // 20270103120200_calendar_shoot_auto.sql adds the table: none.
 async function loadCalendarShootAuto(now: Date): Promise<Row[]> {
+  if (!NEW_FOR_ALL) return [];
   const since = new Date(now.getTime() - 2 * 864e5).toISOString();
   const { data, error } = await admin.from('calendar_shoot_auto').select('id, at, client_id, old_value, new_value, held').gte('at', since).order('id').limit(500);
   return error ? [] : (data ?? []) as Row[];

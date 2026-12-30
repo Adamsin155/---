@@ -36,6 +36,9 @@ import { mayUseMcp } from '../_shared/app/mcp-logic.js';
 import { MONEY_RPC, MONEY_RPC_BEFORE } from '../_shared/app/ask-logic.js';
 import { DRAFT_TOOL, DRAFT_SCHEMA, DRAFT_ERRORS, draftDescription, draftAnswer } from '../_shared/app/mcp-draft.js';
 import { MCP_PROCESS_TOOLS, PROCESS_NAMES, runProcess, guardProcess, mayProcess } from './process-tools.js';
+// The management table's tools are the new system's: offered once it is open to all
+// (app/new-system.js; docs/ops.md, section 167). deps.newSystem decides in the tests.
+import { NEW_FOR_ALL } from '../_shared/app/new-system.js';
 import { MCP_WRITE_TOOLS, WRITE_NAMES, runWrite, guardWrite, mayWrite, CONTRACT_TOOL, MCP_CONTRACT_TOOL, SIDE_DOC_TOOL, MCP_SIDE_DOC_TOOL, EDIT_CONTRACT_TOOL, MCP_EDIT_CONTRACT_TOOL, GANTT_NAMES, MCP_GANTT_TOOLS, ILAI_TOOL_NAMES } from './write-tools.js';
 // The content Gantt's tools (3.12.2026, docs/ops.md, section 156): whoever edits the Gantt in the app
 // (the owners, Ilai, Irit, Ofir, Lior: public.can_edit_gantt()); Ilai also marks his own protocol
@@ -94,7 +97,6 @@ export const INSTRUCTIONS = [
   `A closed deal: when the person wants the contract, use ${CONTRACT_TOOL.name}: set the package choices from the deal, take the client's details from what the person wrote (ask for the name or the business and the company id when missing), show the preview, and create it only after a yes. ${DRAFT_TOOL} only when the person asks for a draft to finish on the builder; then give its link inside a code block, whole, so it is not cut.`,
   `An addendum ("נספח") or an agreement ending the engagement ("הסכם סיום") for an existing client: ${SIDE_DOC_TOOL.name}; write its words yourself from what the person says.`,
   `Changing a sent, unsigned contract ("תערוך לי את החוזה"): ${EDIT_CONTRACT_TOOL.name}, same link; never a signed one.`,
-  'Management table tools: clients by id; each write has an update_id.',
   'Tools that change the system: call each first with dry_run: true, show the person the Hebrew preview as it is, and call again with dry_run: false only after they say yes to it. Never ask for or pass on phones, emails or ids, except the client\'s own details for create_contract.',
 ].join('\n');
 
@@ -131,7 +133,11 @@ export function claimsProblem(claims, { issuer, at }) {
 }
 
 // deps: { env(name), serviceKey(), createClient(url, key, opts?), now(), log(message), fetch }
+// The management table's line of the instructions (with its tools, above).
+export const PROCESS_INSTRUCTION = 'Management table tools: clients by id; each write has an update_id.';
+
 export function makeHandler(deps) {
+  const processOn = deps.newSystem ?? NEW_FOR_ALL;
   const now = deps.now || (() => Date.now());
   const log = deps.log || (() => {});
   const allow = makeLimiter(RATE_PER_MINUTE);
@@ -237,7 +243,7 @@ export function makeHandler(deps) {
     // What goes into mcp_usage as the tool: a name of ours, never words the caller made up.
     const isCall = hasId && msg.method === 'tools/call';
     const asked = isCall && hasFields(msg.params) ? msg.params.name : null;
-    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || asked === SIDE_DOC_TOOL.name || asked === EDIT_CONTRACT_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || PROCESS_NAMES.has(asked) || asked === 'drive_folders' ? asked : 'unknown';
+    const toolName = asked === DRAFT_TOOL || asked === CONTRACT_TOOL.name || asked === SIDE_DOC_TOOL.name || asked === EDIT_CONTRACT_TOOL.name || READ_NAMES.has(asked) || WRITE_NAMES.has(asked) || GANTT_NAMES.has(asked) || (processOn && PROCESS_NAMES.has(asked)) || asked === 'drive_folders' ? asked : 'unknown';
 
     // A light limit for each person, before the database is asked anything.
     if (hasId && !allow(user.id, now())) {
@@ -278,13 +284,13 @@ export function makeHandler(deps) {
           protocolVersion: VERSIONS.includes(wanted) ? wanted : LATEST_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'astrateg', title: 'Astrateg', version: SERVER_VERSION },
-          instructions: INSTRUCTIONS,
+          instructions: processOn ? `${INSTRUCTIONS}\n${PROCESS_INSTRUCTION}` : INSTRUCTIONS,
         });
       }
       case 'ping':
         return rpcResult(id, {});
       case 'tools/list':
-        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL, MCP_EDIT_CONTRACT_TOOL, MCP_SIDE_DOC_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : []), ...(mayProcess({ owner, me: viewer.me }) ? MCP_PROCESS_TOOLS : [])] });
+        return rpcResult(id, { tools: [...MCP_READ_TOOLS, ...(canBuildQuote(viewer) ? [draftTool(), MCP_CONTRACT_TOOL, MCP_EDIT_CONTRACT_TOOL, MCP_SIDE_DOC_TOOL] : []), ...(owner ? [...MCP_WRITE_TOOLS, FOLDERS_TOOL] : viewer.me === 'ilai' ? ILAI_TOOLS : []), ...(editsGantt(viewer, owner) ? MCP_GANTT_TOOLS : []), ...(processOn && mayProcess({ owner, me: viewer.me }) ? MCP_PROCESS_TOOLS : [])] });
       case 'tools/call': {
         const args = hasFields(msg.params) ? msg.params.arguments ?? {} : null;
         if (!hasFields(msg.params) || typeof asked !== 'string' || !hasFields(args)) {

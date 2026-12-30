@@ -9,6 +9,8 @@
 // failure is a short code on that person's status.
 import { googleIcsUrl, googleRows, MAX_BYTES } from '../_shared/app/gcal-logic.js';
 import { autoShootPlan, AUTO_CAP } from '../_shared/app/shoot-from-calendar.js';
+// The automatic shoot day is the new system's: off until it opens to all (app/new-system.js).
+import { NEW_FOR_ALL } from '../_shared/app/new-system.js';
 
 export const TIMEOUT_MS = 15000;
 const fail = (code) => Object.assign(new Error(code), { code });
@@ -57,7 +59,7 @@ export async function readFeed(url, { fetch, timeoutMs = TIMEOUT_MS, maxBytes = 
 // shoot day (30.12.2026; autoShoot below): dismissed(email), shootClients(ids), shootChecks(ids),
 // setShoot(client, from, to), held(count).
 // Returns counts only: { people, ok, failed, events[, auto] }.
-export async function runGoogle({ db, fetch, now = new Date(), timeoutMs = TIMEOUT_MS } = {}) {
+export async function runGoogle({ db, fetch, now = new Date(), timeoutMs = TIMEOUT_MS, auto = NEW_FOR_ALL } = {}) {
   const feeds = await db.feeds();
   const stats = { people: feeds.length, ok: 0, failed: 0, events: 0 };
   if (!feeds.length) return stats;
@@ -73,7 +75,7 @@ export async function runGoogle({ db, fetch, now = new Date(), timeoutMs = TIMEO
       // The shoot days our own invites name (gcal-logic `sure`), less those answered "לא קשור".
       const mine = rows.filter((r) => r.sure && r.kind_guess === 'shoot' && r.client_id);
       // A failed look-up skips this calendar's shoot days for this reading only; the feed itself stays read.
-      const no = mine.length && db.setShoot ? await db.dismissed(f.email).catch(() => null) : null;
+      const no = auto && mine.length && db.setShoot ? await db.dismissed(f.email).catch(() => null) : null;
       if (no) sure.push(...mine.filter((r) => !no.includes(r.uid)));
     } catch (e) {
       stats.failed += 1;
@@ -81,7 +83,7 @@ export async function runGoogle({ db, fetch, now = new Date(), timeoutMs = TIMEO
     }
   }
   // Never fails the reading: before the migration runs, or on any error, nothing is changed.
-  if (db.setShoot && sure.length) stats.auto = await autoShoot({ db, events: sure, now }).catch(() => ({ error: true }));
+  if (auto && db.setShoot && sure.length) stats.auto = await autoShoot({ db, events: sure, now }).catch(() => ({ error: true }));
   return stats;
 }
 

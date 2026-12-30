@@ -357,6 +357,8 @@ export async function mountShell(email) {
   if (one && location.pathname.split('/').pop() !== one) { location.replace(one); return; }
   build(viewer, email);
   remember(viewer, email);
+  // "צפייה בתור" for the owner in the new system (app/view-as-ui.js; nothing for anyone else).
+  import('./view-as-ui.js').then((m) => m.mountViewAs()).catch(() => {});
 }
 
 // The frame of the next page: kept for this tab under the account's id, so that

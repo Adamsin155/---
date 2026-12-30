@@ -1,6 +1,7 @@
 // Supabase connection. The publishable key is safe to ship in the browser:
 // access is enforced by row level security and the create-quote function.
 import { createClient } from './vendor/supabase.js';
+import { viewingAs, writeOf, refusal, VIEW_AS_BLOCKED, VIEW_AS_KEY } from './view-as.js';
 
 export const SUPABASE_URL = 'https://czncjzziqrqtezpwxxpz.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_kf4V_lkjM658wkDiPVukWA_HoB5AH_e';
@@ -68,7 +69,7 @@ export function onFresh(draw) { redraws.add(draw); }
 // Signing out: nothing of the account stays in the tab (also app/visit.js forgetPlace).
 export function clearKept() {
   try {
-    const gone = ['astrateg.shell'];
+    const gone = ['astrateg.shell', VIEW_AS_KEY];
     for (let i = 0; i < sessionStorage.length; i += 1) { const k = sessionStorage.key(i) || ''; if (k === 'astrateg.cache' || k.startsWith('astrateg.cache.')) gone.push(k); }
     for (const k of gone) sessionStorage.removeItem(k);
   } catch { /* no storage */ }
@@ -101,6 +102,13 @@ const bearerOf = (init, input) => {
 };
 async function countedFetch(input, init) {
   const method = String(init?.method || input?.method || 'GET').toUpperCase();
+  // "צפייה בתור" (app/view-as.js): nothing that may change anything leaves the page.
+  const as = viewingAs();
+  const writes = as ? writeOf(SUPABASE_URL, urlOf(input), method) : null;
+  if (writes) {
+    try { window.dispatchEvent(new CustomEvent(VIEW_AS_BLOCKED, { detail: { what: writes } })); } catch { /* not a browser */ }
+    return refusal(as.name);
+  }
   const res = await plainFetch(input, init, method);
   if (res?.status !== 401 || /\/auth\/v1\//.test(urlOf(input))) return res;
   // Only a request made as someone (not the public key alone: a client's page has no session).
@@ -137,6 +145,10 @@ export async function currentStaff() {
   staffAsked = null;
   const { data: ok, error } = await (asked || supabase.rpc('is_staff'));
   if (error) return null;
+  // "צפייה בתור" (app/view-as.js): the pages are told the address of the person viewed, kept
+  // for this tab under this account; the session, and the rights the database applies, stay the owner's.
+  const as = ok === true ? viewingAs() : null;
+  if (as && as.uid === session.user.id) return { email: as.email, isStaff: true, viewAs: as };
   return { email: session.user.email, isStaff: ok === true };
 }
 
@@ -144,7 +156,12 @@ export async function currentStaff() {
 // signed in here). The page asks for what it needs first with this, at the same time
 // as the server confirms the session (docs/ops.md, section 42).
 export async function sessionEmail() {
-  try { return (await supabase.auth.getSession()).data?.session?.user?.email || null; } catch { return null; }
+  try {
+    const user = (await supabase.auth.getSession()).data?.session?.user;
+    const as = user ? viewingAs() : null;
+    if (as && as.uid === user.id) return as.email; // "צפייה בתור", as currentStaff above
+    return user?.email || null;
+  } catch { return null; }
 }
 // The account of that session: { id, email }, or null. What a tab keeps for a person
 // (the app's frame, the session's data cache) is kept under this id.

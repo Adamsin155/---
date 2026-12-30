@@ -10,6 +10,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { NEW_FOR_ALL } from '../app/new-system.js';
+import { pristine, refresh as refreshLive, check as checkLive, LIVE_DIR } from './live-snapshot.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const APP_DIR = join(ROOT, 'app');
@@ -41,7 +43,11 @@ export const OUT_DIR = join(ROOT, 'supabase/functions/_shared/app');
 //   tracking-logic.js                  ask and mcp ("כמה חייבים": the Drive and the editors' counters, as the card; 15.12.2026)
 //   process-rules.js                   mcp (the management table's steps, states and text checks; 30.12.2026)
 //   shoot-from-calendar.js             calendar (the shoot day set from the Google calendar by itself; 30.12.2026)
-export const ENTRIES = ['pricing.js', 'process-rules.js', 'reminder-engine.js', 'push-config.js', 'wa-logic.js', 'calendar-feed.js', 'ics.js', 'gcal-logic.js', 'shoot-from-calendar.js', 'files-logic.js', 'metricool-logic.js', 'contract-ai-logic.js', 'contract-read-logic.js', 'contract-file.js', 'ask-logic.js', 'edit-count.js', 'ask-guide.js', 'contract-summary.js', 'mcp-logic.js', 'mcp-draft.js', 'edit-sent-logic.js', 'monthly-rounds.js', 'gantt-auto.js', 'editor-auto.js', 'mark-guard-rules.js', 'gantt-template.js', 'shoot-crew.js', 'gfx-auto-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'drive-auto-logic.js', 'drive-autolink-logic.js', 'side-doc.js', 'tracking-logic.js'];
+//   new-system.js                      reminders, mcp, calendar (NEW_FOR_ALL: the new system's parts on the server; 30.12.2026)
+// While the new system is the owner's only (app/new-system.js NEW_FOR_ALL false; docs/ops.md,
+// section 167), a module the live site has in app/live/ is copied from there (its live bytes,
+// live-snapshot.mjs pristine), so the functions run the live system; the rest from app/.
+export const ENTRIES = ['new-system.js', 'pricing.js', 'process-rules.js', 'reminder-engine.js', 'push-config.js', 'wa-logic.js', 'calendar-feed.js', 'ics.js', 'gcal-logic.js', 'shoot-from-calendar.js', 'files-logic.js', 'metricool-logic.js', 'contract-ai-logic.js', 'contract-read-logic.js', 'contract-file.js', 'ask-logic.js', 'edit-count.js', 'ask-guide.js', 'contract-summary.js', 'mcp-logic.js', 'mcp-draft.js', 'edit-sent-logic.js', 'monthly-rounds.js', 'gantt-auto.js', 'editor-auto.js', 'mark-guard-rules.js', 'gantt-template.js', 'shoot-crew.js', 'gfx-auto-logic.js', 'drive-class.js', 'drive-guard-logic.js', 'drive-auto-logic.js', 'drive-autolink-logic.js', 'side-doc.js', 'tracking-logic.js'];
 
 // Every edge function in supabase/functions/ (tests/sync-functions.test.mjs checks
 // the folder has no other, and what each one deploys).
@@ -67,7 +73,14 @@ export function importsOf(source) {
 const posix = (p) => p.split(sep).join('/');
 
 // Every app module reachable from the entries, as paths relative to app/ (sorted).
-export function modules({ appDir = APP_DIR, entries = ENTRIES } = {}) {
+// The text of an app module as the functions take it (above).
+export function sourceOf(rel, { appDir = APP_DIR, liveDir = appDir === APP_DIR ? LIVE_DIR : null, all = NEW_FOR_ALL } = {}) {
+  const live = !all && liveDir && !rel.includes('/') ? join(liveDir, rel) : null;
+  if (live && existsSync(live)) return pristine(readFileSync(live, 'utf8'));
+  return readFileSync(join(appDir, rel), 'utf8');
+}
+
+export function modules({ appDir = APP_DIR, entries = ENTRIES, ...how } = {}) {
   const seen = new Set();
   const queue = [...entries];
   while (queue.length) {
@@ -75,9 +88,9 @@ export function modules({ appDir = APP_DIR, entries = ENTRIES } = {}) {
     if (seen.has(rel)) continue;
     const file = join(appDir, rel);
     if (!['.js', '.mjs'].includes(extname(rel))) throw new Error(`app/${rel}: only .js modules can be shared`);
-    if (!existsSync(file)) throw new Error(`app/${rel} not found`);
+    try { sourceOf(rel, { appDir, ...how }); } catch { throw new Error(`app/${rel} not found`); }
     seen.add(rel);
-    for (const spec of importsOf(readFileSync(file, 'utf8'))) {
+    for (const spec of importsOf(sourceOf(rel, { appDir, ...how }))) {
       if (!spec.startsWith('./') && !spec.startsWith('../')) continue;
       const target = posix(relative(appDir, resolve(dirname(file), spec)));
       if (target.startsWith('../')) throw new Error(`app/${rel} imports ${spec}, which is outside app/`);
@@ -89,7 +102,8 @@ export function modules({ appDir = APP_DIR, entries = ENTRIES } = {}) {
 
 export function expected(opts = {}) {
   const appDir = opts.appDir ?? APP_DIR;
-  return new Map(modules(opts).map((rel) => [rel, header(rel) + readFileSync(join(appDir, rel), 'utf8')]));
+  const { entries, outDir, ...how } = opts; // eslint-disable-line no-unused-vars
+  return new Map(modules(opts).map((rel) => [rel, header(rel) + sourceOf(rel, { appDir, ...how })]));
 }
 
 function listFiles(dir, base = dir) {
@@ -160,6 +174,7 @@ function main(args) {
   if (args.includes('--check')) {
     const { missing, stale, extra } = check();
     const problems = [
+      ...(NEW_FOR_ALL ? [] : checkLive().problems),
       ...missing.map((f) => `missing: ${out}/${f}`),
       ...stale.map((f) => `stale:   ${out}/${f}`),
       ...extra.map((f) => `extra:   ${out}/${f}`),
@@ -171,6 +186,8 @@ function main(args) {
     console.log(`${out} is up to date (${modules().length} files)`);
     return;
   }
+  // The live copies first: a module changed in app/ may now need one (live-snapshot.mjs).
+  if (!NEW_FOR_ALL) { const live = refreshLive(); if (live.changed.length) console.log(`app/live: ${live.changed.join(', ')}`); }
   const { files, written, removed } = sync();
   for (const f of written) console.log(`wrote   ${out}/${f}`);
   for (const f of removed) console.log(`removed ${out}/${f}`);

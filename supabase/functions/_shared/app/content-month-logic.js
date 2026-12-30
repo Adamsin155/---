@@ -25,15 +25,6 @@
 // several networks is one; a content split into one post per network at the same minute is one.
 //   posted   went up in that month
 //   planned  went up or is still scheduled for it
-//
-// ── Videos and graphics apart (the owner, 30.12.2026; docs/ops.md, section 165) ──
-// public.content_months_kinds (20270103120000_content_months_kinds.sql) gives the same count per kind
-// ('video' = a video or the monthly photographer's, 'graphic'). With it (byClient marks data.split),
-// a month has two counts, `video` and `graphic`, each against its own share of the contract (the
-// videos: deliverables.videos spread, or a monthly client's month number; the graphics:
-// deliverables.graphics spread), and the month's own fields (target, posted, missing, short: the list
-// and the alerts) are the VIDEOS only. A client with 6 graphics and no video is "0 מתוך 6" in videos.
-// Without it (the old function, before the migration runs) the old combined count, as before.
 import { monthTargetOf, isMonthly, addMonth, monthLabel, isMonthKey } from './edit-count.js';
 import { partsIL, dateIL } from './tz.js';
 import { isBusinessDay } from './protocol-logic.js';
@@ -86,37 +77,13 @@ export function targetOf(client, first, key) {
   return spread(contentTotal(client), months, i);
 }
 
-// The videos' and the graphics' targets of month `key` apart (null outside the count or when the
-// contract has none of that kind).
-export function kindTargetsOf(client, first, key) {
-  if (!isMonthKey(first) || !isMonthKey(key) || !hasContents(client)) return null;
-  const months = contractMonths(client);
-  const i = monthsApart(first, key);
-  if (i < 0 || i >= months) return null;
-  const v = isMonthly(client) ? (monthTargetOf(client, key) || 0) : spread(whole(client?.deliverables?.videos), months, i);
-  const g = spread(whole(client?.deliverables?.graphics), months, i);
-  return { video: whole(client?.deliverables?.videos) > 0 || isMonthly(client) ? v : null, graphic: whole(client?.deliverables?.graphics) > 0 ? g : null };
-}
-
 // public.content_months rows → Map client id → { first, months: { 'YYYY-MM': { posted, planned } } }.
-// public.content_months_kinds rows (a `kind` on each) → the same, with split: true and each month's
-// { video: { posted, planned }, graphic: { posted, planned } } beside the total.
-const KINDS = ['video', 'graphic'];
 export function byClient(rows) {
   const out = new Map();
   for (const r of rows || []) {
     if (!r?.client_id) continue;
     const c = out.get(r.client_id) || { first: isMonthKey(r.first_month) ? r.first_month : null, months: {} };
-    if (r && Object.prototype.hasOwnProperty.call(r, 'kind')) c.split = true;
-    if (isMonthKey(r.month)) {
-      if (c.split) {
-        const m = c.months[r.month] ||= { posted: 0, planned: 0, video: { posted: 0, planned: 0 }, graphic: { posted: 0, planned: 0 } };
-        const k = KINDS.includes(r.kind) ? r.kind : null;
-        if (k) { m[k].posted += whole(r.posted); m[k].planned += whole(r.planned); }
-        m.posted += whole(r.posted);
-        m.planned += whole(r.planned);
-      } else c.months[r.month] = { posted: whole(r.posted), planned: whole(r.planned) };
-    }
+    if (isMonthKey(r.month)) c.months[r.month] = { posted: whole(r.posted), planned: whole(r.planned) };
     out.set(r.client_id, c);
   }
   return out;
@@ -126,49 +93,20 @@ export const rangeOf = (now = new Date()) => { const cur = monthOf(now); return 
 
 // One client's month: { key, label, target, posted, planned, missing (to the target, by what is
 // planned), short (posted below the target for a month that ended; planned below it otherwise) }.
-// With the kinds apart (data.split): also video and graphic, each { target, posted, planned, scheduled,
-// missing, short } or null, and the month's own fields are the videos' (0 when the contract has none).
-const countOf = (target, m, ended) => {
-  const have = ended ? m.posted : m.planned;
-  return { target, posted: m.posted, planned: m.planned, scheduled: Math.max(0, m.planned - m.posted), missing: Math.max(0, target - have), short: have < target };
-};
 export function monthOfClient(client, data, key, now = new Date()) {
-  const ended = key < monthOf(now);
-  const label = monthLabel(key).split(' ')[0];
-  if (data?.split) {
-    const t = kindTargetsOf(client, data?.first, key);
-    if (!t || (t.video === null && t.graphic === null)) return null;
-    const m = data?.months?.[key] || {};
-    const zero = { posted: 0, planned: 0 };
-    const video = t.video === null ? null : countOf(t.video, m.video || zero, ended);
-    const graphic = t.graphic === null ? null : countOf(t.graphic, m.graphic || zero, ended);
-    const main = video || { target: 0, posted: 0, planned: 0, scheduled: 0, missing: 0, short: false };
-    return { key, label, ...main, ended, split: true, video, graphic };
-  }
   const target = targetOf(client, data?.first, key);
   if (target === null) return null;
   const m = data?.months?.[key] || { posted: 0, planned: 0 };
-  return { key, label, ...countOf(target, m, ended), ended };
+  const ended = key < monthOf(now);
+  const have = ended ? m.posted : m.planned;
+  return { key, label: monthLabel(key).split(' ')[0], target, posted: m.posted, planned: m.planned, scheduled: Math.max(0, m.planned - m.posted), missing: Math.max(0, target - have), short: have < target, ended };
 }
 
 // The card's lines (last month, this month, next month, those inside the count):
 //   "אוקטובר: עלו 4 מתוך 6"; "נובמבר: עלו 4 מתוך 6 · עוד 1 מתוזמן"; "דצמבר: מתוזמנים 5 מתוך 6".
-// With the kinds apart, each line also has parts: [{ what: 'סרטונים'|'גרפיקות', text, tone }], e.g.
-//   "סרטונים: עלו 4 מתוך 6, עוד אחד מתוזמן, חסר אחד"; "גרפיקות: עלו 1 מתוך 1".
-export function partWords(c, when) {
-  const miss = c.missing ? `, ${c.missing === 1 ? 'חסר אחד' : `חסרים ${c.missing}`}` : '';
-  if (when === 'next') return `מתוזמנים ${c.planned} מתוך ${c.target}${miss}`;
-  const sched = when === 'cur' && c.scheduled ? `, ${c.scheduled === 1 ? 'עוד אחד מתוזמן' : `עוד ${c.scheduled} מתוזמנים`}` : '';
-  return `עלו ${c.posted} מתוך ${c.target}${sched}${miss}`;
-}
 export function cardLines(client, data, now = new Date()) {
   const { from, cur, to } = rangeOf(now);
   return [from, cur, to].map((key) => monthOfClient(client, data, key, now)).filter(Boolean).map((m) => {
-    if (m.split) {
-      const when = m.key < cur ? 'past' : m.key === cur ? 'cur' : 'next';
-      const parts = [['סרטונים', m.video], ['גרפיקות', m.graphic]].filter(([, c]) => c).map(([what, c]) => ({ what, text: partWords(c, when), tone: c.short ? 'warn' : 'ok' }));
-      return { ...m, parts, text: `${m.label}: ${parts.map((p) => `${p.what}: ${p.text}`).join(' · ')}`, tone: parts.some((p) => p.tone === 'warn') ? 'warn' : 'ok' };
-    }
     let text;
     if (m.key < cur) text = `${m.label}: עלו ${m.posted} מתוך ${m.target}`;
     else if (m.key === cur) text = `${m.label}: עלו ${m.posted} מתוך ${m.target}${m.scheduled ? ` · עוד ${m.scheduled === 1 ? 'אחד מתוזמן' : `${m.scheduled} מתוזמנים`}` : ''}`;
@@ -233,11 +171,11 @@ export const syncTrusted = (row) => !!row && row.ok === true && !(row.stats && r
 const nameOf = (c) => String(c?.business || c?.name || '').trim() || 'לקוח';
 export const aheadWords = (client, m) => ({
   title: `חסר בתזמון ל${m.label}: ${nameOf(client)} ${m.planned}/${m.target}`,
-  body: `מתוזמנים ${m.planned} מתוך ${m.target} ${m.split ? 'הסרטונים' : 'התכנים'} שמגיעים לו ב${m.label} לפי החוזה. חסרים ${m.missing}.`,
+  body: `מתוזמנים ${m.planned} מתוך ${m.target} התכנים שמגיעים לו ב${m.label} לפי החוזה. חסרים ${m.missing}.`,
 });
 export const monthEndWords = (client, m) => ({
   title: `עלו פחות ב${m.label}: ${nameOf(client)} ${m.posted}/${m.target}`,
-  body: `לקוח ${nameOf(client)}: עלו ${m.posted} מתוך ${m.target}${m.split ? ' סרטונים' : ''} ב${m.label}. חסרים ${m.target - m.posted}.`,
+  body: `לקוח ${nameOf(client)}: עלו ${m.posted} מתוך ${m.target} ב${m.label}. חסרים ${m.target - m.posted}.`,
 });
 export const noBrandWords = (client) => ({
   title: `לא מחובר ל־Metricool: ${nameOf(client)}`,

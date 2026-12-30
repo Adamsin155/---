@@ -162,7 +162,7 @@
           <div class="form-grid inner">
             <div class="field"><label for="ed-char-at">מועד פגישת האפיון</label><input class="input" id="ed-char-at" type="datetime-local" dir="ltr"></div>
             <div class="field"><label for="ed-characterizer">מי מבצע</label>
-              <select class="input" id="ed-characterizer"><option value="">טרם נקבע</option><option value="ofir">אופיר</option><option value="shiel">שיאל</option><option value="lior">ליאור (רק כשאין אחר)</option></select></div>
+              <select class="input" id="ed-characterizer"><option value="">טרם נקבע</option><option value="amit">עמית</option><option value="ofir">אופיר</option><option value="shiel">שיאל</option><option value="lior">ליאור (רק כשאין אחר)</option></select></div>
             <div class="field"><label for="ed-logo">יש ללקוח לוגו?</label>
               <select class="input" id="ed-logo"><option value="">לא ידוע</option><option value="true">כן</option><option value="false">לא, עילאי מכין לוגו</option></select></div>
           </div>
@@ -293,7 +293,7 @@
         <p id="wait-ctx"></p>
         <div class="field"><label for="wait-reason">למה ממתינים?</label><textarea class="input" id="wait-reason" rows="2" maxlength="300" placeholder="למשל: הלקוח עוד לא שלח גישה לאינסטגרם"></textarea></div>
         <div class="field" style="margin-top:12px"><label for="wait-recheck">לבדוק שוב ב־</label><input class="input" id="wait-recheck" type="date" dir="ltr"></div>
-        <p class="hint">התהליך יוצג כ״ממתין ללקוח״ ולא כ״באיחור״. כשהלקוח חוזר, מסמנים את הפריטים כרגיל, וההמתנה מסתיימת לבד.</p>
+        <p class="hint">התהליך יוצג כ״ממתין ללקוח״<span id="wait-not-late"> ולא כ״באיחור״</span>. כשהלקוח חוזר, מסמנים את הפריטים כרגיל, וההמתנה מסתיימת לבד.</p>
         <div class="err" id="wait-err" role="alert" hidden></div>
       </div>
       <div class="dlg-foot">
@@ -422,6 +422,6 @@
   </dialog>
 
   <div class="toast pr-toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app/client-card.js"></script>
+  <script type="module" src="app/boot.js" data-entry="client-card.js"></script>
 </body>
 </html>

@@ -573,7 +573,7 @@ const PROMISES = [
   },
   // Promise ה5 is the scripts and the Zoom within 3 business days: the date of 13.
   // The scripts' own target is a day earlier (decision 14), an internal margin.
-  { proc: 'p12', what: 'התסריטים ליום הצילום', due: (x) => x.st('p13')?.goalAt || x.st('p13')?.dueAt || null, chain: ['p12a', 'p12'] },
+  { proc: 'p12', what: 'התסריטים ליום הצילום', due: (x) => x.st('p13')?.dueAt || null, chain: ['p12a', 'p12'] },
   {
     proc: 'p27', what: 'סגירת הסרטונים', due: (x) => promisedClosing(x.ctx.shoot_at),
     chain: ['p22a', 'p22', 'p24', 'p25', 'p27'],
@@ -639,7 +639,7 @@ function nextDatesText(c, now, p11 = null) {
   else if (!shootAt) {
     // Promise ה4: since v6 the shoot day is set right after the group is opened (the
     // due date of 11); a client that started before keeps "3 business days after the meeting".
-    const setBy = ahead(p11?.goalAt || p11?.dueAt || (charAt ? addBusinessDays(charAt, 3) : null));
+    const setBy = ahead(p11?.dueAt || (charAt ? addBusinessDays(charAt, 3) : null));
     if (setBy) lines.push(`קביעת יום הצילום: עד ${dayText(setBy)}`);
     else if (!charAt) lines.push('קביעת יום הצילום: בימים הקרובים');
   }
@@ -746,15 +746,13 @@ function delayNotices(xs, messages, now) {
       if (p.applies && !p.applies(x)) continue;
       const open = s.proc.items.filter((i) => !i.optional && !resolvedCheck(x.checks, i.key)).map((i) => i.key);
       if (p.onClient && p.onClient(x, open)) continue; // what is left is the client's
-      // What the client was promised: the process's own goal (lateness is section 162's deadline).
-      const due = p.due ? p.due(x) : s.goalAt || s.dueAt;
+      const due = p.due ? p.due(x) : s.dueAt;
       if (!due || due <= now) continue; // always before the date
       const days = businessDaysBetween(now, due);
       if (days > 1) continue;
       const ref = `${x.pre}${p.proc}`;
       if (messages.some((m) => m.kind === 'delay' && m.ref === ref)) continue;
-      // Behind: a step that leads to it is late, or past its own goal (section 162: not late yet).
-      const behind = p.chain.some((id) => { const c = x.st(id); return !!c && !c.wait && (c.late || (!c.complete && !!c.goalAt && c.goalAt < now)); });
+      const behind = p.chain.some((id) => { const c = x.st(id); return !!c && c.late && !c.wait; });
       out.push({
         urgent: days === 0 || behind,
         option: {

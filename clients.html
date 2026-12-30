@@ -219,7 +219,7 @@
           <div class="form-grid">
             <div class="field span-2"><label for="new-station">איפה הלקוח עומד עכשיו</label>
               <select class="input" id="new-station" aria-describedby="new-station-hint"></select>
-              <div class="hint" id="new-station-hint">כל מה שלפני התחנה יסומן ״ייבוא״, לא ייספר בביצועים ולא יופיע כאיחור. מהתחנה והלאה מסמנים כרגיל.</div></div>
+              <div class="hint" id="new-station-hint">כל מה שלפני התחנה יסומן ״ייבוא״, לא ייספר בביצועים<span class="ns-only"> ולא יופיע כאיחור</span>. מהתחנה והלאה מסמנים כרגיל.</div></div>
             <div class="field"><label for="new-deal-at">קבלת פרטי העסקה</label><input class="input" id="new-deal-at" type="datetime-local" dir="ltr"></div>
             <div class="field"><label for="new-char-at">פגישת האפיון</label><input class="input" id="new-char-at" type="datetime-local" dir="ltr"></div>
             <div class="field"><label for="new-shoot-at">יום הצילום</label><input class="input" id="new-shoot-at" type="datetime-local" dir="ltr"></div>
@@ -245,7 +245,7 @@
         <div class="field span-2"><label for="wait-reason">למה ממתינים?</label>
           <textarea class="input" id="wait-reason" rows="2" maxlength="300" required placeholder="למשל: הלקוח עוד לא שלח גישה לאינסטגרם"></textarea></div>
         <div class="field"><label for="wait-recheck">לבדוק שוב ב־</label><input class="input" id="wait-recheck" type="date" dir="ltr"></div>
-        <p class="hint span-2">התהליך יוצג כ״ממתין ללקוח״ ולא כ״באיחור״. כשהלקוח חוזר, מסמנים את הפריטים כרגיל, וההמתנה מסתיימת לבד.</p>
+        <p class="hint span-2">התהליך יוצג כ״ממתין ללקוח״<span class="ns-only"> ולא כ״באיחור״</span>. כשהלקוח חוזר, מסמנים את הפריטים כרגיל, וההמתנה מסתיימת לבד.</p>
         <div class="err span-2" id="wait-err" role="alert" hidden></div>
       </div>
       <div class="dlg-foot">
@@ -265,7 +265,7 @@
         <p class="span-2 wait-ctx" id="meet-ctx"></p>
         <div class="field"><label for="meet-at">מתי הפגישה?</label><input class="input" id="meet-at" type="datetime-local" dir="ltr" required></div>
         <div class="field"><label for="meet-who">מי מבצע את האפיון?</label>
-          <select class="input" id="meet-who"><option value="ofir">אופיר</option><option value="shiel">שיאל</option><option value="lior">ליאור (רק כשאין אחר)</option></select></div>
+          <select class="input" id="meet-who"><option value="amit">עמית</option><option value="ofir">אופיר</option><option value="shiel">שיאל</option><option value="lior">ליאור (רק כשאין אחר)</option></select></div>
         <p class="hint span-2">המועד נשמר בכרטיס הלקוח, ו״נקבעה פגישה״ מסומן.</p>
         <div class="err span-2" id="meet-err" role="alert" hidden></div>
       </div>
@@ -373,6 +373,6 @@
 
   <div class="toast pr-toast" id="toast" role="status" aria-live="polite"></div>
   <div class="sr-only" id="now-live" aria-live="assertive" aria-atomic="true"></div>
-  <script type="module" src="app/clients.js"></script>
+  <script type="module" src="app/boot.js" data-entry="clients.js"></script>
 </body>
 </html>

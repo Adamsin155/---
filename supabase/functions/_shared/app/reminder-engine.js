@@ -26,13 +26,13 @@ import {
   baseId, RULE_BY_ID, ruleOfKey, FACTS, stepOfKey, SHOOT_COPY, NAG, WAIT_NAG, BATCH, LATE_BATCH_MINUTES, BURST, BURST_MAX, OFF, ownerDigestAt,
 } from './reminder-rules.js';
 import { daySummary, pushLines, EOD } from './day-summary.js';
-import { clientState, openItemsFor, parseDate, isBusinessDay, roundsOf, clientLabel, nextWorkMoment } from './protocol-logic.js';
+import { clientState, openItemsFor, parseDate, isBusinessDay, roundsOf, clientLabel } from './protocol-logic.js';
 import { STAFF_PEOPLE, TEAM_PEOPLE, isSilent } from './protocol.js';
 import { ofirMeetings as meetingsOf } from './office-marks.js';
 import { dayKeyIL, atTimeIL, dayFromKeyIL, weekdayIL, addDaysIL, endOfDayIL } from './tz.js';
 import { shootCases, quietWindow } from './production.js';
-// The morning reminder: what is late and what is for today, one message (docs/ops.md, section 166).
-import { morningLines, morningTitle, lateOfEnv } from './morning-digest.js';
+// Lateness hidden and the "ממתין ללקוח" ring off (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE, WAITING_RING } from './late-off.js';
 
 const MIN = 6e4;
 const live = (c) => c.status === 'active' || c.status === 'ending';
@@ -68,7 +68,6 @@ export function buildEnv({
   driveAsks = [], // 19.11.2026: public.drive_link_state rows with an open question "איזו תיקייה בדרייב" (app/drive-autolink-logic.js)
   contentMonths = null, // 22.11.2026: public.content_months rows of last, this and next month (app/content-month-logic.js); null: not loaded
   ganttSync = [], // 22.11.2026: public.client_gantt_sync rows (whether the last Metricool sync read the whole listing)
-  calendarShootAuto = [], // 30.12.2026: public.calendar_shoot_auto rows of the last two days (the shoot day set from the calendar by itself)
 }) {
   const byClient = groupChecks(checks);
   const liveClients = clients.filter(live);
@@ -92,7 +91,7 @@ export function buildEnv({
     tasks: tasks.filter((t) => !t.done_at),
     // Tasks finished lately (the server loads the last two days): "the requester hears".
     doneTasks: tasks.filter((t) => t.done_at),
-    access, reviews, statusNotes, messages, subscriptions, staff, monthMarks, deals, accessLinks, ganttFailures, approvals, unsigned, staffTasks, availability, shootTold, questions, changeRequests, decisions, staffNotes, makeupAnswers, gfxChecks, driveAsks, contentMonths, ganttSync, calendarShootAuto,
+    access, reviews, statusNotes, messages, subscriptions, staff, monthMarks, deals, accessLinks, ganttFailures, approvals, unsigned, staffTasks, availability, shootTold, questions, changeRequests, decisions, staffNotes, makeupAnswers, gfxChecks, driveAsks, contentMonths, ganttSync,
     personOf: (email) => people.get(String(email || '').toLowerCase()) || null,
     emailsOf: (person) => [...people].filter(([, p]) => p === person).map(([e]) => e),
     hasStaff: (person) => [...people.values()].includes(person),
@@ -137,23 +136,13 @@ export function freshCase(rule, inst) {
   return items.length > 0 && items.every((i) => i.fresh);
 }
 
-// When a step may speak of lateness: a case of a process (procCase, `inst.s`) is late only
-// from its deadline (clientState's `dueAt`, the business-day one; with none yet, its domain's
-// target), so its lateness steps move to the first work moment after it; with neither, never
-// (Infinity). Cases that are not one process (tasks, the late ladder, which reads `late`
-// itself) as before (null).
-export const lateFrom = (inst) => {
-  if (!inst?.s?.proc) return null;
-  const d = inst.s.dueAt || inst.s.domainAt;
-  return d ? nextWorkMoment(new Date(+d + 1)) : Infinity;
-};
-export const lateYet = (inst, at) => { const f = lateFrom(inst); return f === null || at >= f; };
-
 // Every step of every live ladder due by `until` (default: now), log or not.
 export function candidates(env, { until = env.now } = {}) {
   const out = [];
   const today = atTimeIL(env.now, 0);
   for (const rule of RULES) {
+    // "ממתין ללקוח" every hour (waitNag): off while WAITING_RING is false.
+    if (!WAITING_RING && rule.id === WAIT_NAG) continue;
     for (const inst of rule.instances(env)) {
       const anchors = { today, ...inst.anchors };
       const steps = typeof rule.steps === 'function' ? rule.steps(inst, env) : rule.steps;
@@ -161,17 +150,11 @@ export function candidates(env, { until = env.now } = {}) {
       const due = [];
       const fresh = freshCase(rule, inst);
       for (const [n, step] of steps.entries()) {
-        if (fresh && step.overdue) continue;
-        let at = timeOf(step, anchors);
+        // Lateness hidden (app/late-off.js): no step about lateness goes out ("באיחור",
+        // "עדיין באיחור", the copies to the managers and the owners, the fast ladder's late rings).
+        if ((fresh || !SHOW_LATE) && step.overdue) continue;
+        const at = timeOf(step, anchors);
         if (!at) continue;
-        // Nothing of a process rings as late before its business-day deadline (section 162):
-        // a step worded as lateness waits for the first work moment after the process's `dueAt`
-        // (`notLate`: a step skipped for fresh cases that does not speak of lateness).
-        if (step.overdue && !step.notLate) {
-          const from = lateFrom(inst);
-          if (from === Infinity) continue;
-          if (from && at < from) at = from;
-        }
         if (step.expires && anchors[step.expires] && env.now >= anchors[step.expires]) continue;
         if (step.when && !step.when(inst, env)) continue;
         // Where it goes if nobody acts: the next step for someone else.
@@ -325,7 +308,8 @@ export function personWork(env, person) {
   for (const t of env.tasks) {
     const c = env.clientById.get(t.client_id);
     if (!c || t.owner !== person || !t.due_on) continue;
-    if (t.due_on < todayKey) overdue.push({ client: clientLabel(c), what: t.title, at: dayFromKeyIL(t.due_on) });
+    // Lateness hidden: a task whose day passed is in "היום", it still has to be done.
+    if (t.due_on < todayKey) (SHOW_LATE ? overdue : today).push({ client: clientLabel(c), what: t.title, at: dayFromKeyIL(t.due_on) });
     else if (t.due_on === todayKey) today.push({ client: clientLabel(c), what: t.title, at: dayFromKeyIL(t.due_on) });
   }
   const by = (a, b) => (a.at || 0) - (b.at || 0);
@@ -406,14 +390,10 @@ export function planDigests({ env, now = env.now, log = [], active = new Set(), 
     for (const person of staffPeople) {
       const { keep, drop } = split(queuedFor(person));
       const fold = lookahead.filter((r) => r.person === person && r.level === 'ring' && !r.shoot && !r.batch && !r.noFold && r.at >= foldFrom && r.at <= foldTo && !known.has(r.key));
-      // Section 166: late first (the "באיחור" tab's items, in business days), then today, then what a
-      // manager or a watcher answers for at others', then the other topics that waited for the morning.
-      const { today } = personWork(env, person);
-      const items = lateOfEnv(env);
-      const topics = digestLines({ rows: [...keep, ...fold], max: 4, clientName });
-      const lines = morningLines(person, { items, today, topics, now });
+      const work = personWork(env, person);
+      const lines = digestLines({ work, rows: [...keep, ...fold], max: 5, clientName });
       if (!lines.length) { if (drop.length) out.push({ key: null, person, drop }); continue; }
-      out.push({ key: `digest:morning:${person}:${day}`, kind: 'morning', person, title: morningTitle(person, { items, today, now }), lines, url: MINE_URL, include: keep, drop, fold });
+      out.push({ key: `digest:morning:${person}:${day}`, kind: 'morning', person, title: 'תקציר בוקר', lines, url: MINE_URL, include: keep, drop, fold });
     }
   }
   if (business) {
@@ -451,11 +431,16 @@ export function planDigests({ env, now = env.now, log = [], active = new Set(), 
     const sinceDay = log.filter((r) => r.person === OWNER && r.level === 'board' && r.status === 'sent' && dayKeyIL(asDate(r.created_at)) === day);
     const { keep, drop } = split([...sinceDay, ...queuedFor(OWNER)]);
     const board = digestLines({ rows: keep, max: 10, clientName });
-    let lines = [...pushLines(summaryOf(env, now)), ...(board.length ? ['עוד מהיום:', ...board] : [])];
+    const sum = summaryOf(env, now);
+    let lines = [...pushLines(sum), ...(board.length ? ['עוד מהיום:', ...board] : [])];
     // The weekly report: Thursday, or the last business day of the week when Thursday is a holiday.
     const weekly = lastBusinessDayOfWeek(now);
     if (weekly) lines = [...lines, ...weeklyReport(env, log, now)];
-    out.push({ key: `digest:eod:owner:${day}`, kind: 'owner', person: OWNER, title: weekly ? 'סיכום היום ודוח שבועי' : 'סיכום היום', lines, url: EOD.url, include: keep.filter((r) => r.status === 'queued'), drop: drop.filter((r) => r.status === 'queued') });
+    // Lateness hidden (app/late-off.js): the summary is only "of today, not done"; with nothing
+    // in it (and nothing of the board or the weekly report), it is not sent.
+    if (!SHOW_LATE && sum.empty && !sum.assign && !board.length && !weekly) {
+      if (drop.length) out.push({ key: null, person: OWNER, drop: drop.filter((r) => r.status === 'queued') });
+    } else out.push({ key: `digest:eod:owner:${day}`, kind: 'owner', person: OWNER, title: weekly ? 'סיכום היום ודוח שבועי' : 'סיכום היום', lines, url: EOD.url, include: keep.filter((r) => r.status === 'queued'), drop: drop.filter((r) => r.status === 'queued') });
   }
   if (env.hasStaff(OWNER) && business && within(DIGESTS.ownerWeek) && firstBusinessDayOfWeek(now)) {
     // Also what waited for the owner since the last digest (an immediate case that
@@ -576,7 +561,7 @@ function weeklyReport(env, log, now) {
   const pushLine = Object.keys(pushes).length
     ? [`כל ההודעות לטלפון השבוע (עם עדכונים ותקצירים): ${Object.entries(pushes).map(([p, n]) => `${personName(p)} ${n}`).join(', ')}`]
     : [];
-  return ['דוח שבועי:', ringLine, ...pushLine, `לא מחוברים להתראות: ${unconnected}`, `תהליכים באיחור עכשיו: ${late}`];
+  return ['דוח שבועי:', ringLine, ...pushLine, `לא מחוברים להתראות: ${unconnected}`, ...(SHOW_LATE ? [`תהליכים באיחור עכשיו: ${late}`] : [])];
 }
 
 // The owner's Sunday 08:30 digest: characterizations, shoot days, deliveries,

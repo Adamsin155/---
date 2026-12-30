@@ -263,17 +263,6 @@ export const PROTOCOL_HISTORY = [
     always: ['p19b.shot', 'p19b.drive', 'p19b.absent'],
     retired: ['p17b', 'p18b', 'p19b.folders', 'p19b.checked', 'p19b.handed'],
   },
-  {
-    version: 16, date: '2026-12-30', title: 'אחראי לכל שלב: מי עושה מה',
-    changes: [
-      'אפיון (4): אופיר. עמית כבר לא מבצעת אפיונים; לקוח שהיה רשום אצלה עובר לאופיר. האפיונים של שיאל וליאור נשארים אצלם.',
-      'גישות וחיבורים (5, 6 וחיבור ל־Metricool) וקמפיינים של לקוחות (30): אנה ונדיה. מי שהלקוח אצלה בעריכה אחראית, ואם אין, אנה; השנייה שותפה ויכולה לקחת.',
-      'עמית: עיצוב עמודים בלבד, ה־Highlights (8).',
-      'יריב אחראי שהעריכה יוצאת בזמן: בתזכורת הבוקר שלו כל העריכה שבאיחור, של כל העורכים.',
-      'קביעת ימי צילום (11) נשארת אצל עירית.',
-    ],
-    // Only owners moved: no item was added or retired, so nothing here is gated by the version.
-  },
 ];
 
 export const LATEST = PROTOCOL_HISTORY.at(-1).version;

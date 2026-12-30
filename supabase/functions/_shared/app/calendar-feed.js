@@ -189,9 +189,7 @@ export function feedEvents({ person, clients = [], checks = {}, tasks = [], now 
       const s = clientState(c, cs, now);
       for (const st of s.states) {
         const base = st.proc.id.replace(/^r\d+-/, '');
-        // The process's own goal, what the person plans by (lateness: section 162's deadline).
-        const goal = st.goalAt || st.dueAt;
-        if (st.proc.recurring || st.complete || st.status === 'client' || !goal || !inRange(goal)) continue;
+        if (st.proc.recurring || st.complete || st.status === 'client' || !st.dueAt || !inRange(st.dueAt)) continue;
         if (SKIP_DEADLINE.has(base) || isImported(st.proc, cs)) continue;
         const mine = itemsOf(person, st).filter((i) => !i.optional && !isResolved(i, cs[i.key], now));
         if (!mine.length) continue;
@@ -202,8 +200,8 @@ export function feedEvents({ person, clients = [], checks = {}, tasks = [], now 
         if (mine.length > 5) list.push(`ועוד ${mine.length - 5}`);
         const description = [...list, `כרטיס הלקוח: ${cardUrl(site, c.id, `#${st.proc.id}`)}`].join('\n');
         const uid = `due-${c.id}-${st.proc.id}-${person}@astrateg`;
-        if (isEndOfDay(goal)) out.push({ uid, kind: 'due', client: c.id, title, allDay: dayKeyIL(goal), description, changedAt });
-        else out.push({ uid, kind: 'due', client: c.id, title, start: new Date(goal.getTime() - DEADLINE_MIN * 6e4), end: goal, description, changedAt });
+        if (isEndOfDay(st.dueAt)) out.push({ uid, kind: 'due', client: c.id, title, allDay: dayKeyIL(st.dueAt), description, changedAt });
+        else out.push({ uid, kind: 'due', client: c.id, title, start: new Date(st.dueAt.getTime() - DEADLINE_MIN * 6e4), end: st.dueAt, description, changedAt });
       }
     }
   }

@@ -122,8 +122,7 @@ export function driveMarks({ client, checks = {}, state, daily = [], folderOk = 
     ];
     for (const p of plan) {
       const s = states.find((x) => x.proc.id === p.proc);
-      // (Closed only as passed by a later step, section 162: no mark of it exists, the Drive still counts.)
-      if (!s || !itemOf(s, p.key) || !free(p.key) || (s.complete && !s.passed) || s.wait) continue;
+      if (!s || !itemOf(s, p.key) || !free(p.key) || s.complete || s.wait) continue;
       if (!s.startAt || s.startAt > now) continue;
       const family = [p.proc, ...p.after].map((id) => `${id}.`);
       if (Object.keys(checks).some((k) => k !== p.key && family.some((f) => k.startsWith(f)) && checks[k])) continue;
