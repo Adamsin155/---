@@ -84,6 +84,8 @@ const seen = (page) => page.evaluate(() => {
   const sw = document.getElementById('profile-switch')?.textContent || '';
   return { menu, main, sw };
 });
+// The way in: the top bar's button on a wide screen; on a phone the slim line, or "החלפה" in the band.
+const ENTRY = '#view-as-btn:visible, #va-strip-open:visible, #va-band-change:visible';
 const systemOf = (page) => page.evaluate(() => document.documentElement.dataset.system || '');
 
 const ROLE_PAGES = {
@@ -102,7 +104,7 @@ for (const size of SIZES) {
           const a = await open(browser, size, person, { path });
           try {
             assert.equal(await systemOf(a.page), 'live');
-            assert.equal(await a.page.locator('#view-as-btn').count(), 0, 'no view-as');
+            assert.equal(await a.page.locator('#view-as-btn, #view-as-strip, #view-as-band').count(), 0, 'no view-as');
             assert.equal(await a.page.evaluate(() => document.documentElement.classList.contains('ns-on')), false);
             const { loaded } = a;
             const entry = path.split(/[#?]/)[0].replace('.html', '');
@@ -127,7 +129,7 @@ for (const size of SIZES) {
     const o = await open(browser, size, 'owner', { path: 'owner.html', force: 'new' });
     await step(`${size.name}: the owner sees the new system and the view-as button`, async () => {
       assert.equal(await systemOf(o.page), 'new');
-      await o.page.waitForSelector('#view-as-btn', { timeout: 10000 });
+      await o.page.waitForSelector(ENTRY, { timeout: 10000 });
       assert.equal(await o.page.locator('#tab-process').isVisible(), true, 'טבלת ניהול');
       await shot(o.page, `${size.name}-new-owner-owner`);
     });
@@ -136,7 +138,7 @@ for (const size of SIZES) {
     for (const person of PEOPLE_TO_VIEW) {
       await step(`${size.name}: view as ${person}: their menu, the band, no write leaves the page`, async () => {
         const before = o.writes.length;
-        await o.page.click('#view-as-btn');
+        await o.page.click(ENTRY);
         await o.page.waitForSelector(`#va-list [data-person="${person}"]`, { timeout: 10000 });
         if (person === PEOPLE_TO_VIEW[0]) await shot(o.page, `${size.name}-view-as-picker`);
         await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click(`#va-list [data-person="${person}"]`)]);
@@ -176,7 +178,7 @@ for (const size of SIZES) {
         await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click('#va-band-back')]);
         await settle(o.page);
         assert.equal(await o.page.locator('#view-as-band').count(), 0);
-        assert.equal(await o.page.locator('#view-as-btn').textContent(), 'צפייה בתור');
+        assert.equal((await o.page.locator(ENTRY).textContent()).trim(), 'צפייה בתור');
       });
     }
     await o.ctx.close();

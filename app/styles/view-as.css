@@ -3,8 +3,15 @@
 .va-btn { background: transparent; color: var(--ds-navy); cursor: pointer; font-family: inherit; }
 .va-btn:hover { background: var(--ds-ground); color: var(--ds-navy); }
 .va-on .va-btn { background: var(--ds-hot); border-color: var(--ds-hot); color: var(--ds-on-hot); }
-@media (max-width: 560px) { .va-btn { padding-inline: 12px; font-size: 13.5px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; } }
-@media print { .va-btn, .va-band { display: none; } }
+/* A phone's top bar has no room for one more button: there it is the slim line above the page (.va-strip),
+   and while viewing, "החלפה" in the band. */
+.va-strip { display: none; }
+@media (max-width: 760px) {
+  .va-btn { display: none; }
+  .va-strip { display: flex; justify-content: flex-end; padding: 8px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  .va-strip .va-open { background: transparent; color: var(--ds-navy); min-height: 40px; }
+}
+@media print { .va-btn, .va-band, .va-strip { display: none; } }
 
 .va-dlg { width: min(520px, calc(100vw - 24px)); padding: 0; }
 .va-dlg .dlg-body { padding: 0 22px 22px; }
@@ -30,8 +37,11 @@
 .va-t { font-weight: 700; }
 .va-said { font-weight: 600; }
 .va-said:empty { display: none; }
+.va-acts { display: flex; gap: 8px; margin-inline-start: auto; }
+.va-change { background: transparent; color: var(--ds-on-hot); border-color: var(--ds-on-hot); }
+.va-change:hover { background: color-mix(in srgb, var(--ds-on-hot) 10%, transparent); color: var(--ds-on-hot); }
 .va-back {
-  margin-inline-start: auto; min-height: 40px; padding: 6px 16px; border-radius: var(--ds-r-pill); cursor: pointer; font: inherit; font-weight: 600;
+  min-height: 40px; padding: 6px 16px; border-radius: var(--ds-r-pill); cursor: pointer; font: inherit; font-weight: 600;
   border: 1.5px solid var(--ds-navy); background: var(--ds-navy); color: var(--ds-on-navy);
 }
 .va-back:hover { background: var(--ds-navy-2); }

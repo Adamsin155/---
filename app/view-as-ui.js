@@ -36,7 +36,7 @@ export async function mountViewAs() {
   if (as && as.uid !== user.id) { stopViewAs(); location.reload(); return; }
   css();
   mountButton(user, as);
-  if (as) mountBand(as);
+  mountBand(user, as);
 }
 
 function mountButton(user, as) {
@@ -76,13 +76,22 @@ async function openPicker(user, as) {
 
 function back() { stopViewAs(); location.assign(HOME); }
 
-function mountBand(as) {
-  if (document.getElementById('view-as-band')) return;
+// While viewing: the band on every page. Otherwise, on a phone only (the top bar has no room there for
+// the button): a slim line at the top with the button.
+function mountBand(user, as) {
+  if (document.getElementById('view-as-band') || document.getElementById('view-as-strip')) return;
+  if (!as) {
+    const open = h('button', { type: 'button', class: 'va-back va-open', id: 'va-strip-open', 'aria-haspopup': 'dialog', onclick: () => openPicker(user, as) }, VIEW_AS_LABEL);
+    document.body.prepend(h('div', { class: 'va-strip', id: 'view-as-strip' }, open));
+    return;
+  }
   const said = h('span', { class: 'va-said', id: 'va-said', role: 'status', 'aria-live': 'polite' });
   const band = h('div', { class: 'va-band', id: 'view-as-band', role: 'region', 'aria-label': VIEW_AS_LABEL },
     h('strong', { class: 'va-t' }, refusedText(as.name)),
     said,
-    h('button', { type: 'button', class: 'va-back', id: 'va-band-back', onclick: back }, BACK_LABEL));
+    h('span', { class: 'va-acts' },
+      h('button', { type: 'button', class: 'va-back va-change', id: 'va-band-change', 'aria-haspopup': 'dialog', onclick: () => openPicker(user, as) }, 'החלפה'),
+      h('button', { type: 'button', class: 'va-back', id: 'va-band-back', onclick: back }, BACK_LABEL)));
   document.body.prepend(band);
   document.documentElement.classList.add('va-on');
   let clear = null;
