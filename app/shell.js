@@ -384,9 +384,27 @@ function buildBand(viewer) {
   const list = document.getElementById('ptb-more-list');
   if (!btn || !list) return;
   const items = moreOf(viewer);
-  list.replaceChildren(...items.map((it) => h('a', { class: 'ptb-more-a', href: it.href, 'data-menu': it.id }, it.label)));
-  btn.hidden = !items.length;
+  const top = h('div', { class: 'ptb-more-top', id: 'ptb-more-top' });
+  list.replaceChildren(top, ...items.map((it) => h('a', { class: 'ptb-more-a', href: it.href, 'data-menu': it.id }, it.label)));
+  // On a phone the band keeps only "גאנט תוכן" and "עוד": התראות, צפייה בתור and התנתקות move to the top of
+  // the list (view-as-ui.js puts its button before #btn-logout, so it follows it there too).
+  const acts = document.getElementById('ptb-acts');
+  const wrap = btn.parentElement;
+  const phone = window.matchMedia('(max-width: 700px)');
+  const place = () => {
+    const moved = ['btn-inbox', 'view-as-btn', 'btn-logout'].map((id) => document.getElementById(id)).filter(Boolean);
+    if (phone.matches) top.append(...moved);
+    else if (acts && wrap) {
+      const [inbox, ...rest] = moved[0]?.id === 'btn-inbox' ? moved : [null, ...moved];
+      if (inbox) wrap.before(inbox);
+      acts.append(...rest);
+    }
+    btn.hidden = !items.length && !phone.matches;
+  };
+  place();
+  phone.addEventListener?.('change', place);
   const setOpen = (open) => { list.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  top.addEventListener('click', (e) => { if (e.target.closest('button')) setOpen(false); });
   btn.addEventListener('click', () => { const open = list.hidden; setOpen(open); if (open) list.querySelector('a')?.focus(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { setOpen(false); btn.focus(); } });
   document.addEventListener('click', (e) => { if (!list.hidden && !btn.contains(e.target) && !list.contains(e.target)) setOpen(false); });

@@ -173,3 +173,16 @@ html { background: var(--ds-surface); }
 .ptb-acts .ptb-btn.va-btn { display: inline-flex; background: transparent; color: var(--ds-on-navy); border: 1px solid color-mix(in srgb, var(--ds-on-navy) 38%, transparent); box-shadow: none; opacity: 1; min-height: 38px; }
 .ptb-acts .ptb-btn.va-btn:hover { background: color-mix(in srgb, var(--ds-on-navy) 12%, transparent); }
 .ptb .pt-domain .pt-cntc { min-width: 150px; }
+
+/* Phone: התראות, צפייה בתור and התנתקות sit at the top of the "עוד" list (app/shell.js buildBand). */
+.ptb-more-top { display: grid; gap: 2px; }
+.ptb-more-top:not(:empty) { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--ds-line, #e3e6ef); }
+.ptb-acts .ptb-more-top .ptb-btn, .ptb-acts .ptb-more-top .ptb-btn.va-btn { display: flex; width: 100%; justify-content: flex-start; min-height: 44px; padding: 10px 12px; border: 0; border-radius: var(--ds-r-sm); background: transparent; color: var(--ds-ink); font-size: 15px; font-weight: 500; text-align: start; white-space: normal; }
+.ptb-acts .ptb-more-top .ptb-btn:hover, .ptb-acts .ptb-more-top .ptb-btn:focus-visible { background: var(--ds-ground); outline: none; }
+.ptb-acts .ptb-more-top .ptb-btn[hidden] { display: none; }
+@media (max-width: 700px) {
+  /* The list opens across the band's row, inside the screen. */
+  .ptb-acts { position: relative; }
+  .ptb-more-wrap { position: static; }
+  .ptb-more-list { inset-inline: 0; width: auto; }
+}

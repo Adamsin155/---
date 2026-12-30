@@ -91,7 +91,13 @@ async function shownProcs(page) {
   return page.evaluate(() => [...new Set([...document.querySelectorAll('#view-mine li[data-key], main li[data-key]')]
     .map((li) => /:(?:r\d+-)?(p\d+[a-z]?)$/.exec(li.dataset.key || '')?.[1]).filter(Boolean))].sort());
 }
-const ENTRY = '#view-as-btn:visible, #va-strip-open:visible, #va-band-change:visible';
+const ENTRY = '#view-as-btn:visible, #va-strip-open:visible, #va-band-change:visible, #ptb-more-top #view-as-btn';
+// On a phone "צפייה בתור" sits in the band's "עוד" list (my-table.html, docs/ops.md section 173): open it first.
+async function clickEntry(page) {
+  if (await page.locator('#va-band-change:visible, #va-strip-open:visible').count()) return page.click('#va-band-change:visible, #va-strip-open:visible');
+  if (await page.locator('#ptb-more-top #view-as-btn').count() && !(await page.locator('#view-as-btn:visible').count())) await page.click('#ptb-more');
+  return page.click('#view-as-btn:visible');
+}
 
 for (const size of SIZES) {
   const browser = await size.engine.launch();
@@ -109,7 +115,7 @@ for (const size of SIZES) {
     const o = await open(browser, size, 'owner', { path: 'clients.html#mine', force: 'new' });
     for (const person of PEOPLE) {
       await step(`${size.name}: view as ${person}: "המשימות שלי" only their v17 processes`, async () => {
-        await o.page.click(ENTRY);
+        await clickEntry(o.page);
         await o.page.waitForSelector(`#va-list [data-person="${person}"]`, { timeout: 10000 });
         await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click(`#va-list [data-person="${person}"]`)]);
         await settle(o.page);

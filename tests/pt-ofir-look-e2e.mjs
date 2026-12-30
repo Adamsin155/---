@@ -89,8 +89,14 @@ async function open(browser, size, person, { path = 'clients.html', force = 'new
 }
 const tabsOf = (page) => page.locator('#ptb-tabs .pt-tab').evaluateAll((b) => b.map((x) => x.id.replace(/^pt-tab-/, '')));
 const pageName = (page) => page.evaluate(() => location.pathname.split('/').pop());
+// On a phone "צפייה בתור" sits in the band's "עוד" list (my-table.html, docs/ops.md section 173): open it first.
+async function clickEntry(page) {
+  if (await page.locator('#va-band-change:visible, #va-strip-open:visible').count()) return page.click('#va-band-change:visible, #va-strip-open:visible');
+  if (await page.locator('#ptb-more-top #view-as-btn').count() && !(await page.locator('#view-as-btn:visible').count())) await page.click('#ptb-more');
+  return page.click('#view-as-btn:visible');
+}
 async function viewAs(page, person) {
-  await page.click('#view-as-btn:visible, #va-band-change:visible, #va-strip-open:visible');
+  await clickEntry(page);
   await page.waitForSelector(`#va-list [data-person="${person}"]`, { timeout: 10000 });
   await Promise.all([page.waitForNavigation().catch(() => {}), page.click(`#va-list [data-person="${person}"]`)]);
   await page.waitForURL(/my-table\.html|clients\.html/, { timeout: 10000 }).catch(() => {});
@@ -139,8 +145,20 @@ for (const size of SIZES) {
         const me = w.person === 'owner' ? null : w.person;
         const want = moreOf({ me, scope: me ? scopeOf(me) : 'office', error: null }).map((it) => it.href);
         assert.deepEqual(more, want, '"עוד" is the person\'s menu without "המשימות שלי"');
+        // A phone: only "גאנט תוכן" and "עוד" in the band; התראות, צפייה בתור, התנתקות at the top of "עוד".
+        const inBand = await o.page.locator('#ptb-acts .ptb-btn:visible').evaluateAll((b) => b.map((x) => x.id));
+        const inTop = await o.page.locator('#ptb-more-top .ptb-btn').evaluateAll((b) => b.map((x) => x.id));
+        if (size.prefix === 'phone') {
+          assert.ok(inBand.every((id) => id === 'ptb-gantt' || id === 'ptb-more'), `phone band: ${inBand}`);
+          assert.ok(inTop.includes('btn-logout') && inTop.includes('btn-inbox'), `phone "עוד" top: ${inTop}`);
+        } else {
+          assert.equal(inTop.length, 0, `desktop keeps them in the band: ${inTop}`);
+          assert.ok(inBand.includes('btn-logout'), `desktop band: ${inBand}`);
+        }
         await o.page.click('#ptb-more');
         assert.ok(await o.page.locator('#ptb-more-list').isVisible(), '"עוד" opens');
+        if (size.prefix === 'phone') assert.ok(await o.page.locator('#ptb-more-top #btn-logout').isVisible(), 'התנתקות in the open "עוד"');
+        if (size.prefix === 'phone' && OUT && w.person === 'ilai') await o.page.screenshot({ path: `${OUT}phone-ilai-more-open.png` });
         await o.page.keyboard.press('Escape');
         assert.equal(await o.page.locator('#pt-new-contract').count(), BUILDERS.has(w.person) ? 1 : 0, `"יצירת חוזה חדש" for ${w.person}`);
         assert.equal(await o.page.locator('#ptb-gantt').isVisible(), GANTT.has(w.person), `"גאנט תוכן" in the band for ${w.person}`);

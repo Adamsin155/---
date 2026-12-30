@@ -85,7 +85,13 @@ const seen = (page) => page.evaluate(() => {
   return { menu, main, sw };
 });
 // The way in: the top bar's button on a wide screen; on a phone the slim line, or "החלפה" in the band.
-const ENTRY = '#view-as-btn:visible, #va-strip-open:visible, #va-band-change:visible';
+const ENTRY = '#view-as-btn:visible, #va-strip-open:visible, #va-band-change:visible, #ptb-more-top #view-as-btn';
+// On a phone "צפייה בתור" sits in the band's "עוד" list (my-table.html, docs/ops.md section 173): open it first.
+async function clickEntry(page) {
+  if (await page.locator('#va-band-change:visible, #va-strip-open:visible').count()) return page.click('#va-band-change:visible, #va-strip-open:visible');
+  if (await page.locator('#ptb-more-top #view-as-btn').count() && !(await page.locator('#view-as-btn:visible').count())) await page.click('#ptb-more');
+  return page.click('#view-as-btn:visible');
+}
 const systemOf = (page) => page.evaluate(() => document.documentElement.dataset.system || '');
 
 const ROLE_PAGES = {
@@ -148,7 +154,7 @@ for (const size of SIZES) {
     const o = await open(browser, size, 'owner', { path: 'owner.html', force: 'new' });
     await step(`${size.name}: the owner sees the new system and the view-as button`, async () => {
       assert.equal(await systemOf(o.page), 'new');
-      await o.page.waitForSelector(ENTRY, { timeout: 10000 });
+      await o.page.waitForSelector(ENTRY, { timeout: 10000, state: 'attached' });
       assert.equal(await o.page.locator('#tab-process').isVisible(), true, 'טבלת ניהול');
       await shot(o.page, `${size.name}-new-owner-owner`);
     });
@@ -157,7 +163,7 @@ for (const size of SIZES) {
     for (const person of PEOPLE_TO_VIEW) {
       await step(`${size.name}: view as ${person}: their menu, the band, no write leaves the page`, async () => {
         const before = o.writes.length;
-        await o.page.click(ENTRY);
+        await clickEntry(o.page);
         await o.page.waitForSelector(`#va-list [data-person="${person}"]`, { timeout: 10000 });
         if (person === PEOPLE_TO_VIEW[0]) await shot(o.page, `${size.name}-view-as-picker`);
         await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click(`#va-list [data-person="${person}"]`)]);
