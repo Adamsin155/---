@@ -18,6 +18,8 @@ import { contractMonths, monthOfClient, monthOf } from './content-month-logic.js
 import { isMonthly } from './edit-count.js';
 import { lastContact } from './health.js';
 import { dayKeyIL, daysBetweenIL, partsIL } from './tz.js';
+// No lateness in the new system (the owner, 30.12.2026): no late domain, no "באיחור" filter.
+import { SHOW_LATE } from './late-view.js';
 
 // ── The domains and their steps (the owner's list of 30.12.2026, in order) ──
 // `procs`: the protocol processes that do the step (the first round's); `item`: one mark instead.
@@ -379,13 +381,14 @@ export function clientRow(client, data = {}, now = new Date(), { nameOf: personN
       const dues = list.filter((x) => x.late && x.target).map((x) => x.target).sort();
       lateDays = dues.length ? Math.max(1, businessDaysBetween(parseDate(dues[0]), now)) : 1;
     }
+    if (!SHOW_LATE) lateDays = 0; // app/late-view.js: a passed target is not "late", and no "היעד היה"
     const stuck = list.some((x) => x.state === 'stuck');
     const st = stuck ? 'stuck' : complete ? 'done' : lateDays ? 'late' : list.some((x) => x.state === 'missing') ? 'missing' : done || list.some((x) => x.state === 'work') ? 'work' : 'none';
     let when = '';
     if (lateDays) when = target ? `היעד היה ${dayText(target, now)}` : '';
     else if (actual && (d.key === 'sched' || d.key === 'shoot')) when = `${actual > today ? 'נקבע ל-' : 'צולם ב-'}${dayText(actual, now)}`;
     else if (actual && target) when = `${actual > today ? 'נקבע ל-' : 'בוצע '}${dayText(actual, now)}`;
-    else if (target && !complete) when = `היעד ${dayText(target, now)}`;
+    else if (target && !complete && (SHOW_LATE || target >= today)) when = `היעד ${dayText(target, now)}`;
     return {
       key: d.key, no: d.no, name: d.name, state: st, done, of: list.length, target, actual, lateDays, lateText: lateWords(lateDays), when,
       steps: d.steps.map((s) => s.id),
@@ -481,7 +484,7 @@ export function processTable(input = {}, now = new Date(), opts = {}) {
 export const FILTERS = [
   { key: 'all', label: 'הכול' }, { key: 'late', label: 'באיחור' }, { key: 'noShoot', label: 'בלי יום צילום' },
   { key: 'missingMonth', label: 'חסר החודש' }, { key: 'missingAccess', label: 'חסרות גישות' },
-];
+].filter((f) => SHOW_LATE || f.key !== 'late');
 export const MORE_FILTERS = [
   { key: 'stuck', label: 'תקועים, מחכים ללקוח' }, { key: 'half', label: 'חצי שנתי' }, { key: 'noCampaign', label: 'בלי קמפיין' }, { key: 'ending', label: 'מסיימים בקרוב' },
 ];

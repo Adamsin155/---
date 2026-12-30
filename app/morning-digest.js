@@ -13,6 +13,8 @@ import { PEOPLE, EDIT_TIMING } from './protocol.js';
 import { businessDaysBetween } from './protocol-logic.js';
 import { lateItems, heldLate, countsLate, LATE_LADDER } from './late-chain.js';
 import { dayKeyIL } from './tz.js';
+// No lateness in the new system (the owner, 30.12.2026): the morning says only "להיום" (app/late-view.js).
+import { SHOW_LATE } from './late-view.js';
 
 // Each number is a one-line change.
 export const MORNING = {
@@ -40,7 +42,8 @@ export function lateOfEnv(env) {
 // What one person's morning reminder says. `items`: lateItems of the office; `today`: the person's work due
 // today ({ client, what }, app/reminder-engine.js personWork); `topics`: the other lines that waited for the
 // morning (digestLines of the queued rows). Returns the lines, [] when there is nothing to say.
-export function morningLines(person, { items = [], today = [], topics = [], now = new Date(), cfg = MORNING } = {}) {
+export function morningLines(person, { items: all = [], today = [], topics = [], now = new Date(), cfg = MORNING } = {}) {
+  const items = SHOW_LATE ? all : [];
   const days = (x) => businessDaysBetween(x.dueAt, now);
   const own = heldLate(items, person, now);
   const lines = [];
@@ -76,7 +79,7 @@ export function morningLines(person, { items = [], today = [], topics = [], now 
 
 // The morning's title: the numbers first, so the banner says it.
 export function morningTitle(person, { items = [], today = [], now = new Date() } = {}) {
-  const late = heldLate(items, person, now).length;
+  const late = SHOW_LATE ? heldLate(items, person, now).length : 0;
   const parts = [late ? `${late} באיחור` : null, today.length ? `${today.length} להיום` : null].filter(Boolean);
   return parts.length ? `הבוקר שלך: ${parts.join(', ')}` : 'תקציר בוקר';
 }

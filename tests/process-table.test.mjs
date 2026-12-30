@@ -6,6 +6,11 @@ import {
   DOMAINS, STEPS, processTable, clientRow, lateWords, latestBy, filterRows, sentQuotes, STATE_WORDS, domainRows,
   AUTO_NOTE, markHistory, previousMark, contractCounts,
 } from '../app/process-table.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const NOW = new Date('2026-10-20T10:00:00+03:00'); // a Tuesday
 const id = (n) => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -36,7 +41,7 @@ test('a client signed yesterday is not late, and its targets are counted in busi
   assert.equal(r.steps['char.done'].stateText, 'לא סומן');
 });
 
-test('late is written in words: "עברו N ימי עבודה"', () => {
+test('late is written in words: "עברו N ימי עבודה"', { skip: LATE_SKIP }, () => {
   assert.equal(lateWords(0), '');
   assert.equal(lateWords(1), 'עבר יום עבודה אחד');
   assert.equal(lateWords(5), 'עברו 5 ימי עבודה');
@@ -206,7 +211,7 @@ test('no price, amount or login in the answer', () => {
   assert.doesNotMatch(JSON.stringify(q), /agorot|500000/);
 });
 
-test('only active and ending clients, the late ones first, and the domain tab', () => {
+test('only active and ending clients, the late ones first, and the domain tab', { skip: LATE_SKIP }, () => {
   const out = processTable({ clients: [client(11), client(12, { deal_at: '2026-09-01T09:00:00+03:00' }), client(13, { status: 'ended' }), client(14, { archived_at: '2026-10-01' })], checks: {} }, NOW);
   assert.equal(out.rows.length, 2);
   assert.equal(out.rows[0].id, id(12));

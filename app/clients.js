@@ -71,6 +71,8 @@ import { renewalsDue } from './year-logic.js'; // Lior's renewals line (the owne
 import { controlTopics, unseenTopics, topicsRecord, recordText, topicLabel, ageText } from './control-topics.js';
 import { loadDeals } from './deal-data.js';
 import { fixTaskOf, fixNote, FIX_ITEM_LABEL, lateItems, countsLate, lateKey } from './late-chain.js';
+// Lateness hidden (the owner, 30.12.2026): no "באיחור" tab, group, count, column or red; a passed deadline is "היום".
+import { SHOW_LATE } from './late-view.js';
 // The shared look (docs/ops.md, section 50): icon squares, the counted line, the empty state.
 import { headIcon, sectionHead, emptyState, countedLine, dateLeaf, leafRow, cardMark, iconSquare } from './kit.js';
 import { mountTabs } from './page-tabs.js';
@@ -130,7 +132,7 @@ function syncProfile() {
 // "המשימות שלי" and its "באיחור" tab are one panel (the list alone, with the late items only).
 const onMine = () => view === 'mine' || view === 'late';
 // The view an address asks for, and the address of a view.
-const viewOfHash = () => { const v = location.hash.slice(1); return v === 'team' ? 'mine' : v; };
+const viewOfHash = () => { const v = location.hash.slice(1); return v === 'team' || (!SHOW_LATE && v === 'late') ? 'mine' : v; };
 const hashOfView = (v) => (v === 'mine' && managing ? 'team' : v);
 // A tab of the manager profile is not offered in the personal one.
 const managerTab = (t) => personal && managerTabs({ me, scope, error: viewerError }).includes(t);
@@ -540,7 +542,7 @@ const mineTabs = mountTabs({
 
 // The counts on top of "המשימות שלי" (8.12.2026): the numbers of the list's own groups, as their
 // headings say them; a tap goes to that group (and "באיחור" to its tab, where the person has it).
-const COUNTS = [['urgent', 'דחוף'], ['overdue', 'באיחור'], ['today', 'היום'], ['week', 'השבוע'], ['client', 'מחכה ללקוח']];
+const COUNTS = [['urgent', 'דחוף'], ['overdue', 'באיחור'], ['today', 'היום'], ['week', 'השבוע'], ['client', 'מחכה ללקוח']].filter(([k]) => SHOW_LATE || k !== 'overdue');
 function paintCounts(counts, { lateTab = false } = {}) {
   const box = $('mine-count');
   const shown = counts ? COUNTS.filter(([k]) => k !== 'urgent' || counts[k]) : [];
@@ -601,7 +603,8 @@ function workOf(person) {
     const client = clients.find((c) => c.id === t.client_id);
     if (!client || !live(client)) continue;
     const dueAt = t.due_on ? endOfDayIL(dayFromKeyIL(t.due_on)) : null;
-    const status = dueAt && dueAt < now ? 'overdue' : dueAt && t.due_on === dayIso(now) ? 'today' : 'open';
+    // Lateness hidden: a task whose day passed is of today, it still has to be done.
+    const status = dueAt && dueAt < now ? (SHOW_LATE ? 'overdue' : 'today') : dueAt && t.due_on === dayIso(now) ? 'today' : 'open';
     groups.set(`task:${t.id}`, { key: `task:${t.id}`, client, task: t, status, dueAt, urgent: isUrgentTask(t), escalation: isEscalation(t), entries: [{ client, task: t }] });
   }
   // What is late is one answer for every screen (app/late-chain.js; docs/ops.md, section
@@ -1278,7 +1281,7 @@ function whenWords(g, now = new Date()) {
   if (g.status === 'overdue' && g.dueAt) return g.late ? `באיחור ${lateBy(g.dueAt, now)}` : g.turn ? 'מחכה לתשובת הלקוח' : g.send ? 'מחכה שהסרטונים יישלחו ללקוח' : 'היעד עבר';
   if (g.status === 'client') return 'ממתין ללקוח';
   if (!g.dueAt) return g.urgent ? 'עכשיו' : '';
-  const w = formatWhen(g.dueAt, now);
+  const w = formatWhen(shownDue(g, now), now);
   return /^(היום|מחר)$/.test(w) ? w : /^(היום|מחר) /.test(w) ? w.replace(' ', ' עד ') : `עד ${w}`;
 }
 
@@ -1287,9 +1290,11 @@ function whenWords(g, now = new Date()) {
 // as late, amber when the deadline passed and it is not this person's lateness; today navy,
 // tomorrow blue, later purple), or the icon of its kind when it has no deadline. The leaf is
 // drawn from data (app/kit.js leafMark), so the words of the card are what they were.
+// Lateness hidden (app/late-off.js): a deadline that passed is shown as today's (its leaf and its words).
+const shownDue = (g, now = new Date()) => (!SHOW_LATE && g.dueAt && g.dueAt < now ? endOfDayIL(now) : g.dueAt);
 function markOf(g, now = new Date()) {
   if (g.dueAt && g.status !== 'client') {
-    return cardMark(leafFar(g.dueAt, now, { late: !!g.late }));
+    return cardMark(leafFar(shownDue(g, now), now, { late: !!g.late }));
   }
   return cardMark(null, ...(g.status === 'client' ? ['hourglass', 'orange'] : g.urgent ? ['bolt', 'pink'] : g.escalation ? ['flag', 'pink'] : g.task ? ['check-circle', 'navy'] : ['list', 'navy']));
 }
@@ -1744,7 +1749,7 @@ new MutationObserver(() => dressCards()).observe($('app'), { childList: true, su
 // reminders and the owners' table), and each counted line that sits in "באיחור" (a line
 // is one thing to do, so it counts once, whatever its own number).
 const flowOfMe = (now = new Date()) => (me && !viewerError ? once('flow', () => joinDecisions(flowLines({ viewer: { me, scope, error: viewerError }, clients, checks, stateOf, tasks, reviews, extra: flowExtra, now }))) : []);
-const hasLateTab = () => !!me && !viewerError && !managing && !deskNoMine();
+const hasLateTab = () => SHOW_LATE && !!me && !viewerError && !managing && !deskNoMine();
 function lateOfMe(flow = flowOfMe()) {
   const lines = flow.filter((f) => f.bucket === 'overdue');
   const items = lateState().items(me);
@@ -2041,7 +2046,7 @@ function personSummary(person, now = new Date()) {
   if (pass) sections.unshift(['מעבר חובה של יום חמישי', [pass], () => `סיכום מצב לכל הלקוחות: סוכמו ${pass.done} מתוך ${pass.total}`]);
   const head = `בוקר טוב ${name},`;
   if (!sections.length) {
-    return [head, 'אין לך היום תהליכים באיחור, להיום או למחר. יום טוב.', `הרשימה המלאה: ${listUrl()}`].join('\n');
+    return [head, SHOW_LATE ? 'אין לך היום תהליכים באיחור, להיום או למחר. יום טוב.' : 'אין לך תהליכים להיום או למחר. יום טוב.', `הרשימה המלאה: ${listUrl()}`].join('\n');
   }
   let cut = 0;
   const body = sections.flatMap(([title, list, fmt]) => {
@@ -2064,7 +2069,7 @@ function teamSummary(now = new Date()) {
   for (const p of STAFF_PEOPLE()) {
     const w = workFor(p.key);
     const urgent = w.filter((g) => g.urgent).length;
-    lines.push(`${p.name}: ${urgent ? `דחוף ${urgent} · ` : ''}באיחור ${w.filter((g) => g.late).length} · להיום ${w.filter((g) => bucketFor(g, now) === 'today').length}`);
+    lines.push(`${p.name}: ${urgent ? `דחוף ${urgent} · ` : ''}${SHOW_LATE ? `באיחור ${w.filter((g) => g.late).length} · ` : ''}להיום ${w.filter((g) => bucketFor(g, now) === 'today').length}`);
   }
   const esc = openEscalations();
   if (esc.length) {
@@ -2119,7 +2124,7 @@ function notifyRow() {
   if (st === 'none') return null;
   if (st === 'blocked') return h('p', { class: 'notify-row muted' }, 'ההתראות חסומות בדפדפן. אפשר לאפשר אותן בהגדרות האתר.');
   if (st === 'on') {
-    return h('p', { class: 'notify-row' }, 'התראות על איחורים ועל לקוח שלא ענה פעילות בדפדפן הזה. ',
+    return h('p', { class: 'notify-row' }, SHOW_LATE ? 'התראות על איחורים ועל לקוח שלא ענה פעילות בדפדפן הזה. ' : 'התראות על לקוח שלא ענה פעילות בדפדפן הזה. ',
       h('button', { type: 'button', class: 'btn-text', onclick: () => { store.set('notify', 'off'); renderMine(); } }, 'כיבוי'));
   }
   return h('div', { class: 'notify-row' },
@@ -2131,7 +2136,7 @@ function notifyRow() {
         if (p === 'granted') store.set('notify', 'on');
         renderMine();
       },
-    }, 'התראה כשמשהו שלי נכנס לאיחור או כשלקוח לא ענה'),
+    }, SHOW_LATE ? 'התראה כשמשהו שלי נכנס לאיחור או כשלקוח לא ענה' : 'התראה כשלקוח לא ענה'),
     h('span', { class: 'hint' }, 'עובד רק כשהעמוד פתוח בדפדפן, גם בלשונית ברקע.'));
 }
 
@@ -2185,7 +2190,7 @@ const procAlertKey = (c) => `${c.client.id}:${c.proc.id}`;
 let lastLate = null;
 function checkLate() {
   if (!me || !isStaff(me) || !clients.length) return;
-  const late = workFor(me).filter((g) => !g.task && g.status === 'overdue');
+  const late = SHOW_LATE ? workFor(me).filter((g) => !g.task && g.status === 'overdue') : [];
   const prev = lastLate;
   lastLate = new Set(late.map((g) => g.key));
   if (!prev || notifyState() !== 'on') return;
@@ -2255,7 +2260,9 @@ setInterval(clockTick, 1000);
 // My bar has only my clocks; the owner hears the team's only while looking at them.
 function clocksRanOut(list) {
   if (!me && !(view === 'mine' && !document.hidden)) return;
-  const rows = clockRows(list);
+  // Lateness hidden: a clock of ours that ran out is not announced; "the client did not answer: call" still is.
+  const rows = clockRows(list).filter((r) => SHOW_LATE || r.kind === 'answer');
+  if (!rows.length) return;
   const toasted = !me || notifyState() !== 'on' ? [] : rows.filter((r) => {
     const t = ranOutText(r);
     const keys = r.clocks.map((c) => (c.kind === 'answer' ? c.id : procAlertKey(c)));
@@ -2354,7 +2361,7 @@ function renderClients() {
   $('view-clients').classList.toggle('is-own', own); // no progress column in a person's own list (app/styles/clients-compact.css)
   if (!own && scope === 'office') askLogins();
   const noLogins = (c) => (c.status === 'active' || c.status === 'ending') && withLogins && !withLogins.has(c.id);
-  const FILTERS = [['active', 'פעילים'], ['late', 'עם איחור'], ['client', 'ממתין ללקוח'],
+  const FILTERS = [['active', 'פעילים'], ...(SHOW_LATE ? [['late', 'עם איחור']] : []), ['client', 'ממתין ללקוח'],
     ...(withLogins ? [['nologins', `בלי גישות (${clients.filter(noLogins).length})`]] : []),
     ['ending', 'מסיימים'], ['ended', 'הסתיימו'], ['cancelled', 'בוטלו']];
   fill($('client-filters'), own && listsAllClients(me) ? h('p', { class: 'muted mine-hint' }, 'כל הלקוחות הפעילים. בכרטיס הלקוח, ב״גישות לרשתות״, נמצאות הסיסמאות.') : own ? h('p', { class: 'muted mine-hint' }, 'לקוחות שיש לך בהם עבודה פתוחה או מתוכננת, או שהעריכה שלהם אצלך.')
@@ -2573,7 +2580,7 @@ const workRows = (rows) => rows.map((x) => ({ key: x.p.key, late: x.late, urgent
 const topicsNow = (now = new Date(), rows = personRows()) => controlTopics({ clients, checks, stateOf, tasks, deals, unsigned: flowExtra.unsigned || null, work: workRows(rows), now });
 
 // The rest of a topic that the control already lists in full, lower on the page.
-const TOPIC_MORE = { tasks: ['ctl-late', 'לכל האיחורים'], staff: ['ctl-people', 'לטבלה של כל הצוות'], back: ['ctl-wait', 'לרשימה המלאה, עם התקשרות'] };
+const TOPIC_MORE = { ...(SHOW_LATE ? { tasks: ['ctl-late', 'לכל האיחורים'] } : {}), staff: ['ctl-people', 'לטבלה של כל הצוות'], back: ['ctl-wait', 'לרשימה המלאה, עם התקשרות'] };
 const lateWord = (t, x) => (t.key === 'staff' || x.recheck ? null : ['approvals', 'signatures', 'back'].includes(t.key) ? 'יותר מיומיים' : 'באיחור');
 function jumpTo(id) {
   const el = $(id);
@@ -2746,7 +2753,7 @@ function controlLists(now) {
     c,
     lateProcs: lateProcsOf(c),
     lateTasks: tasks.filter((t) => t.client_id === c.id && t.due_on && t.due_on < dayIso(now)),
-  })).filter((x) => x.lateProcs.length || x.lateTasks.length);
+  })).filter((x) => SHOW_LATE && (x.lateProcs.length || x.lateTasks.length));
   const today = dayIso(now);
   const waiting = clients.filter(live).flatMap((c) => waitingProcsOf(c).map((x) => ({ c, x })))
     .sort((a, b) => (recheckDue(b.x.wait, today) - recheckDue(a.x.wait, today)) || (new Date(a.x.wait?.at || 0) - new Date(b.x.wait?.at || 0)));
@@ -2766,7 +2773,7 @@ function openNotes(r) {
     h('label', { for: `note-c-${i}` }, `${c.name}: למה תקוע ומה הצעד הבא`),
     h('input', { class: 'input', id: `note-c-${i}`, 'data-client': c.id, value: notes.clients[c.id] || '', autocomplete: 'off', maxlength: 300 }),
     h('a', { class: 'btn-text', href: clientUrl(c.id, '#tasks'), target: '_blank', rel: 'noopener' }, 'פתיחת משימה בכרטיס')))
-    : h('p', { class: 'muted' }, 'אין היום לקוחות באיחור או ממתינים ללקוח.'));
+    : h('p', { class: 'muted' }, SHOW_LATE ? 'אין היום לקוחות באיחור או ממתינים ללקוח.' : 'אין היום לקוחות שממתינים ללקוח.'));
   $('notes-general').value = notes.general;
   notesDlg.showModal();
   (notesDlg.querySelector('.note-field input') || $('notes-general')).focus();
@@ -2981,7 +2988,7 @@ function systemFacts(c) {
   return [
     `שלב: ${phaseTitle(c) || '—'}`,
     next ? ` · הצעד הבא: ${procLabel(next.proc)}${next.waiting ? ' (ממתין ללקוח)' : ` (${namesOf(next.owners)})`}` : '',
-    s.overdue ? ` · ${s.overdue} תהליכים באיחור` : '',
+    s.overdue && SHOW_LATE ? ` · ${s.overdue} תהליכים באיחור` : '',
     s.waitingOnClient ? ` · ממתין ללקוח: ${s.waitingOnClient}` : '',
     open ? ` · ${open} משימות פתוחות` : '',
   ].join('');
@@ -3152,7 +3159,7 @@ function integrity(now) {
     idle: open.map((c) => ({ c, at: lastActivity(c) })).filter((x) => x.at && businessDaysBetween(x.at, now) >= 5).sort((a, b) => a.at - b.at),
     noDue: withClient(tasks.filter((t) => !t.due_on)),
     missing: open.map((c) => ({ c, fields: missingKeyFields(c) })).filter((x) => x.fields.length),
-    late: open.flatMap((c) => stateOf(c).states.filter((x) => x.status === 'overdue' && businessDaysBetween(x.dueAt, now) > 2).map((x) => ({ c, x })))
+    late: open.flatMap((c) => stateOf(c).states.filter((x) => SHOW_LATE && x.status === 'overdue' && businessDaysBetween(x.dueAt, now) > 2).map((x) => ({ c, x })))
       .sort((a, b) => a.x.dueAt - b.x.dueAt),
   };
 }
@@ -3201,7 +3208,7 @@ function contactLinks(c) {
     h('a', { class: 'btn-text', href: whatsappLink(c.phone, ''), target: '_blank', rel: 'noopener' }, 'WhatsApp'));
 }
 
-const PERSON_COLS = ['עובד', 'דחוף', 'באיחור', 'להיום', 'פתוחים', 'ממתין ללקוח', 'לקוחות עם איחור'];
+const PERSON_COLS = ['עובד', 'דחוף', 'באיחור', 'להיום', 'פתוחים', 'ממתין ללקוח', 'לקוחות עם איחור'].filter((t) => SHOW_LATE || !/איחור/.test(t));
 function personRows() {
   return STAFF_PEOPLE().map((p) => {
     const w = workFor(p.key);
@@ -3217,11 +3224,11 @@ function personRow(r) {
   return h('tr', {},
     h('td', { 'data-label': 'עובד' }, personChip(r.p.key), h('small', { class: 'by' }, r.p.role)),
     h('td', { 'data-label': 'דחוף', class: r.urgent ? 'late num' : 'num' }, String(r.urgent)),
-    h('td', { 'data-label': 'באיחור', class: r.late ? 'late num' : 'num' }, String(r.late)),
+    SHOW_LATE ? h('td', { 'data-label': 'באיחור', class: r.late ? 'late num' : 'num' }, String(r.late)) : null,
     h('td', { 'data-label': 'להיום', class: 'num' }, String(r.today)),
     h('td', { 'data-label': 'פתוחים', class: 'num' }, String(r.open)),
     h('td', { 'data-label': 'ממתין ללקוח', class: 'num' }, String(r.waiting)),
-    h('td', { 'data-label': 'לקוחות עם איחור', class: 'client' }, r.clients.join(', ') || '—'),
+    SHOW_LATE ? h('td', { 'data-label': 'לקוחות עם איחור', class: 'client' }, r.clients.join(', ') || '—') : null,
     h('td', { class: 'acts-cell' }, h('div', { class: 'row-acts' },
       h('button', {
         // Someone else's list is the manager profile's (#team). From the daily control of
@@ -3259,7 +3266,7 @@ function renderControl() {
       ['ctl-esc', 'חריגות', openEscalations().length],
       ['rv-h', 'הבקרה של היום', null],
       ['ctl-people', 'לפי עובד', null],
-      ['ctl-late', 'באיחור', stuck.length],
+      SHOW_LATE ? ['ctl-late', 'באיחור', stuck.length] : null,
       ['ctl-wait', 'ממתין ללקוח', byClient.size],
       ['ctl-status', 'סיכום מצב שבועי', sw ? `${sw.done}/${sw.total}` : null],
       ['ctl-editors', 'עומס עורכים', null],
@@ -3277,8 +3284,8 @@ function renderControl() {
       h('tbody', { class: 'editors-group' },
         h('tr', { class: 'group-row' }, h('th', { scope: 'colgroup', colspan: String(PERSON_COLS.length + 1) }, 'עורכים')),
         ...rows.filter((r) => r.p.editor).map(personRow)))),
-    h('h2', { class: 'wgroup-h', id: 'ctl-late', tabindex: '-1' }, 'באיחור אצלנו', h('span', { class: 'n' }, String(stuck.length))),
-    stuck.length
+    !SHOW_LATE ? null : h('h2', { class: 'wgroup-h', id: 'ctl-late', tabindex: '-1' }, 'באיחור אצלנו', h('span', { class: 'n' }, String(stuck.length))),
+    !SHOW_LATE ? null : stuck.length
       // A card per client; each late process a soft row inside it, its deadline a hot pill (section 61).
       ? capList(h('ul', { class: 'stuck ctl-cards' }, ...stuck.map(({ c, lateProcs, lateTasks }) => h('li', { class: 'k-pc k-pc-late' },
         h('div', { class: 'ctl-card-h' }, iconSquare('alert', 'pink'), h('a', { href: clientUrl(c.id), class: 'wclient' }, clientLabel(c))),
@@ -3359,7 +3366,7 @@ function weeklyCalls(log, days, now) {
 
 // Editing jobs an editor holds now, against the cap (null for anyone else).
 const editorLoad = (key) => (EDITORS.includes(key) ? editingJobs().filter((j) => j.editor === key && inLoad(j)).length : null);
-const TEAM_COLS = ['עובד', 'פתוחים', 'באיחור', 'להשבוע', 'בזמן', 'זמן חציוני מול נורמה', 'עומס עריכה', 'החזרות לתיקון', 'לא רלוונטי', 'שינויי מועד'];
+const TEAM_COLS = ['עובד', 'פתוחים', 'באיחור', 'להשבוע', 'בזמן', 'זמן חציוני מול נורמה', 'עומס עריכה', 'החזרות לתיקון', 'לא רלוונטי', 'שינויי מועד'].filter((t) => SHOW_LATE || t !== 'באיחור');
 
 async function renderPerformance() {
   const box = $('performance');
@@ -3422,7 +3429,7 @@ async function renderPerformance() {
   const personRow = (r) => h('tr', {},
     h('td', { 'data-label': 'עובד' }, personChip(r.key)),
     h('td', { 'data-label': 'פתוחים', class: 'num' }, String(r.open)),
-    h('td', { 'data-label': 'באיחור', class: r.late ? 'late num' : 'num' }, String(r.late)),
+    SHOW_LATE ? h('td', { 'data-label': 'באיחור', class: r.late ? 'late num' : 'num' }, String(r.late)) : null,
     h('td', { 'data-label': 'להשבוע', class: 'num' }, String(r.week)),
     h('td', { 'data-label': 'בזמן', class: 'client' }, onTimeCell(r.done, r.onTime)),
     h('td', { 'data-label': 'זמן חציוני מול נורמה' }, r.median === null ? '—' : `${officeMinutes(r.median)}${r.norm ? ` · נורמה ${officeMinutes(r.norm)}` : ''}`),

@@ -32,6 +32,11 @@ import { dateIL, partsIL } from '../app/tz.js';
 import { stationOf } from '../app/messages-logic.js';
 import { intakeItems } from '../app/landing-logic.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -119,7 +124,7 @@ test('5ב opens for Irit when the characterization ends, with 30 office minutes;
   assert.equal(proc(w, c, 'p05b', IL(2026, 10, 5, 14)).complete, true);
 });
 
-test('each new step rings Irit when it opens, and from its deadline it is on the ladder of every late item', () => {
+test('each new step rings Irit when it opens, and from its deadline it is on the ladder of every late item', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   assert.ok(RULES.some((r) => r.id === 'clientLink'));
   const open = of(due(w, IL(2026, 10, 5, 12, 0)), 'clientLink');
@@ -250,7 +255,7 @@ test('a client of the old version that is still working through the step gets it
 });
 
 // ── FIX 6: a review has its own clock ───────────────────────────────────────
-test('the review of the 9 graphics is on nobody\'s list before they arrive; then it is Ofir\'s, ten minutes on his fast ladder, and Irit\'s sending has two office hours from his approval (version 9)', () => {
+test('the review of the 9 graphics is on nobody\'s list before they arrive; then it is Ofir\'s, ten minutes on his fast ladder, and Irit\'s sending has two office hours from his approval (version 9)', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   const p7 = () => PROCESSES.find((p) => p.id === 'p07');
   assert.deepEqual(stagesOf(p7().due), [{ key: 'p07.made', fast: 'review', qa: 'p07' }, { key: 'p07.ofir', minutes: 120, office: true }]);
@@ -305,7 +310,7 @@ test('the rest of the graphics (23): Ilai by the business day, then Ofir\'s ten 
   assert.deepEqual([p25.start, p25.due], [{ from: 'p24' }, { from: 'p24', hours: 1 }]);
 });
 
-test('"the end of a business day" is 18:00 everywhere (13:00 on erev chag): the deadline shown is the moment lateness starts', () => {
+test('"the end of a business day" is 18:00 everywhere (13:00 on erev chag): the deadline shown is the moment lateness starts', { skip: LATE_SKIP }, () => {
   assert.equal(hhmm(addBusinessDays(IL(2026, 10, 5, 10), 1)), '6.10 18:00');
   assert.equal(hhmm(addBusinessDays(IL(2026, 10, 8, 10), 1)), '11.10 18:00'); // Thursday: Sunday
   assert.equal(hhmm(addBusinessDays(IL(2026, 9, 17, 10), 1)), '20.9 13:00'); // erev Yom Kippur
@@ -381,7 +386,7 @@ test('Irit gets ONE counted line for all the clients, a line in her morning dige
 });
 
 // ── FIX 8: the shoot day has a date ─────────────────────────────────────────
-test('process 11 cannot be closed without a shoot date: it stays on Irit\'s list with the detail to set, and is a late item like any other', () => {
+test('process 11 cannot be closed without a shoot date: it stays on Irit\'s list with the detail to set, and is a late item like any other', { skip: LATE_SKIP }, () => {
   // v13 (9.11.2026): 11 is one line without a tick, "לקבוע יום צילום" (p11.date, `auto`), closed by the date itself;
   // the approvals and "in everyone's calendar" left. It is counted from the signature (p01.signed).
   const w = world();

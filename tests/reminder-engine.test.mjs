@@ -13,6 +13,11 @@ import { importKeys } from '../app/client-open.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { returnNote, returnKey, fixedKey } from '../app/office-marks.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -71,7 +76,7 @@ test('every rule has an id, the matrix row it implements, and valid steps', () =
 
 // Stage 3, part 2 merged three branches that each rang some of the same events
 // (a return for fixes, the final versions to Ilai, Ofir's clock): one rule each.
-test('one ring per editing event: the return, the fixes back with Ofir, the final versions and Ilai\'s "קיבלתי"', () => {
+test('one ring per editing event: the return, the fixes back with Ofir, the final versions and Ilai\'s "קיבלתי"', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { editor: 'nadia', shoot_at: IL(2026, 10, 15, 11).toISOString() });
   importTo(w, c, 'post');
@@ -122,7 +127,7 @@ test('office time helpers: 30 office minutes before a morning deadline start the
   assert.equal(hhmm(officeMinutesBefore(IL(2026, 9, 22, 9, 15), 30)), '20.9 12:45');
 });
 
-test('new deal (1–3): Irit at once, at 5 minutes (the meeting date; v13: no group, no contract ring), Lior after 30 office minutes, the owner after an hour', () => {
+test('new deal (1–3): Irit at once, at 5 minutes (the meeting date; v13: no group, no contract ring), Lior after 30 office minutes, the owner after an hour', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'פיצה', deal_at: IL(2026, 10, 5, 10).toISOString() });
   const now = one(due(w, IL(2026, 10, 5, 10)), 'deal', 'now', 'irit');
@@ -229,7 +234,7 @@ test('"the meeting ended" starts the clocks of 6–10: one message each, and 30 
 });
 
 // Process 6 is Ofir's since 28.10.2026 (the owner; it was Ilai's).
-test('access received: Ofir at once (30 minutes); Lior after 30 office minutes; stops when checked', () => {
+test('access received: Ofir at once (30 minutes); Lior after 30 office minutes; stops when checked', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { char_at: IL(2026, 10, 6, 10).toISOString() });
   importTo(w, c, 'char');
@@ -247,7 +252,7 @@ test('access received: Ofir at once (30 minutes); Lior after 30 office minutes; 
   none(due(w, IL(2026, 10, 8, 9)), 'access');
 });
 
-test('broken access: Lior at once and after two office hours; the owner after a business day', () => {
+test('broken access: Lior at once and after two office hours; the owner after a business day', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'מספרה' });
   importTo(w, c, 'content');
@@ -262,7 +267,7 @@ test('broken access: Lior at once and after two office hours; the owner after a 
   none(due(w, IL(2026, 10, 7, 16)), 'broken');
 });
 
-test('broken access: editing the row while it is still broken does not start the ladder again or delay the owner', () => {
+test('broken access: editing the row while it is still broken does not start the ladder again or delay the owner', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'מספרה' });
   importTo(w, c, 'content');
@@ -279,7 +284,7 @@ test('broken access: editing the row while it is still broken does not start the
   assert.ok(candidates(buildEnv({ ...w, now: IL(2026, 10, 7, 16) })).some((r) => r.key === first.key));
 });
 
-test('9 graphics ready: Ofir alone is rung to check them (protocol v9); Irit is rung the moment he approved, with her own two office hours; waiting on the client or sending stops it', () => {
+test('9 graphics ready: Ofir alone is rung to check them (protocol v9); Irit is rung the moment he approved, with her own two office hours; waiting on the client or sending stops it', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w);
   importTo(w, c, 'char');
@@ -322,7 +327,7 @@ test('the client did not answer (7, 23, 26): no ring to call any more', () => {
   none(due(w2, IL(2026, 10, 7, 11, 5)), 'answer');
 });
 
-test('setting the shoot day (11, v6): right after the group opens; Irit in the app, her digest, 16:00 on the due day; late to Ofir and Lior', () => {
+test('setting the shoot day (11, v6): right after the group opens; Irit in the app, her digest, 16:00 on the due day; late to Ofir and Lior', { skip: LATE_SKIP }, () => {
   const w = world();
   // The group opened Sunday 4.10 at 11:00: the shoot day is due by the end of Monday 5.10 (before the meeting).
   const c = client(w, { deal_at: IL(2026, 10, 4, 10, 50).toISOString(), char_at: IL(2026, 10, 8, 10).toISOString() });
@@ -503,7 +508,7 @@ test('editing since protocol v11: two business days; day 2 is the last, with its
   none(due(w, IL(2026, 10, 21, 15)), 'editing', 'day3pm');
 });
 
-test('ready for QA (24→25): Ofir at once and after 40 office minutes, paused while he is in a characterization; Lior after an hour', () => {
+test('ready for QA (24→25): Ofir at once and after 40 office minutes, paused while he is in a characterization; Lior after an hour', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { shoot_at: IL(2026, 10, 15, 11).toISOString(), editor: 'yariv' });
   importTo(w, c, 'post');
@@ -577,7 +582,7 @@ test('weekly call (31) left the protocol in v12: no digest, no Thursday ring, no
   none(due(w, IL(2026, 10, 8, 10)), 'callFollowup');
 });
 
-test('daily messages, daily control (32) and the clients review (33)', () => {
+test('daily messages, daily control (32) and the clients review (33)', { skip: LATE_SKIP }, () => {
   const w = world();
   const a = client(w, { name: 'א' });
   const b = client(w, { name: 'ב' });
@@ -611,7 +616,7 @@ test('daily messages, daily control (32) and the clients review (33)', () => {
 
 // The Thursday summaries are part of the pass (33): Irit's since 26.10.2026 (Ofir's until then),
 // and nobody else's (Lior's list and the owner's board had them).
-test('Thursday summaries: 09:00 Irit, 13:00 her target (quiet, late); nobody else is told', () => {
+test('Thursday summaries: 09:00 Irit, 13:00 her target (quiet, late); nobody else is told', { skip: LATE_SKIP }, () => {
   const w = world();
   const a = client(w);
   importTo(w, a, 'ongoing');
@@ -698,7 +703,7 @@ test('decision 8: on Lior\'s shoot day his exceptions go to Ofir', () => {
   assert.equal(buildEnv({ ...w2, now: IL(2026, 10, 15, 12) }).liorShoot.active, false);
 });
 
-test('exception to Lior (not urgent): his list at once, the owner\'s screen after a business day', () => {
+test('exception to Lior (not urgent): his list at once, the owner\'s screen after a business day', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w);
   importTo(w, c, 'ongoing');
@@ -709,7 +714,7 @@ test('exception to Lior (not urgent): his list at once, the owner\'s screen afte
   one(due(w, IL(2026, 10, 6, 10)), 'exception', 'board', 'owner');
 });
 
-test('ordinary task: quiet when created, the morning it is due; a day late: Ofir and Lior (quiet), and the ladder of a late item for its owner and whoever opened it', () => {
+test('ordinary task: quiet when created, the morning it is due; a day late: Ofir and Lior (quiet), and the ladder of a late item for its owner and whoever opened it', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'משימות' });
   importTo(w, c, 'ongoing');
@@ -763,7 +768,7 @@ test('staff not connected to notifications: Irit\'s morning digest', () => {
   none(due(w, IL(2026, 10, 5, 8, 30)), 'unconnected');
 });
 
-test('lateness (3.10.2026; since 5.11.2026 on Lior screen only): every late item listed once per deadline, nothing sent, no per-item board line', () => {
+test('lateness (3.10.2026; since 5.11.2026 on Lior screen only): every late item listed once per deadline, nothing sent, no per-item board line', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { char_at: IL(2026, 10, 6, 10).toISOString() });
   importTo(w, c, 'char');
@@ -917,7 +922,7 @@ test('client notes by day 4 (Irit), campaign the next business day and Tuesday\'
   none(due(w2, IL(2026, 10, 7, 12)), 'callFollowup');
 });
 
-test('ending (35): Lior\'s digest the day before, a ring on the last day; late closing reaches Ofir and Lior', () => {
+test('ending (35): Lior\'s digest the day before, a ring on the last day; late closing reaches Ofir and Lior', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { status: 'ending', contract_end: '2026-10-15' });
   importTo(w, c, 'ongoing');
@@ -926,7 +931,7 @@ test('ending (35): Lior\'s digest the day before, a ring on the last day; late c
   assert.ok(pick(onScreen(w, IL(2026, 10, 18, 9, 16)), 'late', 'lior').some((r) => r.key.includes(':p35@'))); // Sunday: 15 office minutes after the end of Thursday; Lior's screen (5.11.2026)
 });
 
-test('"אין מי שייצא לאפיון" rings for Lior; Ilai\'s late graphics go to Lior\'s list', () => {
+test('"אין מי שייצא לאפיון" rings for Lior; Ilai\'s late graphics go to Lior\'s list', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { char_at: IL(2026, 10, 6, 10).toISOString() });
   importTo(w, c, 'char');

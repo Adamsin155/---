@@ -26,6 +26,8 @@ import { fastCaseOf, ladderWords } from './fast-ladder.js';
 // The look of the cards (docs/ops.md, sections 50 and 54): an icon square per kind of card,
 // a filled navy button for the card's one action, a quiet line for why it is locked.
 import { iconSquare, icon, leadIcon } from './kit.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-view.js';
 const LANDING_WORDS = 'בקליטה, בלי שעון'; // as LANDING_WORDS in app/mine-flow.js
 
 const ganttUrl = (id) => `gantt.html?id=${encodeURIComponent(id)}`;
@@ -193,7 +195,7 @@ const check = (ctx, c, key, label, idp) => {
     h('span', { class: 'wlabel' }, label));
 };
 // Until when, as a pill (hot once it passed; docs/ops.md, section 61). The " · " stays in the text and is not drawn.
-const until = (d, now = new Date()) => (d ? h('span', { class: `muted il-until${d < now ? ' late' : ''}` }, h('i', { class: 'k-sep' }, ' · '), `עד ${formatWhen(d, now)}`) : null);
+const until = (d, now = new Date()) => (d ? h('span', { class: `muted il-until${SHOW_LATE && d < now ? ' late' : ''}` }, h('i', { class: 'k-sep' }, ' · '), `עד ${formatWhen(d, now)}`) : null);
 
 function dayCard(x, ctx) {
   const c = x.client;

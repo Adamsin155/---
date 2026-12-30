@@ -478,7 +478,7 @@ function requestsBlock() {
     h('section', { 'aria-labelledby': 'open-h' }, headIcon(h('h3', { id: 'open-h' }, `בקשות בטיפול (${openReq.length})`), 'inbox', 'blue'),
       openReq.length ? h('ul', { class: 'pp-requests' }, ...openReq.map((t) => {
         const c = clientOf(t.client_id);
-        const late = t.due_on && t.due_on < dayKeyIL(now);
+        const late = SHOW_LATE && t.due_on && t.due_on < dayKeyIL(now);
         return h('li', { class: 'pp-request' },
           h('p', {}, h('a', { href: cardUrl(t.client_id, '#tasks') }, c ? clientLabel(c) : 'לקוח'), ` · ${clean(t.title)}`),
           h('p', { class: 'hint' }, [`אצל ${PEOPLE[t.owner]?.name || t.owner}`, t.due_on ? `עד ${formatDay(t.due_on)}` : null, late ? 'באיחור' : null, t.urgent ? 'דחוף' : null,

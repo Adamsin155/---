@@ -28,6 +28,11 @@ import { validateTask, needsBrief, NAG_BRIEF, briefLines } from '../app/staff-ta
 import { mayWrite } from '../scripts/protocol-writers.mjs';
 import { dateIL, partsIL } from '../app/tz.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -115,7 +120,7 @@ test('1. the pause is data, and the arithmetic: minutes are not counted inside a
   assert.equal(fastMsOutside(p, IL(2026, 10, 6, 9, 55), IL(2026, 10, 6, 12, 5)) / 6e4, 10);
 });
 
-test('1. graphics that arrive while Ofir is in a meeting: the ring goes out at T0, nothing is late until the meeting ended and ten minutes passed, and Lior is not told for the meeting\'s time', () => {
+test('1. graphics that arrive while Ofir is in a meeting: the ring goes out at T0, nothing is late until the meeting ended and ten minutes passed, and Lior is not told for the meeting\'s time', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   // Tuesday 6.10: Ofir characterizes another client 10:00–12:00 (he presses "האפיון הסתיים" at 11:20).
   const other = meeting(w, IL(2026, 10, 6, 10));
@@ -188,7 +193,7 @@ test('1. the clock of "עכשיו" during the meeting: paused, with what he will
 
 // ── 11. Ilai's 30-minute access check: his own ring at the deadline ───────────
 // Process 6 is Ofir's since 28.10.2026 (the owner; it was Ilai's): the same ladder, his.
-test('11. the access check (6): when its 30 minutes pass Ofir is rung himself, at the deadline, and Lior gets nothing new', () => {
+test('11. the access check (6): when its 30 minutes pass Ofir is rung himself, at the deadline, and Lior gets nothing new', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   for (const k of PROCESSES.find((p) => p.id === 'p06').items.map((i) => i.key)) delete w.checks[c.id][k];
   mark(w, c, 'p05.access', IL(2026, 10, 5, 12, 30)); // a real mark, not history
@@ -402,7 +407,7 @@ test('3. an approval that waits on the client: from the next day, a line in Irit
   assert.deepEqual(day(14), []);
 });
 
-test('3. several clients are one ring; a fix request, "ממתין ללקוח", landing and imported history are not a wait; the owners\' table says how many wait and the longest', () => {
+test('3. several clients are one ring; a fix request, "ממתין ללקוח", landing and imported history are not a wait; the owners\' table says how many wait and the longest', { skip: LATE_SKIP }, () => {
   const w = world();
   const { c: a } = sentGraphics(w, { name: 'אלפא' });       // graphics, sent Tuesday 6.10
   const { c: b } = sentVideos(w, { name: 'בטא' });          // videos, sent Wednesday 21.10
@@ -466,7 +471,7 @@ test('4. the five critical mistakes are five ticks of the editor\'s self-check a
   assert.equal(itemSince('p25.q.export'), 10);
 });
 
-test('4. existing clients: mid-editing the five are work that is never late; an editing already handed over, and videos already approved, are never asked', () => {
+test('4. existing clients: mid-editing the five are work that is never late; an editing already handed over, and videos already approved, are never asked', { skip: LATE_SKIP }, () => {
   // v14: the editor keeps two of the five (sound, exposure); the other three left (retired: 14).
   const FIVE22 = ['sound', 'exposure'].map((k) => `p22.self.${k}`);
   const FIVE25 = CRITICAL_MISTAKES.map(([k]) => `p25.q.${k}`);
@@ -513,7 +518,7 @@ test('4. existing clients: mid-editing the five are work that is never late; an 
 });
 
 // ── 5. The renewal's deadline, and a contract that ended ─────────────────────
-test('5. the renewal (34) is due 14 days after it opens; a client that started before keeps the later (the new one)', () => {
+test('5. the renewal (34) is due 14 days after it opens; a client that started before keeps the later (the new one)', { skip: LATE_SKIP }, () => {
   assert.equal(RENEWAL_DAYS, 14);
   const p34 = PROCESSES.find((p) => p.id === 'p34');
   assert.deepEqual([p34.start, p34.due], [{ from: 'contractEnd', days: -60 }, { from: 'contractEnd', days: -46, at: '18:00' }]);
@@ -543,7 +548,7 @@ test('5. the renewal (34) is due 14 days after it opens; a client that started b
   assert.equal(at(IL(2027, 1, 29, 9)).dueAt, null);
 });
 
-test('5. a contract that ended while the client is still active: Lior rings once that morning, and two actions wait on his list; nothing changes by itself', () => {
+test('5. a contract that ended while the client is still active: Lior rings once that morning, and two actions wait on his list; nothing changes by itself', { skip: LATE_SKIP }, () => {
   assert.deepEqual(CONTRACT_END, { who: 'lior', ringAt: '09:45', renewMonths: 12 });
   const w = world();
   const c = client(w, { name: 'מסתיים', contract_end: '2027-03-15', char_at: IL(2026, 3, 20, 10).toISOString(), shoot_at: IL(2026, 4, 1, 10).toISOString() });
@@ -797,7 +802,7 @@ test('10. "קראתי את התסריטים" left with the briefing in v15 (the 
 });
 
 // ── 12. Irit's own clock for sending the Gantt ──────────────────────────────
-test('12. sending the Gantt (29): Irit\'s 30 office minutes start when Ilai marks the Gantt full', () => {
+test('12. sending the Gantt (29): Irit\'s 30 office minutes start when Ilai marks the Gantt full', { skip: LATE_SKIP }, () => {
   const p29 = PROCESSES.find((p) => p.id === 'p29');
   // (v13: from the system's close of the scheduling, GANTT_READY; Ilai's p29.filled stays for clients marked before.)
   assert.deepEqual(p29.due, { from: 'p27', hours: 2, afterMark: [{ key: 'p29.filled', minutes: 30, office: true }, { key: GANTT_READY, minutes: 30, office: true }] });

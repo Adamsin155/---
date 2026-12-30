@@ -23,6 +23,8 @@ import { waPlan } from '../app/wa-logic.js';
 import { runTick } from '../supabase/functions/reminders/tick.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { EMPTY_DAY } from '../app/day-summary.js';
+// No lateness in the new system (30.12.2026): an empty end-of-day summary is not sent (app/late-view.js).
+import { SHOW_LATE } from '../app/late-view.js';
 import { NEW_FOR_ALL } from '../app/new-system.js';
 // The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
 // these checks of the new server behaviour wait for NEW_FOR_ALL.
@@ -296,7 +298,7 @@ test('it goes to the phone at 19:30 whatever went out before (there is no daily 
   // Its ring, once in the log, is in nobody's digest: the owners' end-of-day message has nothing to report.
   const rung = planDelivery({ reminders: ours(at18), now: IL(2026, 10, 6, 19, 0) }).map((r, i) => ({ ...r, id: i + 1, created_at: IL(2026, 10, 6, 19, 0).toISOString() }));
   const digests = planDigests({ env, log: rung, active: new Set(at18.map((r) => r.key)) });
-  assert.deepEqual(digests.map((d) => [d.person, d.lines]), [['owner', [EMPTY_DAY]]]);
+  assert.deepEqual(digests.map((d) => [d.person, d.lines]), SHOW_LATE ? [['owner', [EMPTY_DAY]]] : []);
   const morningEnv = buildEnv({ ...old, now: IL(2026, 10, 7, 8, 30) });
   const morning = planDigests({ env: morningEnv, log: rung, active: new Set() });
   assert.deepEqual(morning.filter((d) => d.key && d.person === 'nadia'), []);

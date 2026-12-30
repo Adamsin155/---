@@ -7,6 +7,11 @@ import { MORNING, NAG_FOLDED, daysWords, morningLines, morningTitle, toldInMorni
 import { NAG_AT, NAG_WORDS } from '../app/reminder-rules.js';
 import { LATE_LADDER } from '../app/late-chain.js';
 import { dateIL } from '../app/tz.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 // Wednesday 30.12.2026, 08:30.
@@ -29,7 +34,7 @@ test('days in words', () => {
   assert.deepEqual([0, 1, 2, 5].map(daysWords), ['מהיום', 'עבר יום עבודה אחד', 'עברו 2 ימי עבודה', 'עברו 5 ימי עבודה']);
 });
 
-test('her own: what is late, then what is for today; the title says the numbers', () => {
+test('her own: what is late, then what is for today; the title says the numbers', { skip: LATE_SKIP }, () => {
   const items = [late({}), late({ what: '5 · לקיחת גישות', dueAt: IL(2026, 12, 24, 14) }), late({ holders: ['amit'], what: '8 · Highlights' })];
   const today = [{ client: 'מספרת גל', what: 'חיבור ל־Metricool' }];
   const lines = morningLines('anna', { items, today, now: NOW });
@@ -53,7 +58,7 @@ test('the client\'s turn and work nobody holds are nobody\'s lateness', () => {
   assert.deepEqual(morningLines('anna', { items, now: NOW }), []);
 });
 
-test('long lists: four lines and "ועוד"', () => {
+test('long lists: four lines and "ועוד"', { skip: LATE_SKIP }, () => {
   const items = Array.from({ length: 6 }, (_, k) => late({ what: `משימה ${k + 1}` }));
   const lines = morningLines('anna', { items, now: NOW });
   assert.equal(lines[0], 'באיחור אצלך (6):');
@@ -61,7 +66,7 @@ test('long lists: four lines and "ועוד"', () => {
   assert.equal(lines.at(-1), 'ועוד 2');
 });
 
-test('the managers: what is late 3 business days or more at others\', the oldest first; not their own twice', () => {
+test('the managers: what is late 3 business days or more at others\', the oldest first; not their own twice', { skip: LATE_SKIP }, () => {
   const items = [
     late({ holders: ['anna'], what: 'יומיים', dueAt: IL(2026, 12, 28, 14) }),          // 2 business days: not yet
     late({ holders: ['ilai'], what: 'שלושה', dueAt: IL(2026, 12, 27, 14) }),           // 3 (Sunday to Wednesday)
@@ -83,7 +88,7 @@ test('the managers: what is late 3 business days or more at others\', the oldest
   assert.match(morningLines('lior', { items, now: NOW, cfg }).join('\n'), /באיחור 2 ימי עבודה ומעלה אצל הצוות \(4\):/); // Lior sees Ofir's too
 });
 
-test('Yariv: the editing late at any editor\'s, from one business day; nothing else of theirs', () => {
+test('Yariv: the editing late at any editor\'s, from one business day; nothing else of theirs', { skip: LATE_SKIP }, () => {
   const items = [
     late({ procId: 'p22', holders: ['nirel'], what: '22 · עריכת הסרטונים', dueAt: IL(2026, 12, 29, 18) }),
     late({ procId: 'r2-p27', holders: ['nadia'], what: '27 · תיקוני הלקוח', dueAt: IL(2026, 12, 28, 18) }),

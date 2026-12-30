@@ -33,6 +33,11 @@ import { ilaiWork } from '../app/ilai-logic.js';
 import { importKeys } from '../app/client-open.js';
 import { mayWrite, writerRows } from '../scripts/protocol-writers.mjs';
 import { dateIL, partsIL } from '../app/tz.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0, s = 0) => dateIL(y, m, d, h, mi, s);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -197,7 +202,7 @@ test('the first 9 graphics, approved in time: one ring to Ofir, no lateness ring
   assert.equal(hhmm(proc(w, c, 'p07', IL(2026, 10, 6, 10, 8)).dueAt), '7.10 18:00');
 });
 
-test('the first 9 graphics, ignored: a ring at T0, and no lateness ring before the business-day deadline; then the ladder of a late item, as everyone', () => {
+test('the first 9 graphics, ignored: a ring at T0, and no lateness ring before the business-day deadline; then the ladder of a late item, as everyone', { skip: LATE_SKIP }, () => {
   // Section 162 (30.12.2026): the ten minutes are his goal, not his lateness. The steps worded as
   // lateness (10 minutes, Lior at 15, the repeats) never go out before the end of the next business
   // day; past it the ladder of a late item rings him like anybody else.
@@ -228,7 +233,7 @@ test('the first 9 graphics, ignored: a ring at T0, and no lateness ring before t
   assert.deepEqual(fastOf(due(w, IL(2026, 10, 8, 14, 25))), []);
 });
 
-test('the rest of the graphics (23) are on the same ladder; returned for fixes it stops, and Ilai\'s hand-over after the fix opens a fresh 10 minutes', () => {
+test('the rest of the graphics (23) are on the same ladder; returned for fixes it stops, and Ilai\'s hand-over after the fix opens a fresh 10 minutes', { skip: LATE_SKIP }, () => {
   const { w, c } = shot();
   closeDay(w, c, IL(2026, 10, 15, 17));
   for (const k of ['p22a.drive', 'p22a.load', 'p22a.assigned', 'p22a.irit']) mark(w, c, k, IL(2026, 10, 15, 17, 5));
@@ -313,7 +318,7 @@ test('the editor\'s assignment has no clock: no ladder, never late; the editing 
   assert.ok(due(w, IL(2026, 10, 15, 17, 50)).some((r) => r.rule === 'editing' && r.step === 'assigned' && r.person === 'anna'));
 });
 
-test('a T0 at 20:55: one ring that evening, nothing after 21:00, at night or on the weekend; the count goes on the next working morning', () => {
+test('a T0 at 20:55: one ring that evening, nothing after 21:00, at night or on the weekend; the count goes on the next working morning', { skip: LATE_SKIP }, () => {
   // The graphics: handed over on Monday 12.10 at 20:55.
   const g = afterMeeting();
   mark(g.w, g.c, 'p07.made', IL(2026, 10, 12, 20, 55));
@@ -336,7 +341,7 @@ test('a T0 at 20:55: one ring that evening, nothing after 21:00, at night or on 
 });
 
 // ── 4. Instead of the ladder of a late item ─────────────────────────────────
-test('it counts as Ofir\'s lateness from the business-day deadline (the "באיחור" tab and the owners\' 19:00 table), never at T0 + 10', () => {
+test('it counts as Ofir\'s lateness from the business-day deadline (the "באיחור" tab and the owners\' 19:00 table), never at T0 + 10', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   mark(w, c, 'p07.made', IL(2026, 10, 6, 10, 0));
   const b = shot(w);
@@ -475,7 +480,7 @@ test('a client activated out of landing with a check or an assignment already wa
 });
 
 // ── 7. The clients that were already there ──────────────────────────────────
-test('existing clients, case by case: what was sent or fully checked is not reopened; a check under way passes to Ofir with a fresh clock; the owners do not depend on the version', () => {
+test('existing clients, case by case: what was sent or fully checked is not reopened; a check under way passes to Ofir with a fresh clock; the owners do not depend on the version', { skip: LATE_SKIP }, () => {
   const at = IL(2026, 10, 11, 10, 0); // the migration runs on Sunday 11.10 at 10:00
   const now = IL(2026, 10, 11, 10, 1);
   const base = (name, v = 8) => { const { w, c } = afterMeeting(world(), { name, protocol_version: v }); return { w, c }; };
@@ -557,7 +562,7 @@ test('existing clients, case by case: what was sent or fully checked is not reop
 });
 
 // ── 8. What the screens read ────────────────────────────────────────────────
-test('the countdown on Ofir\'s "המשימות שלי": "נשארו", then "היעד עבר", and "באיחור" only past the business-day deadline; a button to the place; nobody else gets the clock', () => {
+test('the countdown on Ofir\'s "המשימות שלי": "נשארו", then "היעד עבר", and "באיחור" only past the business-day deadline; a button to the place; nobody else gets the clock', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   mark(w, c, 'p07.made', IL(2026, 10, 6, 10, 0));
   const b = shot(w);
@@ -592,7 +597,7 @@ test('the countdown on Ofir\'s "המשימות שלי": "נשארו", then "הי
   assert.deepEqual(clocks('ofir', IL(2026, 10, 6, 10, 26)), []);
 });
 
-test('who waits sees where it is: Ilai\'s card ("אצל אופיר לבדיקה · נשארו N דק׳") and one plain line for Irit ("מחכה לאישור של אופיר"); Lior has no line about the assignment', () => {
+test('who waits sees where it is: Ilai\'s card ("אצל אופיר לבדיקה · נשארו N דק׳") and one plain line for Irit ("מחכה לאישור של אופיר"); Lior has no line about the assignment', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   mark(w, c, 'p07.made', IL(2026, 10, 7, 10, 0)); // two days after the meeting: Ilai's day card is gone
   const now = IL(2026, 10, 7, 10, 3);

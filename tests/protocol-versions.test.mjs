@@ -13,6 +13,11 @@ import {
 } from '../app/protocol-versions.js';
 import { importKeys } from '../app/client-open.js';
 import { dateIL, partsIL } from '../app/tz.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const day = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -102,7 +107,7 @@ test('a client on the current version (or without one) is untouched', () => {
   assert.equal(adjustForVersion(list, { protocol_version: PROTOCOL_VERSION }), list);
 });
 
-test('v4 client, v5 change: the scripts are due on business day 3 as it started, not day 2; a v5 client is late', () => {
+test('v4 client, v5 change: the scripts are due on business day 3 as it started, not day 2; a v5 client is late', { skip: LATE_SKIP }, () => {
   const checks = imported('content'); // everything before the scripts, imported
   delete checks['p12a.read']; delete checks['p12a.call'];
   for (const k of importKeys('content')) if (k.startsWith('p12a.')) checks[k] = { state: 'done', at: IL(2026, 10, 12, 16).toISOString() };
@@ -148,7 +153,7 @@ test('v15: the photographer\'s old steps left; his day is two marks, only from E
   assert.equal(openItemsFor('eli', c, { 'p19b.absent': { state: 'done', at: IL(2027, 1, 3, 9).toISOString() } }, away, IL(2027, 1, 6, 12)).length, 0);
 });
 
-test('a process late on items the client started with stays late, whatever was added later', () => {
+test('a process late on items the client started with stays late, whatever was added later', { skip: LATE_SKIP }, () => {
   // Process 5 (the accesses): p05.access and the brand files are from version 1, p05.vault from
   // version 2 and p05.allnets from version 8 (fresh for a v1 client). (It was 19 until v12.)
   const checks = imported('join', IL(2026, 10, 11, 12));

@@ -13,6 +13,9 @@ import { isOwnerView } from './team-rules.js';
 import { canAsk } from './ask-logic.js';
 import { hasProfiles, managerHome, MODES, isManager, seesQuoteMoney } from './manager-rules.js';
 import { profileMenu, managerTabs, opensClients, writesChar, editsGantt } from './shell-rules.js';
+// Lateness hidden (the owner, 30.12.2026): no "באיחור" tab, no "מה דורש אותי" / "כל הלקוחות במבט" to describe.
+import { SHOW_LATE } from './late-view.js';
+const LATE_TAB = SHOW_LATE ? ' לשונית "באיחור" מופיעה כשיש משהו שעבר את המועד.' : '';
 
 export const SITE = 'https://app.astrateg.tech/';
 export const linkOf = (href) => SITE + String(href || '').replace(/^\/+/, '');
@@ -27,8 +30,8 @@ const isEditor = (v) => known(v) && !!PEOPLE[v.me]?.editor;
 // What is on each screen and what one does there: short, plain, for this person.
 const WHAT = {
   mine: (v) => (isEditor(v)
-    ? 'כל מה שמחכה לך: הסעיפים שלך בכל לקוח, עם "סיימתי" בסוף השורה. לשונית "באיחור" מופיעה כשיש משהו שעבר את המועד.'
-    : 'המסך הראשון: כל מה שמחכה לך היום, משימה אחרי משימה, עם "סיימתי" בסוף השורה. לשונית "באיחור" מופיעה כשיש משהו שעבר את המועד, עם המספר.'),
+    ? `כל מה שמחכה לך: הסעיפים שלך בכל לקוח, עם "סיימתי" בסוף השורה.${LATE_TAB}`
+    : `המסך הראשון: כל מה שמחכה לך היום, משימה אחרי משימה, עם "סיימתי" בסוף השורה.${SHOW_LATE ? ' לשונית "באיחור" מופיעה כשיש משהו שעבר את המועד, עם המספר.' : ''}`),
   // Since 30.12.2026 the manager view opens on "טבלת ניהול" ("מה דורש אותי" and "כל הלקוחות במבט" are hidden).
   manager: () => 'מסך "טבלת ניהול": כל הלקוחות וכל השלבים במסך אחד, עם "העולם של" כדי לראות את הטבלה של עובד אחד. בלשוניות למעלה גם "טבלה", "ימי צילום", "הגדרות שלבים" ו"ארכיון" למי שיש.',
   // "הטבלה שלי" (30.12.2026): the management table cut to the person's own domains.
@@ -146,10 +149,11 @@ const HOWTOS = [
     then: '"הלקוחות שלי בעריכה" ← "חסר לוגו / טלפון / חומר" ← מסמנים מה חסר ← בוחרים עירית, ליאור או אופיר ← "לדווח". לחומר ולתסריטים אפשר גם מכרטיס הלקוח: בשורה של הסעיף (תהליך 22) ← "לא התקבל".' },
   { id: 'editor-swap', q: 'איך מחליפים עורך ללקוח?', via: 'qa', when: known,
     then: '"עומס עורכים" ← פותחים את העורך ← ליד הלקוח "החלפת עורך" ← בוחרים עורך ← שמירה.' },
-  { id: 'late', q: 'איפה רואים מה באיחור?', via: 'mine', when: known,
+  { id: 'late', q: 'איפה רואים מה באיחור?', via: 'mine', when: (v) => SHOW_LATE && known(v),
     then: 'לשונית "באיחור" (מופיעה רק כשיש משהו באיחור, עם המספר).' },
   { id: 'evening', q: 'איפה סיכום הערב (19:00)?', via: 'manager', when: isManager, // the managers too since 4.11.2026
-    then: 'לשונית "סיכום היום": כמה פריטים באיחור אצל כל עובד ומה לא בוצע היום. אותם מספרים מגיעים גם בהודעה של 19:00.' },
+    then: SHOW_LATE ? 'לשונית "סיכום היום": כמה פריטים באיחור אצל כל עובד ומה לא בוצע היום. אותם מספרים מגיעים גם בהודעה של 19:00.'
+      : 'לשונית "סיכום היום": מה היה להיום ולא בוצע, אצל כל עובד. אותם מספרים מגיעים גם בהודעה של 19:00.' },
   { id: 'new-deal', q: 'איך שולחים עסקה חדשה?', via: 'deal', when: (v) => known(v) && isSales(v.me),
     then: 'ממלאים את מה שסגרת עם הלקוח ← שליחה. עירית ואופיר מקבלים, ומי שלוקח ראשון מכין את החוזה.' },
 ];

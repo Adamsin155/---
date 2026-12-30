@@ -13,6 +13,11 @@ import { runTool, guardDb, TOOLS, OUTPUT_MAX } from '../supabase/functions/ask/t
 import { ENTRIES, check, deployFiles } from '../scripts/sync-functions.mjs';
 import { fakeClient } from './fake-pgrest.mjs';
 import { NEW_FOR_ALL } from '../app/new-system.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 // The edge functions run the live system until the new one opens to all (docs/ops.md, section 167):
 // these checks of the new server behaviour wait for NEW_FOR_ALL.
 const SERVER_LIVE = !NEW_FOR_ALL && 'the server runs the live system until NEW_FOR_ALL (docs/ops.md, section 167)';
@@ -155,7 +160,7 @@ test('a topic puts what fits first; the whole guide still goes', () => {
   assert.equal(guideFor(null, 'x'), null);
 });
 
-test('the chips: one or two how-tos for each role, of its own screens', () => {
+test('the chips: one or two how-tos for each role, of its own screens', { skip: LATE_SKIP }, () => {
   assert.deepEqual(examplesFor(OWNER).slice(-2), HOWTO_EXAMPLES.office);
   assert.ok(examplesFor(v('lior')).includes('איך מוסיפים לקוח חדש?'));
   // Nadia is of the office since 8.12.2026 (a manager without money): the office's chips; Yariv the editors'.

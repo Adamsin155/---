@@ -16,6 +16,11 @@ import { qaQueue, awaitingEditor } from '../app/qa-logic.js';
 import { ofirMeetings } from '../app/office-marks.js';
 import { pausedSinceYesterday } from '../app/decisions-logic.js';
 import { NOW, flowWorld, COUNTS, cid } from './flow-world.mjs';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const OFFICE = ['irit', 'lior', 'ofir'];
 const viewerOf = (me) => ({ me, scope: OFFICE.includes(me) ? 'office' : 'own', error: null });
@@ -92,7 +97,7 @@ test('the numbers are the numbers of the pages themselves', () => {
   assert.equal(byId(linesOf(db, 'lior')).paused, undefined);
 });
 
-test('an empty queue gives no line', () => {
+test('an empty queue gives no line', { skip: LATE_SKIP }, () => {
   const db = flowWorld({ landing: false, queues: false });
   // The day's messages went out, the campaigns were checked, the month was handed in.
   db.client_messages = db.clients.map((c) => ({ client_id: c.id, kind: 'daily', sent_at: '2026-10-20T09:00:00+03:00' }));

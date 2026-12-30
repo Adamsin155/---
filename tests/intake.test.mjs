@@ -24,6 +24,11 @@ import { qaClock } from '../app/reminder-rules.js';
 import { importKeys } from '../app/client-open.js';
 import { suggestFor } from '../app/messages-logic.js';
 import { dateIL, partsIL, dayKeyIL } from '../app/tz.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -114,7 +119,7 @@ test('"ended" starts the clocks of Ilai and Ofir (8) at once, before the full fo
 });
 
 // Process 6 is Anna's and Nadia's since v16 (30.12.2026); Ofir's from 28.10.2026, Ilai's before.
-test('the access given at the end goes straight to Ofir (30 minutes); the vault check closes by itself', () => {
+test('the access given at the end goes straight to Ofir (30 minutes); the vault check closes by itself', { skip: LATE_SKIP }, () => {
   const c = client({ char_at: IL(2026, 10, 6, 10).toISOString() });
   const ended = IL(2026, 10, 6, 11, 30);
   const v = { address: 'הרצל 1', phone: '03-1234567', has_logo: true, networks: [{ network: 'instagram', status: 'ok' }] };
@@ -135,7 +140,7 @@ test('the access given at the end goes straight to Ofir (30 minutes); the vault 
 // The owner, 26.10.2026: the full form is filled in the meeting itself. Once "האפיון הסתיים" is
 // marked nothing of process 4 has a clock: no deadline, no ring, never late, no "עכשיו" clock,
 // for any client; its items stay open to fill in. Before the mark: two hours, as before.
-test('after "האפיון הסתיים" process 4 has no clock: no deadline, no ring, never late; the form stays open to fill in', () => {
+test('after "האפיון הסתיים" process 4 has no clock: no deadline, no ring, never late; the form stays open to fill in', { skip: LATE_SKIP }, () => {
   const c = client({ char_at: IL(2026, 10, 6, 10).toISOString(), characterizer: 'lior' });
   const checks = { ...imported('char'), ...done(CHAR_ENDED, IL(2026, 10, 6, 11)) };
   const w = world(c, checks);
@@ -425,7 +430,7 @@ test('the day-before check is prefilled: what the system knows is checked, Irit 
 });
 
 // ── Irit's section 17: client requests ─────
-test('a client request is a task with an owner and a due day; done, Irit is told to update the client', () => {
+test('a client request is a task with an owner and a due day; done, Irit is told to update the client', { skip: LATE_SKIP }, () => {
   const c = client({ name: 'קפה גולן' });
   assert.equal(requestDue(IL(2026, 10, 8, 12)), '2026-10-11'); // a business day (decision 29)
   assert.equal(requestDue(IL(2026, 10, 8, 12), true), '2026-10-08');
