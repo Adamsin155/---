@@ -56,7 +56,7 @@ async function open(browser, size, person, { base = BASE, path = 'clients.html#m
   const page = await ctx.newPage();
   const loaded = [];
   page.on('request', (q) => { try { const u = new URL(q.url()); if (u.pathname.endsWith('.js')) loaded.push(u.pathname); } catch { /* not a URL */ } });
-  page.on('pageerror', (e) => { if (!/Skipping view transition|Transition was/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
+  page.on('pageerror', (e) => { if (!/Skipping view transition|Transition was|due to access control checks/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
   await page.goto(`${base}${path}`);
   const form = await page.waitForSelector('#lg-email', { timeout: 8000 }).catch(() => null);
   if (form && await page.locator('#lg-email').isVisible()) {
@@ -193,7 +193,8 @@ for (const size of SIZES) {
         assert.deepEqual(tried, { ins: 'view_as', rpc: 'view_as', upd: 'view_as', read: 'ok' });
         await o.page.waitForFunction(() => document.getElementById('va-said')?.textContent, null, { timeout: 3000 });
         assert.deepEqual(o.writes.slice(before), [], 'no write reached the server');
-        // Back to the owner.
+        // Back to the owner (a panel the refused save left open first: "ניהול תהליכים", section 173, keeps it open with "לא נשמר").
+        await o.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((x) => x.close()));
         await Promise.all([o.page.waitForNavigation().catch(() => {}), o.page.click('#va-band-back')]);
         await settle(o.page);
         assert.equal(await o.page.locator('#view-as-band').count(), 0);

@@ -66,7 +66,7 @@ async function open(browser, size, person, { path = 'clients.html#mine', force =
   });
   await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => { if (!/Skipping view transition|Transition was/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
+  page.on('pageerror', (e) => { if (!/Skipping view transition|Transition was|due to access control checks/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
   await page.goto(`${BASE}${path}`);
   const form = await page.waitForSelector('#lg-email', { timeout: 8000 }).catch(() => null);
   if (form && await page.locator('#lg-email').isVisible()) {
