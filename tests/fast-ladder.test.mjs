@@ -282,7 +282,7 @@ test('a mistake in the first 9 graphics goes back to Ilai by the same path as th
   // Ilai, who is not of the office, may mark "תוקן" on it and nothing else of the check (the writers table, v9).
   const ilai = (key) => mayWrite({ person: 'ilai', client: { editor: null, rounds: [] }, key });
   assert.deepEqual([ilai('p07.fixed.1'), ilai('p07.fixed.1.0'), ilai('p07.return.1'), ilai('p07.ofir'), ilai('p07.r.logo'), ilai('p07.made')], [true, true, false, false, false, true]);
-  assert.deepEqual(writerRows().filter((r) => r.proc === 'p07').map((r) => [r.key, r.persons]), [['p07.made', ['ilai']], ['p07.@wait', ['ilai', 'irit', 'ofir']], ['p07.@part', ['ilai', 'irit', 'ofir']], ['p07.@qafixed', ['ilai']]]);
+  assert.deepEqual(writerRows().filter((r) => r.proc === 'p07').map((r) => [r.key, r.persons]), [['p07.made', ['ilai']], ['p07.@wait', ['anna', 'ilai', 'nadia']], ['p07.@part', ['anna', 'ilai', 'nadia']], ['p07.@qafixed', ['ilai']]]); // the at-switch rows follow v17 (app/owners-v17.js)
   // Fixed at 11:30: back with Ofir, a fresh 10 minutes.
   mark(w, c, fixedKey('', 'graphics9', 1), IL(2026, 10, 6, 11, 30));
   assert.deepEqual(casesAt(w, IL(2026, 10, 6, 11, 31)).map((f) => [hhmm(f.t0), hhmm(f.dueAt), f.round]), [['6.10 11:30', '6.10 11:40', 2]]);

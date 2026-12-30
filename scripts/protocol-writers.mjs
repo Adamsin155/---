@@ -33,6 +33,14 @@ import { fileURLToPath } from 'node:url';
 import { PROCESSES, EDITORS, SCOPE, CHARACTERIZERS, isRetired } from '../app/protocol.js';
 import { QA_KINDS } from '../app/office-marks.js';
 import { BLOCKS } from '../app/production.js';
+import { ownerSpec } from '../app/owners-v17.js';
+
+// The owners the rows follow: "v17 per Ofir" (app/owners-v17.js; docs/ops.md, section 170), the new system's,
+// since the newest block (supabase/at-switch/20270103140100_owners_v17.sql) runs when it opens to all.
+// (The v16 block before it, in 20270103110000_protocol_v16.sql, was generated with V17 = false.)
+export const V17 = true;
+const specOf = (entry) => ownerSpec(entry, V17);
+const itemSpec = (i, p) => specOf(i) || specOf(p);
 
 // The card's "ממתין ללקוח" for 'own' roles (app/protocol-ui.js; the test compares
 // the two, since that module needs a browser).
@@ -79,7 +87,7 @@ export function tokens(owners) {
   return [...new Set(list.filter((x) => x && x !== 'editor'))].sort();
 }
 const union = (...lists) => [...new Set(lists.flat())].sort();
-const participants = (p) => union(...p.items.map((i) => tokens(i.owners || p.owners)));
+const participants = (p) => union(...p.items.map((i) => tokens(itemSpec(i, p))));
 
 // The rows of private.protocol_writers: { key, proc, round, persons }.
 //   key  an item or mark key without the round prefix ('p22.received', 'p17b.brollq'),
@@ -95,21 +103,22 @@ export function writerRows() {
   // Lior's or Irit's, the office's, in any case). Eli's marks on the briefing stay (EXTRA_MARKS).
   for (const p of PROCESSES.filter((x) => !isRetired(x)).map((x) => ({ ...x, items: x.items.filter((i) => !isRetired(i)) }))) {
     const round = !!p.round;
-    for (const i of p.items) rows.push({ key: i.key, proc: p.id, round, persons: tokens(i.owners || p.owners) });
-    if (Array.isArray(p.owners) && p.owners.length > 1) rows.push({ key: `${p.id}.@claim`, proc: p.id, round, persons: tokens(p.owners) });
+    const own = specOf(p);
+    for (const i of p.items) rows.push({ key: i.key, proc: p.id, round, persons: tokens(itemSpec(i, p)) });
+    if (Array.isArray(own) && own.length > 1) rows.push({ key: `${p.id}.@claim`, proc: p.id, round, persons: tokens(own) });
     // Owners by the client (Ofir and Amit share 4, 5, 6 and 8: CHAR_PAIR, 17.11.2026): whoever shares one.
-    else if (typeof p.owners === 'function') {
-      const shared = union(...PROBES.map((c) => tokens([...p.owners(c)])).filter((l) => l.length > 1));
+    else if (typeof own === 'function') {
+      const shared = union(...PROBES.map((c) => tokens([...own(c)])).filter((l) => l.length > 1));
       if (shared.length) rows.push({ key: `${p.id}.@claim`, proc: p.id, round, persons: shared });
     }
     if (CLIENT_PROCS.includes(p.id) || BLOCKS.includes(p.id)) rows.push({ key: `${p.id}.@wait`, proc: p.id, round, persons: participants(p) });
-    if (PAUSE_PROCS.includes(p.id)) rows.push({ key: `${p.id}.@pause`, proc: p.id, round, persons: union(tokens(p.owners), [EDITOR_FREE]) });
+    if (PAUSE_PROCS.includes(p.id)) rows.push({ key: `${p.id}.@pause`, proc: p.id, round, persons: union(tokens(own), [EDITOR_FREE]) });
     rows.push({ key: `${p.id}.@part`, proc: p.id, round, persons: participants(p) });
   }
   for (const [key, spec] of Object.entries(EXTRA_MARKS)) {
     const pid = typeof spec === 'string' ? spec : spec.proc;
     const p = PROCESSES.find((x) => x.id === pid);
-    rows.push({ key, proc: pid, round: !!p.round, persons: typeof spec === 'string' ? tokens(p.owners) : [...spec.persons].sort() });
+    rows.push({ key, proc: pid, round: !!p.round, persons: typeof spec === 'string' ? tokens(specOf(p)) : [...spec.persons].sort() });
   }
   for (const k of Object.values(QA_KINDS)) {
     const p = PROCESSES.find((x) => x.id === k.base);

@@ -41,7 +41,11 @@ const PKG_STEPS = ['pkg.videos', 'pkg.graphics', 'pkg.shootdays', 'pkg.campaign'
 const STEP_IDS_OWNED = [...PKG_STEPS, 'sales.paid', 'sales.charcall', 'char.done', 'char.access', 'sched.date', 'sched.cmd',
   'setup.gfx', 'setup.pages', 'setup.metricool', 'scripts.written', 'scripts.zoom', 'scripts.ok', 'shoot.confirm', 'shoot.done',
   'edit.edited', 'edit.sent', 'edit.approved', 'ops.gantt', 'ops.scheduled', 'ops.campaign', 'ops.talk', 'complaints', 'keep.upgrade'];
-export const DEFAULT_OWNERS = Object.fromEntries(STEP_IDS_OWNED.map((id) => [id, OFIR_OWNERS[id === 'complaints' ? 'complaints' : id.split('.')[0]]]));
+// A step whose owners are not its whole domain's (the owner, 30.12.2026, v17: the accesses are Anna's, Nadia's
+// and Ofir's together, app/owners-v17.js; the same in private.process_default_owner,
+// 20270103140000_access_owners.sql).
+const STEP_OWNERS = { 'char.access': D(['ofir', ...ACCESS_PAIR]) };
+export const DEFAULT_OWNERS = Object.fromEntries(STEP_IDS_OWNED.map((id) => [id, STEP_OWNERS[id] || OFIR_OWNERS[id === 'complaints' ? 'complaints' : id.split('.')[0]]]));
 // The protocol process behind a step (until 30.12.2026 its owners were the step's default owners).
 export const OWNER_PROCS = {
   'sales.paid': 'p01', 'sales.charcall': 'p03', 'char.done': 'p04', 'char.access': 'p05', 'sched.date': 'p11',

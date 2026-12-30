@@ -20,6 +20,7 @@
 //           or null: nothing reminds of it (a client in landing sends no reminders).
 // A queue with nothing in it gives no line.
 import { PEOPLE, ACCESS_PAIR } from './protocol.js';
+import { doesWork } from './owners-v17.js';
 import { MESSAGES_OFF } from './messages-logic.js';
 import { inLanding, isBusinessDay, clientLabel } from './protocol-logic.js';
 import { nextShootDay } from './shoot-plan.js';
@@ -78,7 +79,8 @@ export function flowLines({ viewer, clients = [], checks = {}, stateOf, tasks = 
   const live = clients.filter(inWork);
   const clientOf = new Map(live.map((c) => [c.id, c]));
   const landed = live.filter(inLanding);
-  const assigns = me === 'ofir'; // 22א is Ofir's alone (protocol v9)
+  const assigns = doesWork(me, 'p22a', 'ofir'); // 22א is Ofir's alone (protocol v9); v17: Anna's and Nadia's
+  const checksQa = doesWork(me, 'p25', 'ofir'); // 25 the same (app/owners-v17.js)
 
   // ── Ofir's queue (qa.html) ──────────────────
   // With a clock these are cards of the list (22א, 25, 23); in landing the list leaves them out.
@@ -87,10 +89,12 @@ export function flowLines({ viewer, clients = [], checks = {}, stateOf, tasks = 
     add({ id: 'landing-assign', bucket: 'landing', n, rule: null, href: QUEUE_PAGES.assign, cta: 'לשיוך עורך',
       text: landingText(words(n, 'לקוח אחד מחכה לשיוך עורך', 'לקוחות מחכים לשיוך עורך')) });
   }
-  if (me === 'ofir') {
+  if (checksQa) {
     const n = qaQueue({ clients: landed, stateOf, checks, meetings: ofirMeetings(live, (c) => checks[c.id] || {}), now }).length;
     add({ id: 'landing-qa', bucket: 'landing', n, rule: null, href: QUEUE_PAGES.qa, cta: 'לבקרת האיכות',
       text: landingText(words(n, 'עבודה אחת מחכה לבקרת האיכות שלך', 'עבודות מחכות לבקרת האיכות שלך')) });
+  }
+  if (me === 'ofir') {
     // Lior is on a shoot day: the exceptions reported to him pass to Ofir until the drive is handed over (decision 8).
     if (extra.liorShoot) {
       const n2 = tasks.filter((t) => t.source === 'escalation' && !t.done_at && clientOf.has(t.client_id)).length;
@@ -102,7 +106,8 @@ export function flowLines({ viewer, clients = [], checks = {}, stateOf, tasks = 
   // ── Irit: the first 9 graphics that are with Ofir for his check (protocol v9) ──
   // Nothing for her to do yet, and nothing reminds her of it: one plain line per client,
   // so she knows where they are until he approves and "לשלוח ללקוח" comes to her.
-  if (me === 'irit') {
+  // v17: the one who sends them is the one who checks them (Anna, Nadia): nothing to wait for.
+  if (me === 'irit' && doesWork(me, 'p07.sent', 'irit')) {
     for (const f of fastCases({ clients: live, checksOf: (c) => checks[c.id] || {}, stateOf })) {
       if (f.kind !== 'review' || f.qa !== 'graphics9') continue;
       add({ id: `waiting-ofir-${f.cid}`, bucket: 'today', tone: 'plain', n: 1, rule: null, href: `client.html?id=${encodeURIComponent(f.cid)}#p07`, cta: 'לכרטיס',
@@ -176,7 +181,7 @@ export function flowLines({ viewer, clients = [], checks = {}, stateOf, tasks = 
   // ── Irit: the daily follow-up before the shoot day (14, protocol v8; prep.html) ──
   // One line for all the clients, never a card of eight ticks per client: each client
   // is one row there, closed for the day in one tap.
-  if (me === 'irit') {
+  if (doesWork(me, 'p14', 'irit')) { // v17: Lior's (יום צילום)
     const due = followupDue(followupRows({ clients: live, checksOf: (c) => checks[c.id] || {}, stateOf, now })).length;
     add({ id: 'followup', bucket: 'today', n: due, rule: 'followup', href: FOLLOWUP_URL, cta: 'למעקב', text: followupLine(due) });
   }

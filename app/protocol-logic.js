@@ -7,6 +7,7 @@ import { PHASES, PROCESSES, WORK_HOURS, NO_BULK, APPROVALS, FAST_LADDER, PHOTOGR
 import { SPECS, TERM_MONTHS, PACKAGES, PAID_ADDONS } from './catalog.js';
 import { holidayOn as closedOn, erevOn } from './holidays.js';
 import { adjustForVersion, laterDue, itemSince, versionOf } from './protocol-versions.js';
+import { ownerSpec, wordsV17, titleV17 } from './owners-v17.js';
 import {
   dateIL, dayKeyIL, weekdayIL, atTimeIL, endOfDayIL, addDaysIL, daysBetweenIL, partsIL,
 } from './tz.js';
@@ -245,7 +246,8 @@ export function parseDate(v) {
 export const stagesOf = (spec) => (!spec?.afterMark ? [] : Array.isArray(spec.afterMark) ? spec.afterMark : [spec.afterMark]);
 export const isDaily = (proc) => proc?.recurring === 'daily';
 
-export const ownersOf = (entry, client) => (typeof entry.owners === 'function' ? entry.owners(client) : entry.owners || []);
+// The owners now: v17 (Ofir's domains, app/owners-v17.js) in the new system, the entry's own otherwise.
+export const ownersOf = (entry, client) => { const o = ownerSpec(entry); return typeof o === 'function' ? o(client) : o || []; };
 // A process or item a protocol version retired (`retired`, v12: Lior's work that left) applies
 // to no client, whatever version it started under: it is in no list, rings nobody and is never
 // late. Its marks stay in the history.
@@ -263,8 +265,8 @@ const said = (i, ctx) => { const v = i.variant?.(ctx); return v ? { ...i, ...v }
 const resolve = (p, ctx) => {
   const owners = ownersOf(p, ctx);
   return starProcess({
-    ...p, owners, keyBase: p.id,
-    items: p.items.filter((i) => applies(i, ctx)).map((i) => ({ ...said(i, ctx), owners: i.owners ? ownersOf(i, ctx) : owners })),
+    ...p, title: titleV17(p), owners, keyBase: p.id,
+    items: p.items.filter((i) => applies(i, ctx)).map((i) => ({ ...wordsV17(said(i, ctx)), owners: ownerSpec(i) ? ownersOf(i, ctx) : owners })),
   }, ctx.shoot_type);
 };
 

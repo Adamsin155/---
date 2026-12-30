@@ -3,7 +3,7 @@
 // default), the owners and the managers mark every step. Invented clients only.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { freshDatabase } from './pg.mjs';
 import { DEFAULT_OWNERS } from '../../app/process-settings.js';
 
@@ -34,8 +34,16 @@ async function mark(who, step) {
   return out;
 }
 
+// The newest migration that writes the list (20270103140000_access_owners.sql since v17) is what the database has.
+const newestOwnersSql = () => {
+  const dir = new URL('../../supabase/migrations/', import.meta.url);
+  const file = readdirSync(dir).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort().reverse()
+    .find((f) => readFileSync(new URL(f, dir), 'utf8').includes('process-owners:begin'));
+  return readFileSync(new URL(file, dir), 'utf8');
+};
+
 test('the default owners in the SQL are the app\'s', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20270103130000_process_marks_owner.sql', import.meta.url), 'utf8');
+  const sql = newestOwnersSql();
   const part = sql.split('process-owners:begin')[1].split('process-owners:end')[0];
   const got = Object.fromEntries([...part.matchAll(/when '([a-z.]+)' then '([a-z,]+)'/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual(got, DEFAULT_OWNERS);
@@ -52,6 +60,9 @@ test('the owners and the managers mark every step; anyone else only their own (O
   assert.equal(await mark('omer', 'pkg.contract'), 'ok');
   assert.equal(await mark('omer', 'char.done'), '42501');
   assert.equal(await mark('nirel', 'edit.edited'), '42501');
+  // v17 (20270103140000_access_owners.sql): the accesses are Anna's, Nadia's and Ofir's; Amit's setup is not theirs.
+  assert.equal(await mark('amit', 'char.access'), '42501');
+  assert.equal(await db.query("select private.process_default_owner('char.access') as o").then((r) => r.rows[0].o), 'ofir,anna,nadia');
 });
 
 test('a change on the settings screen moves who may mark', async () => {

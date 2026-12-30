@@ -53,7 +53,7 @@ test('settingsFor: the defaults when nothing was changed; a changed field on top
   assert.deepEqual([l.owners, l.target_days, l.label, l.changed.label, l.changed.owner], [['ofir'], 3, 'פגישת אפיון', true, false]);
   // Without defaults: Ofir's table (30.12.2026), and the id as its name.
   const bare = settingsFor('char.access');
-  assert.deepEqual([bare.owners, bare.target_days, bare.label], [['ofir'], null, 'char.access']);
+  assert.deepEqual([bare.owners, bare.target_days, bare.label], [['ofir', 'anna', 'nadia'], null, 'char.access']); // v17: the accesses
   // A bad row (an owner who is not on the team, a target out of range) does not break the default.
   const bad = settingsFor('char.done', d, [{ step: 'char.done', owner: 'nobody', target_days: 999 }]);
   assert.deepEqual([bad.owners, bad.target_days], [['ofir'], 3]);

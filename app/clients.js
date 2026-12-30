@@ -2,7 +2,7 @@
 // processes 32 and 33) and the performance report.
 import {
   PEOPLE, STAFF_PEOPLE, EDITORS, PHASES, PROCESSES, CLIENT_STATUS, OFFICE_REVIEWS, REVIEW_TOPICS,
-  STATUS_FIELDS, BRIEF_REQUIRED, STATIONS, DELIVERABLES, PASS_OWNER, editorsOf, characterizerOf, CHARACTERIZERS, isSilent,
+  STATUS_FIELDS, BRIEF_REQUIRED, STATIONS, DELIVERABLES, PASS_OWNER, editorsOf, characterizerOf, CHARACTERIZERS, isSilent, isSales,
 } from './protocol.js';
 import { passDue } from './pass-logic.js';
 import {
@@ -47,6 +47,8 @@ import { ilaiSection, coveredByCard } from './ilai-card.js';
 import { accessPanel, watchAccess, isAccessCard } from './access-check-ui.js';
 import { landingNow, officeLinks } from './office-ui.js';
 import { hasProfiles, modeOf, isClientDesk } from './manager-rules.js';
+import { ownersV17 } from './new-system.js';
+import { doesWork, roleV17 } from './owners-v17.js';
 import { profileOf, managerTabs, opensClients, writesChar, listsAllClients } from './shell-rules.js';
 // The signed contract's file in "לקוח חדש" (27.10.2026); the upload itself (app/files-ui.js) loads only when one is chosen.
 import { CONTRACT_KIND, CONTRACT_LABEL, MANUAL_CONTRACT_NOTE, contractFileProblem } from './contract-file.js';
@@ -135,7 +137,9 @@ const managerTab = (t) => personal && managerTabs({ me, scope, error: viewerErro
 // Omer, the clients' desk (9.12.2026; app/manager-rules.js CLIENT_DESK): the clients list only. No
 // "המשימות שלי" (no item of the protocol is his), no team list, daily review or performance.
 const desk = () => isClientDesk({ me, scope, error: viewerError });
-const homeView = () => (desk() ? 'clients' : 'mine');
+// v17 (the new system; app/owners-v17.js): the scripts (12, 13) are Omer's, so he has "המשימות שלי" and starts there.
+const deskNoMine = () => desk() && !ownersV17();
+const homeView = () => (deskNoMine() ? 'clients' : 'mine');
 let clientFilter = 'active';
 // "בלי גישות" (the owner, 21.10.2026): the clients with no login in the vault at all. The set of clients
 // that have one, read once for the office (statuses only, never a secret); null until read or when not readable.
@@ -403,7 +407,7 @@ function renderKeepingFocus() {
 function renderMe() {
   const bar = $('me-bar');
   if (me) {
-    fill(bar, h('span', { class: 'me-label' }, 'אני:'), personChip(me, 'is-me'), h('span', { class: 'muted' }, PEOPLE[me].role));
+    fill(bar, h('span', { class: 'me-label' }, 'אני:'), personChip(me, 'is-me'), h('span', { class: 'muted' }, roleV17(me) || PEOPLE[me].role));
   } else if (scope === 'office' && personal) {
     fill(bar, h('span', { class: 'me-label' }, 'המשימות שלי:'), h('span', { class: 'muted' }, 'מה שמחכה לך. כל השאר נמצא ב״מבט מנהל״, בכפתור שבראש העמוד.'));
   } else if (scope === 'office') {
@@ -415,13 +419,14 @@ function renderMe() {
 
 // 'own': only "my work" and my clients. The office screens are not offered at all.
 function applyScope() {
-  const own = scope === 'own';
+  // v17: Stav (sales) reaches "המשימות שלי" (her items); like 'own', none of the office screens.
+  const own = scope === 'own' || scope === 'sales';
   document.documentElement.dataset.scope = scope;
   $('tab-control').hidden = own || managerTab('control') || desk();
   // Everyone sees their own row of screen 4 (decision 22); 'own' roles only that.
-  $('tab-performance').hidden = (own && !me) || managerTab('performance') || desk();
-  $('tab-mine').hidden = desk();
-  if (desk()) $('tab-late').hidden = true;
+  $('tab-performance').hidden = (own && !me) || managerTab('performance') || desk() || scope === 'sales';
+  $('tab-mine').hidden = deskNoMine();
+  if (deskNoMine()) $('tab-late').hidden = true;
   $('tab-performance').textContent = own ? 'הנתונים שלי' : 'ביצועים';
   $('btn-new').hidden = desk() || !opensClients({ me, scope, error: viewerError }); // the owners, Irit, Lior and Ofir (27.10.2026)
   $('cta-char').hidden = !writesChar({ me, scope, error: viewerError }); // "אפיון חדש": the same four (27.10.2026)
@@ -666,7 +671,7 @@ function fixAsk(e) {
 // own deadline (the mark p13.left; app/protocol.js `neededIf`); "אין תיקונים" closes it.
 const roundPre = (proc) => { const kb = proc.keyBase || proc.id; return kb.slice(0, kb.length - baseId(proc).length); };
 function zoomFixesLine(g) {
-  if (g.task || baseId(g.proc) !== 'p13' || viewerError || scope !== 'office' || !(me === 'lior' || me === null)) return null;
+  if (g.task || baseId(g.proc) !== 'p13' || viewerError || scope !== 'office' || !(doesWork(me, 'p13', 'lior') || me === null)) return null;
   const pre = roundPre(g.proc);
   const cs = checks[g.client.id] || {};
   if (cs[`${pre}p13.zoom`]?.state !== 'done' || cs[`${pre}p13.left`] || ['done', 'na'].includes(cs[`${pre}p13.fixes`]?.state)) return null;
@@ -1739,7 +1744,7 @@ new MutationObserver(() => dressCards()).observe($('app'), { childList: true, su
 // reminders and the owners' table), and each counted line that sits in "באיחור" (a line
 // is one thing to do, so it counts once, whatever its own number).
 const flowOfMe = (now = new Date()) => (me && !viewerError ? once('flow', () => joinDecisions(flowLines({ viewer: { me, scope, error: viewerError }, clients, checks, stateOf, tasks, reviews, extra: flowExtra, now }))) : []);
-const hasLateTab = () => !!me && !viewerError && !managing && !desk();
+const hasLateTab = () => !!me && !viewerError && !managing && !deskNoMine();
 function lateOfMe(flow = flowOfMe()) {
   const lines = flow.filter((f) => f.bucket === 'overdue');
   const items = lateState().items(me);
@@ -1831,7 +1836,7 @@ function renderMine() {
 }
 function drawMine() {
   const wrap = $('mine-list');
-  const own = scope === 'own';
+  const own = scope === 'own' || scope === 'sales';
   paintConnect();
   rebuildClocks();
   paintNowBar();
@@ -1916,9 +1921,11 @@ function drawMine() {
   // Lior's renewals (the owner, 20.10.2026): one line, "חידושים ב־90 יום: N", to the
   // renewals list (year.html#renewals, where each has its quote and process 34); the
   // cards of 34 are not laid out here one by one.
-  const renewing = (procId) => person === 'lior' && /^(r\d+-)?p34$/.test(String(procId || ''));
+  // v17 (app/owners-v17.js): the renewals are Stav's items, each its own card; Lior has no such line.
+  const renewsHere = person === 'lior' && !ownersV17();
+  const renewing = (procId) => renewsHere && /^(r\d+-)?p34$/.test(String(procId || ''));
   const renewOpen = workFor(person).filter((g) => !g.task && renewing(g.proc.id));
-  const renewN = person === 'lior' ? renewalsDue(clients, new Date()).length : 0;
+  const renewN = renewsHere ? renewalsDue(clients, new Date()).length : 0;
   const renewLine = renewN || renewOpen.length ? flowCard({ id: 'renewals', n: renewN || renewOpen.length, href: 'year.html#renewals', cta: 'לחידושים', tone: renewOpen.length ? 'today' : 'plain',
     text: `חידושים ב־90 יום: ${renewN || renewOpen.length}` }) : null;
   const list = workFor(person).filter((g) => !covered(g) && !renewing(g.proc?.id));
@@ -3708,7 +3715,8 @@ mountSession(async (staff) => {
   // the owners, Ofir and Lior otherwise stay here, in their personal profile. Only
   // when the tab opens here without a view, once per tab; "המשימות שלי" stays #mine.
   // Sales (Stav) have no client work: always their own page.
-  if (landingOf(me)) { location.replace(landingOf(me)); return KEEP_BOOT; }
+  // v17 (the new system; app/owners-v17.js): Stav owns 1, 3, 34 and 35, so her "המשימות שלי" opens here.
+  if (landingOf(me) && !(ownersV17() && isSales(me))) { location.replace(landingOf(me)); return KEEP_BOOT; }
   const first = landingNow({ me, viewer, arrived: ARRIVED_WITH || location.hash });
   if (first) { location.replace(first); return KEEP_BOOT; }
   // The shortcuts of each role in the page head: the editors' page; the shoot day

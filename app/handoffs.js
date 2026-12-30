@@ -11,6 +11,11 @@
 import { PEOPLE, PROCESSES, pagesOwnerOf, accessOwnerOf, ACCESS_PAIR, GANTT_READY } from './protocol.js';
 import { clientState, addWorkingMinutes, isBusinessDay, isImmediate, inLanding } from './protocol-logic.js';
 import { partsIL, daysBetweenIL, atTimeIL, addDaysIL } from './tz.js';
+import { doerOf } from './owners-v17.js';
+
+// v17 (Ofir's domains, the new system only; app/owners-v17.js): the person of a hand-off is whoever owns that
+// work now (Ofir's checks and Irit's sending moved to Anna and Nadia). The record ids stay.
+const now17 = (key, live) => Object.assign((ctx) => doerOf(key, live, ctx), { fixed: () => doerOf(key, live, {}) });
 
 // The next person, from the client and its marks. `ctx` is the client, or the
 // round's view of it (a second shoot day has its own editor).
@@ -66,7 +71,7 @@ export const HANDOFFS = [
     id: 'graphics9', on: 'p07.made', label: '9 גרפיקות מוכנות לבדיקה',
     to: [{
       // Sent already (a client of before v9, whose graphics went out with no approval of his): nothing to hand over.
-      id: 'ofir', person: 'ofir', proc: 'p07', until: ['p07.ofir', 'p07.sent'],
+      id: 'ofir', person: now17('p07.ofir', 'ofir'), who: 'מי שבודק/ת את הגרפיקות', proc: 'p07', until: ['p07.ofir', 'p07.sent'],
       text: '9 הגרפיקות הראשונות של {client} מוכנות לבדיקה שלך.',
       due: [{ label: 'יעד', proc: 'p07' }],
     }],
@@ -75,7 +80,7 @@ export const HANDOFFS = [
     id: 'graphics9Ok', on: 'p07.ofir', label: 'אופיר אישר את 9 הגרפיקות',
     to: [{
       // Not 'irit': until protocol v9 that record meant "ready for Irit's check" (RETIRED below).
-      id: 'send', person: 'irit', proc: 'p07', until: 'p07.sent',
+      id: 'send', person: now17('p07.sent', 'irit'), who: 'מי ששולח/ת ללקוח', proc: 'p07', until: 'p07.sent',
       text: 'אופיר אישר את 9 הגרפיקות הראשונות של {client}. אפשר לשלוח אותן ללקוח.',
       due: [{ label: 'יעד', proc: 'p07' }],
     }],
@@ -98,7 +103,7 @@ export const HANDOFFS = [
   {
     id: 'graphicsRest', on: 'p23.made', label: 'יתרת הגרפיקות מוכנה לבדיקה',
     to: [{
-      id: 'ofir', person: 'ofir', proc: 'p23', until: 'p23.ofir',
+      id: 'ofir', person: now17('p23.ofir', 'ofir'), who: 'מי שבודק/ת את הגרפיקות', proc: 'p23', until: 'p23.ofir',
       text: 'יתרת הגרפיקות של {client} מוכנה לבדיקה שלך.',
       // Protocol v9: within the fast ladder's minutes (the process's own deadline).
       due: [{ label: 'יעד', proc: 'p23' }],
@@ -115,7 +120,7 @@ export const HANDOFFS = [
   {
     id: 'qa', on: 'p24.notify', label: 'הסרטונים מוכנים לבקרה',
     to: [{
-      id: 'ofir', person: 'ofir', proc: 'p25',
+      id: 'ofir', person: now17('p25', 'ofir'), who: 'מי שעושה את הבקרה', proc: 'p25',
       text: 'הסרטונים של {client} בדרייב של הלקוח ומוכנים לבקרת האיכות שלך.',
       due: [{ label: 'יעד', proc: 'p25', minutes: 60 }],
     }],
@@ -124,7 +129,7 @@ export const HANDOFFS = [
     id: 'approved', on: 'p25.approved', label: 'אופיר אישר את הסרטונים',
     to: [
       {
-        id: 'irit', person: 'irit', proc: 'p26',
+        id: 'irit', person: now17('p26', 'irit'), who: 'מי ששולח/ת ללקוח', proc: 'p26',
         text: 'אופיר אישר את הסרטונים של {client}. לשלוח אותם ללקוח לאישור.',
         due: [{ label: 'יעד', proc: 'p26' }],
       },
@@ -193,7 +198,7 @@ export function describeMark(key, note = null) {
   if (old) return typeof old === 'function' ? old(note) : old;
   for (const point of HANDOFFS) {
     const target = procOfPoint(point) === m[1] && point.to.find((t) => t.id === m[2]);
-    if (target) return `${point.label} ← ${nameOf(note) || nameOf(typeof target.person === 'string' ? target.person : null) || target.who}`;
+    if (target) return `${point.label} ← ${nameOf(note) || nameOf(typeof target.person === 'string' ? target.person : target.person.fixed?.() || null) || target.who}`;
   }
   return null;
 }

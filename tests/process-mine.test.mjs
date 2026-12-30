@@ -16,8 +16,9 @@ test('the domains of each person: exactly Ofir\'s table (in the table\'s order)'
     irit: ['sched', 'ops', 'complaints'],
     amit: ['setup'],
     ilai: ['setup', 'ops'],
-    anna: ['setup', 'edit', 'ops', 'complaints'],
-    nadia: ['setup', 'edit', 'ops', 'complaints'],
+    // v17 (30.12.2026): the accesses (char.access) are Anna's, Nadia's and Ofir's.
+    anna: ['char', 'setup', 'edit', 'ops', 'complaints'],
+    nadia: ['char', 'setup', 'edit', 'ops', 'complaints'],
     lior: ['shoot', 'complaints'],
     yariv: ['edit'],
   };

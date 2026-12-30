@@ -97,13 +97,16 @@ const cases = [
   ['anna', 'p05.access', dana, null, true], // a manager since 8.12.2026
   ['nirel', 'p05.access', dana, null, false],
   [undefined, 'p22.check.footage', dana, null, false],
+  // v17 (Ofir's domains, the at-switch block): Stav's sales and retention items, nothing else.
+  ['stav', 'p01.signed', dana, null, true], ['stav', 'p34.talk', dana, null, true], ['stav', 'p35.system', dana, null, true],
+  ['stav', 'p22.check.footage', dana, null, false], ['stav', 'p25.approved', dana, null, false], ['stav', 'p05.got', dana, null, false],
 ];
 test('mayWrite: the office everything; the rest their own items and marks', () => {
   for (const [person, key, client, note, want] of cases) assert.equal(mayWrite({ person, client, key, note }), want, `${person} ${key} ${note}`);
 });
 
 test('the table\'s tokens: people, the editor of that shoot, and any editor while it has none', () => {
-  const people = new Set(['irit', 'lior', 'ofir', 'ilai', 'noam', 'amit', 'shiel', 'eli', 'nirel', 'nadia', 'yariv', 'anna', 'omer', EDITOR, EDITOR_FREE]);
+  const people = new Set(['irit', 'lior', 'ofir', 'ilai', 'noam', 'amit', 'shiel', 'eli', 'nirel', 'nadia', 'yariv', 'anna', 'omer', 'stav', EDITOR, EDITOR_FREE]);
   for (const r of writerRows()) for (const p of r.persons) assert.ok(people.has(p), `${r.key}: ${p}`);
   // The placeholder of an unassigned editor is nobody's.
   assert.ok(!writerRows().some((r) => r.persons.includes('editor')));

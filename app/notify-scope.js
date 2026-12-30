@@ -12,6 +12,8 @@
 // Everything else (ringing ladders, "עדיין באיחור", copies to the managers, "ממתין ללקוח" every hour,
 // "האפיון הסתיים?", "הלקוח לא ענה", the daily lists and follow-ups, the monthly rounds, the owners'
 // 19:00 summary and Sunday digest, Lior's 12:00 and 16:00 lists) is not sent. Off, nothing changes.
+// Who each one goes to follows the owners of the new system ("v17 per Ofir", app/owners-v17.js; docs/ops.md,
+// section 170): app/reminder-rules.js asks doerOf for the hand-offs whose person moved.
 // Pure: no DOM, no network (tests/notify-scope.test.mjs). app/reminder-engine.js reads it.
 import { NEW_FOR_ALL } from './new-system.js';
 
@@ -20,7 +22,7 @@ const ALL = '*';
 // Each line is a one-line change.
 export const KEEP = {
   // Hand-offs: the first message of a step that just opened for its owner.
-  deal: ['handoff', ['now']],                    // a new deal: Irit
+  deal: ['handoff', ['now']],                    // a new deal: who sets the characterization meeting (3; v17 Stav)
   dealNew: ['handoff', ['now']],                 // a deal from the field: whoever prepares contracts (no "עוד אף אחד לא לקח")
   started: ['handoff', ['start']],               // "השעון שלך התחיל": the setup after the characterization
   access: ['handoff', ['now']],                  // "קיבלת גישות"
@@ -28,7 +30,7 @@ export const KEEP = {
   accessClosed: ['handoff', ALL],                // a broken access fixed
   broken: ['handoff', ['now']],                  // an access marked broken: Lior fixes it
   vault: ['handoff', ['logo']],                  // no logo: Ilai makes one
-  graphics9: ['handoff', ['irit']],              // Ofir approved the 9 graphics: Irit sends them
+  graphics9: ['handoff', ['irit']],              // the 9 graphics approved: who sends them (v17 Anna/Nadia; the step id stays)
   graphicsRest: ['handoff', ['irit']],
   graphicsRestStart: ['handoff', ['next']],      // the morning after the shoot: the rest of the graphics
   graphicsUpload: ['handoff', ['now']],
@@ -40,12 +42,12 @@ export const KEEP = {
   focusCall: ['handoff', ['next']],
   shootNext: ['handoff', ALL],                   // a package's next shoot day to set
   monthlyShoot: ['handoff', ALL],                // a monthly client's next shoot day to set
-  fast: ['handoff', ['now']],                    // the work reached Ofir (graphics to check, an editor to assign)
+  fast: ['handoff', ['now']],                    // the graphics to check reached their checker (v17 Anna/Nadia)
   editing: ['handoff', ['assigned']],            // an editor was assigned
-  qa: ['handoff', ['now']],                      // "מוכן לבדיקה", once (no "מחכה 40 דקות")
+  qa: ['handoff', ['now']],                      // "מוכן לבדיקה", once (no "מחכה 40 דקות"); v17: the one of Anna/Nadia who did not edit
   qaReturn: ['handoff', ['now']],                // returned for fixes
   clientFixes: ['handoff', ['editor']],
-  approved: ['handoff', ['irit', 'lior']],       // Ofir approved: Irit sends, the campaign can be built
+  approved: ['handoff', ['irit', 'lior']],       // the QA approved: who sends (v17 Anna/Nadia), the campaign can be built
   publish: ['handoff', ['start', 'gantt']],      // the client approved: Ilai schedules; all scheduled: Irit sends the Gantt
   finalReady: ['handoff', ['ilai']],
   finalCheck: ['handoff', ['open']],

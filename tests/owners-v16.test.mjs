@@ -102,7 +102,7 @@ test('the settings screen\'s default owners are Ofir\'s table, domain by domain'
   const dom = (k) => [...new Set(Object.entries(DEFAULT_OWNERS).filter(([id]) => (id === 'complaints' ? 'complaints' : id.split('.')[0]) === k).map(([, o]) => o))];
   assert.deepEqual(dom('pkg'), ['omer']);
   assert.deepEqual(dom('sales'), ['stav']);
-  assert.deepEqual(dom('char'), ['ofir']);
+  assert.deepEqual(dom('char'), ['ofir', 'ofir,anna,nadia']); // v17 (30.12.2026): the accesses are Anna's, Nadia's and Ofir's
   assert.deepEqual(dom('sched'), ['irit']);
   assert.deepEqual(dom('setup'), ['amit,ilai,anna,nadia']);
   assert.deepEqual(dom('scripts'), ['omer']);
