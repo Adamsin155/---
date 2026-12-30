@@ -32,6 +32,8 @@ import { dayText, timeText } from './messages-logic.js';
 import { dayKeyIL } from './tz.js';
 import * as A from './availability-logic.js';
 import { headIcon } from './kit.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-off.js';
 
 if (typeof document !== 'undefined' && !document.querySelector('link[href="app/styles/availability.css"]')) {
   document.head.append(h('link', { rel: 'stylesheet', href: 'app/styles/availability.css' }));
@@ -223,9 +225,9 @@ export async function mountAvailability(el, { me, clock = () => new Date(), comp
     if (view === 'change') return [changeView(now, choices, used)];
     if (!row || view === 'edit') {
       if (!row && view !== 'ask') { view = 'ask'; startDraft(me, ask.month, null); }
-      const pill = row ? null : ask.phase === 'late' ? `באיחור: המועד היה ${A.dayShort(ask.deadlineDay)}`
+      const pill = row ? null : ask.phase === 'late' ? (SHOW_LATE ? `באיחור: המועד היה ${A.dayShort(ask.deadlineDay)}` : 'למסור את הזמינות')
         : ask.daysLeft === 0 ? 'היום המועד האחרון' : ask.phase === 'soon' ? `נשארו ${countWords(ask.daysLeft)}` : `למסור עד ${A.dayShort(ask.deadlineDay)}`;
-      return [h('section', { class: `av-card${row ? '' : ` is-${ask.phase}`}`, 'aria-labelledby': 'av-h' },
+      return [h('section', { class: `av-card${row ? '' : ` is-${!SHOW_LATE && ask.phase === 'late' ? 'soon' : ask.phase}`}`, 'aria-labelledby': 'av-h' },
         h('header', { class: 'av-head' },
           h('h2', { id: 'av-h', tabindex: '-1' }, row ? `עדכון הזמינות ל${month}` : `הזמינות שלך ל${month}`),
           pill ? h('span', { class: 'av-pill' }, pill) : null),
@@ -314,7 +316,7 @@ export async function mountAvailability(el, { me, clock = () => new Date(), comp
     const line = (m) => {
       const row = A.monthRow(data.months, person, m);
       if (row) return h('span', { class: 'av-sum' }, `${A.monthName(m, now)}: ${A.freeSummary(row)}`);
-      const late = m === ask.current || ask.phase === 'late';
+      const late = SHOW_LATE && (m === ask.current || ask.phase === 'late');
       return h('span', { class: `av-sum${late ? ' is-late' : ''}` }, `${A.monthName(m, now)}: עוד לא נמסרה${m === ask.month && !late ? ` (עד ${A.dayShort(ask.deadlineDay)})` : ''}`);
     };
     const canEnter = canMark(me);

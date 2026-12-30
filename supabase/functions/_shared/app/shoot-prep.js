@@ -23,6 +23,9 @@ import {
   parseDate, roundsOf, roundContext, isMonthlyRound, isBusinessDay, businessDaysBetween, addBusinessDays, isDaily, inLanding,
 } from './protocol-logic.js';
 import { dayKeyIL, atTimeIL, addDaysIL, startOfDayIL, daysBetweenIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): what is past its deadline still blocks the shoot day,
+// in words without "באיחור" (a deadline that passed is status 'today' then, app/protocol-logic.js).
+import { SHOW_LATE } from './late-off.js';
 import { materialsOf, listText, dayText, timeText } from './messages-logic.js';
 
 const clean = (v) => String(v ?? '').trim();
@@ -138,7 +141,8 @@ export function shootPrep(client, checks, state, { tasks = [], now = new Date() 
     const st = (id) => byId.get(`${x.pid}${id}`) || null;
     const soon = !!shoot && businessDaysBetween(now, shoot) <= 2;
     // Stuck: late, or waiting on the client when the shoot is two business days away or less.
-    const stuck = (s) => !!s && !s.complete && (s.status === 'overdue' || (s.status === 'client' && soon));
+    const passed = (s) => s.status === 'overdue' || (!SHOW_LATE && s.status === 'today' && !!s.dueAt && s.dueAt < now);
+    const stuck = (s) => !!s && !s.complete && (passed(s) || (s.status === 'client' && soon));
     const dueWords = (s) => (s.dueAt ? ` (היעד: ${whenWords(s.dueAt, now)})` : '');
     const block = (topic, detail, text, who) => ({ id: `${topic}:${detail}`, topic, text, who });
     const topics = Object.fromEntries(TOPICS.map((t) => [t.key, { ...t, item: `${x.pre}p14.${t.key}`, clear: false, blockers: [] }]));
@@ -183,7 +187,7 @@ export function shootPrep(client, checks, state, { tasks = [], now = new Date() 
       && (t.urgent || t.source === 'escalation' || (t.due_on && t.due_on < today))) : [];
     for (const t of teamTasks) {
       // An open exception is Lior's already: nothing to report, only to know.
-      const b = block('team', t.id, `${t.source === 'escalation' ? 'חריגה פתוחה אצל ליאור' : t.urgent ? 'משימה דחופה' : 'משימה באיחור'}: ${clean(t.title)}`, t.owner);
+      const b = block('team', t.id, `${t.source === 'escalation' ? 'חריגה פתוחה אצל ליאור' : t.urgent ? 'משימה דחופה' : SHOW_LATE ? 'משימה באיחור' : 'משימה פתוחה'}: ${clean(t.title)}`, t.owner);
       if (t.source === 'escalation') b.known = true;
       topics.team.blockers.push(b);
     }
@@ -198,8 +202,8 @@ export function shootPrep(client, checks, state, { tasks = [], now = new Date() 
     topics.missing.clear = x.n > 1 || !p05 || p05.complete || !mat.missing.length;
 
     // An employee's delay in anything else of the content stage.
-    const delayed = DELAY_PROCS.map((id) => st(id)).filter((s) => s && !s.complete && s.status === 'overdue');
-    for (const s of delayed) topics.delays.blockers.push(block('delays', s.proc.id, `באיחור: ${procText(s)}${dueWords(s)}`, ownerOf(s)));
+    const delayed = DELAY_PROCS.map((id) => st(id)).filter((s) => s && !s.complete && passed(s));
+    for (const s of delayed) topics.delays.blockers.push(block('delays', s.proc.id, `${SHOW_LATE ? 'באיחור' : 'עוד לא בוצע'}: ${procText(s)}${dueWords(s)}`, ownerOf(s)));
     topics.delays.clear = !delayed.length;
 
     const list = TOPICS.map((t) => topics[t.key]);

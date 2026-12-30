@@ -36,6 +36,8 @@ import { officeLinks, markFirstLanded, startControl } from './office-ui.js';
 import { emptyItem, dress } from './kit.js';
 import { dayKeyIL, dayFromKeyIL, endOfDayIL, inputValueIL, fromInputIL, weekdayIL, TZ } from './tz.js';
 import { warm, taken } from './supa.js';
+// Lateness hidden (the owner, 30.12.2026): a task whose day passed is a normal open task.
+import { SHOW_LATE } from './late-off.js';
 
 let viewer = null;
 let me = null;
@@ -534,7 +536,7 @@ function renderMine(now) {
   const byId = new Map(clients.map((c) => [c.id, c]));
   const row = (t) => {
     const c = byId.get(t.client_id);
-    const late = !t.done_at && t.due_on && t.due_on < today;
+    const late = SHOW_LATE && !t.done_at && t.due_on && t.due_on < today;
     return h('li', { class: `of-card${late ? ' is-late' : ''}${t.done_at ? ' is-done' : ''}` },
       h('div', { class: 'of-head' }, c ? h('a', { class: 'wclient', href: clientUrl(c.id, 'tasks') }, clientLabel(c)) : null, personChip(t.owner), taskBadge(t)),
       h('p', { class: 'of-line' }, t.title),

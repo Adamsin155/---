@@ -22,7 +22,8 @@ import {
   clientState, openItemsFor, IMPORT_NOTE, addFastMinutes, fastMsBetween, fastOpen, nextFastMoment, reviewClock, creditedTo, performanceReport,
 } from '../app/protocol-logic.js';
 import { PROTOCOL_HISTORY, itemSince } from '../app/protocol-versions.js';
-import { fastCases, ladderAt, ladderWords, reviewUrl } from '../app/fast-ladder.js';
+import { fastCases, ladderAt, ladderWords, reviewUrl, FAST_NOW_WORDS } from '../app/fast-ladder.js';
+import { SHOW_LATE } from '../app/late-off.js';
 import { lateItems, heldLate } from '../app/late-chain.js';
 import { daySummary } from '../app/day-summary.js';
 import { QA_KINDS, qaState, returnKey, fixedKey, returnNote, QA_MARK, describeOfficeMark } from '../app/office-marks.js';
@@ -574,10 +575,11 @@ test('the countdown on Ofir\'s "המשימות שלי": "נשארו", then "בא
   assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 2, 48)), 'נשארו 8 דק׳');
   const late = clocks('ofir', IL(2026, 10, 6, 10, 10, 50)).find((k) => k.proc.id === 'p07');
   assert.deepEqual([late.state, late.phase, Math.round(late.more / 1000)], ['expired', 'late', 250]); // 4:10 of the extra five
-  assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 10, 50)), 'באיחור · עוד 5 דק׳');
+  // Lateness hidden (app/late-off.js, the owner 30.12.2026): past his minutes it is "לבדיקה עכשיו", never "באיחור".
+  assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 10, 50)), SHOW_LATE ? 'באיחור · עוד 5 דק׳' : FAST_NOW_WORDS);
   const told = clocks('ofir', IL(2026, 10, 6, 10, 20)).find((k) => k.proc.id === 'p07');
   assert.deepEqual([told.state, told.phase], ['expired', 'told']);
-  assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 20)), 'באיחור · ליאור עודכן');
+  assert.equal(ladderWords(f7, IL(2026, 10, 6, 10, 20)), SHOW_LATE ? 'באיחור · ליאור עודכן' : FAST_NOW_WORDS);
   // Late ones first; the row stays until it is done (also the next day).
   assert.deepEqual(clocks('ofir', IL(2026, 10, 7, 12)).map((k) => k.phase), ['told']);
   // Nobody else has these clocks: not Lior (whose only item of 22א is the drive), not Irit, not Ilai.
@@ -598,7 +600,7 @@ test('who waits sees where it is: Ilai\'s card ("אצל אופיר לבדיקה 
   const st = (x) => stateOf(w, x, now);
   const [f] = casesAt(w, now);
   assert.equal(ladderWords(f, now, { waiting: true }), 'אצל אופיר לבדיקה · נשארו 7 דק׳');
-  assert.equal(ladderWords(f, IL(2026, 10, 7, 10, 12), { waiting: true }), 'אצל אופיר לבדיקה · באיחור');
+  assert.equal(ladderWords(f, IL(2026, 10, 7, 10, 12), { waiting: true }), SHOW_LATE ? 'אצל אופיר לבדיקה · באיחור' : 'אצל אופיר לבדיקה');
   // Ilai: the card of the first 9 stays while they are with Ofir.
   assert.deepEqual(ilaiWork({ clients: w.clients, stateOf: st, checks: w.checks, now }).first.map((x) => [x.client.id, x.qa.stage]), [[c.id, 'ofir']]);
   // Irit: one line, plain, with no reminder behind it, to the client's card.

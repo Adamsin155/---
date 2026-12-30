@@ -17,6 +17,8 @@ import { PEOPLE, CRITICAL_TITLE, CRITICAL_MISTAKES, editorsOf, editorNames, shar
 import { editingDaysOf } from './protocol-versions.js';
 import { clientState, WAIT, WAITED, waitNote, endWaitNote } from './protocol-logic.js';
 import { dayFromKeyIL, endOfDayIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): a task whose day passed is amber like today's, not pink.
+import { SHOW_LATE } from './late-off.js';
 import {
   loadChecks, setCheck, clearCheck, setChecksBulk, addTask, setTaskDone, setTaskStarted, loadAllLog, loadDirectory,
 } from './protocol-data.js';
@@ -959,7 +961,7 @@ function renderBriefs() {
           h('strong', {}, c?.name || 'לקוח'), taskBadge(t),
           // The day it is due as a pill: pink once it has passed, amber on the day itself.
           t.due_on && dayFromKeyIL(t.due_on) ? pill(h('span', { class: 'num' }, `עד ${formatWhen(endOfDayIL(dayFromKeyIL(t.due_on)))}`),
-            endOfDayIL(dayFromKeyIL(t.due_on)) < new Date() ? 'late' : dayFromKeyIL(t.due_on) <= new Date() ? 'today' : 'plain') : null),
+            endOfDayIL(dayFromKeyIL(t.due_on)) < new Date() ? (SHOW_LATE ? 'late' : 'today') : dayFromKeyIL(t.due_on) <= new Date() ? 'today' : 'plain') : null),
         h('p', { class: 'prod-task-t' }, t.title),
         from ? h('p', { class: 'muted' }, `ביקש/ה: ${PEOPLE[from]?.name || from}`) : null,
         briefDetails(t, isNirel()),

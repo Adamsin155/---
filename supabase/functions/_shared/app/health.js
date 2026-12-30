@@ -35,6 +35,8 @@ import { isOwnerView } from './team-rules.js';
 import { isManager } from './manager-rules.js';
 import { AUTO_NOTE } from './characterization.js';
 import { TOPIC_NOTE } from './shoot-prep.js';
+// Lateness hidden (the owner, 30.12.2026): no colour, reason or count because a deadline passed.
+import { SHOW_LATE } from './late-off.js';
 import {
   partsIL, dayKeyIL, weekdayIL, atTimeIL, addDaysIL, startOfDayIL, endOfDayIL, daysBetweenIL, dayFromKeyIL, needsYear,
 } from './tz.js';
@@ -349,7 +351,7 @@ export function clientHealth(client, state, extras = {}) {
   const who = (s) => responsibleOf(s, checks, client, now);
 
   // Late: red past 2 business days on anything critical; yellow before that.
-  for (const s of state.states) {
+  for (const s of SHOW_LATE ? state.states : []) {
     let dueAt = null;
     if (s.proc.recurring === 'daily') continue; // 14: a day that passed unanswered is gone, never late
     if (s.proc.recurring) {
@@ -426,7 +428,7 @@ export function clientHealth(client, state, extras = {}) {
     }
     if (t.urgent && open > URGENT_OPEN) { add('red', 'urgent-task', { ...base, text: `משימה דחופה פתוחה ${lateWords(created, now)}` }); continue; }
     const due = t.due_on ? endOfDayIL(dayFromKeyIL(t.due_on)) : null;
-    if (due && due < now) add('yellow', 'late-task', { ...base, text: `משימה באיחור ${lateWords(due, now)}`, since: due, days: businessDaysBetween(due, now) });
+    if (SHOW_LATE && due && due < now) add('yellow', 'late-task', { ...base, text: `משימה באיחור ${lateWords(due, now)}`, since: due, days: businessDaysBetween(due, now) });
   }
 
   // The client's own score (surveys, stage 4), when there is one.
@@ -438,7 +440,7 @@ export function clientHealth(client, state, extras = {}) {
 
   // Deliverables behind the promised pace.
   const pace = deliverablesPace(client, state, checks, now);
-  if (pace.behind.length) {
+  if (SHOW_LATE && pace.behind.length) {
     add('red', 'pace', {
       who: 'lior', text: 'פיגור בקצב התוצרים', procId: pace.behind[0].key === 'videos' ? 'p27' : 'p23',
       what: pace.behind.map((p) => `${p.label} ${p.done}/${p.total}, צפוי ${p.expected}`).join(' · '),
@@ -709,7 +711,7 @@ export function timeline(client, state, checks = {}, now = new Date()) {
         .map((i) => checks[i.key]).sort((a, b) => new Date(b.at) - new Date(a.at))[0] || null;
       done.push({
         procId: s.proc.id, what: procName(s.proc), at: s.completedAt, by: last?.by_email || null,
-        auto: isAutoCheck(last), imported: isImported(s.proc, checks), late: !!(s.dueAt && s.completedAt > s.dueAt),
+        auto: isAutoCheck(last), imported: isImported(s.proc, checks), late: SHOW_LATE && !!(s.dueAt && s.completedAt > s.dueAt),
       });
     } else if (s.ready) {
       current.push({ procId: s.proc.id, what: procName(s.proc), who: responsibleOf(s, checks, client, now), until: s.dueAt, status: s.status, wait: s.wait || null });
@@ -786,6 +788,7 @@ export function colorCounts(entries) {
 
 // Items late right now: overdue processes (never ones waiting on the client) and overdue tasks.
 export function lateNow(clients, stateOf, tasks = [], now = new Date()) {
+  if (!SHOW_LATE) return 0;
   const live = new Map(clients.filter((c) => (c.status === 'active' || c.status === 'ending') && !inLanding(c)).map((c) => [c.id, c]));
   let n = 0;
   for (const c of live.values()) n += stateOf(c).states.filter((s) => s.status === 'overdue').length;
@@ -1001,7 +1004,7 @@ export function teamRows(keys, { work, rows = [], log = null, changes = null, di
     return {
       key,
       open: w.filter((g) => g.status !== 'client').length,
-      late: w.filter((g) => g.status === 'overdue').length,
+      late: SHOW_LATE ? w.filter((g) => g.status === 'overdue').length : 0,
       week: w.filter((g) => g.status !== 'overdue' && g.status !== 'client' && ['today', 'tomorrow', 'week'].includes(bucketOf(g.status, g.dueAt, now))).length,
       done: mine.length, onTime, rate: mine.length ? onTime / mine.length : null,
       median: median(mine.map((r) => r.min)), norm: median(mine.map((r) => r.targetMin)),

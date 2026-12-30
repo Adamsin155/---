@@ -14,6 +14,9 @@ import {
   lateWords, reworkCounts, historyKeys, withHistory, STATION_NORM,
 } from '../app/health.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+// Lateness hidden (the owner, 30.12.2026): the tests of lateness run when app/late-off.js has SHOW_LATE = true.
+import { SHOW_LATE } from '../app/late-off.js';
+const LATE_SKIP = { skip: !SHOW_LATE && 'lateness hidden (app/late-off.js)' };
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -50,7 +53,7 @@ test('green: everything on time, the client heard from us, nothing waits', () =>
   assert.equal(health({ ...c, status: 'cancelled' }, checks, '2026-10-11T12:00:00+03:00').color, null);
 });
 
-test('red: a critical item more than 2 business days late; yellow up to 2; one name', () => {
+test('red: a critical item more than 2 business days late; yellow up to 2; one name', LATE_SKIP, () => {
   // Process 11 (setting the shoot day) is due 3 business days after the meeting: Thursday 15.10 at the office's close (18:00).
   const checks = onboarded();
   const late = (now) => find(health(base, checks, now), null, 'p11');
@@ -135,7 +138,7 @@ test('red: a login broken for more than 2 business days', () => {
   assert.equal(find(health(base, onboarded(), '2026-10-15T10:00:00+03:00', { access: a('2026-10-13T10:00:00+03:00') }), 'access'), undefined);
 });
 
-test('exceptions: urgent is red, open over a business day is red, a fresh one yellow; urgent tasks and late tasks', () => {
+test('exceptions: urgent is red, open over a business day is red, a fresh one yellow; urgent tasks and late tasks', LATE_SKIP, () => {
   const t = (o) => ({ id: `t${Math.random()}`, client_id: 'c1', title: 'הלקוח מתלונן על העיכוב', owner: 'lior', done_at: null, due_on: null, urgent: false, source: 'escalation', created_at: '2026-10-13T10:00:00+03:00', ...o });
   const h = (tasks, now = '2026-10-13T12:00:00+03:00') => health(base, onboarded(), now, { tasks });
   assert.deepEqual([find(h([t({ urgent: true })]), 'escalation-urgent').color, find(h([t({ urgent: true })]), 'escalation-urgent').who], ['red', 'lior']);
@@ -153,7 +156,7 @@ test('exceptions: urgent is red, open over a business day is red, a fresh one ye
   assert.deepEqual(codes(h([t({ done_at: '2026-10-13T11:00:00+03:00', urgent: true }), t({ client_id: 'c2', urgent: true })])).filter((x) => /escalation|task/.test(x)), []);
 });
 
-test('red: deliverables behind the promised pace, never for what the client holds', () => {
+test('red: deliverables behind the promised pace, never for what the client holds', LATE_SKIP, () => {
   // Shot on Sunday 11.10: the videos are promised by the end of the 5th business day after, Sunday 18.10.
   const c = { ...base, shoot_at: '2026-10-11T10:00:00+03:00', deliverables: { videos: 25, graphics: 35, shoot_days: 1, done: { videos: 0 } } };
   const checks = { ...onboarded(c), ...done(c, ['p23'], '2026-10-12T15:00:00+03:00') };
@@ -391,7 +394,7 @@ test('screen 1: one row per client, the Thursday summary as one row, office rows
   assert.deepEqual(officeReasons(null, at('2026-10-13T10:00:00+03:00')), []);
 });
 
-test('screen 1 numbers: late now, on time by week (waiting and others\' stops left out), shoot days ahead', () => {
+test('screen 1 numbers: late now, on time by week (waiting and others\' stops left out), shoot days ahead', LATE_SKIP, () => {
   const now = at('2026-10-20T10:00:00+03:00');
   const c = { ...base, editor: 'nadia', shoot_at: '2026-10-14T10:00:00+03:00' };
   const s = clientState(c, onboarded(c), now);
@@ -422,7 +425,7 @@ test('screen 1 numbers: late now, on time by week (waiting and others\' stops le
   assert.deepEqual(shootsAhead([r, { ...r, id: 'c3', status: 'ended' }], at('2026-10-20T10:00:00+03:00')).map((x) => x.round), [1, 2]);
 });
 
-test('screen 4: open, late, this week, on time, median vs norm, editor load vs cap, returns, "not relevant" and date changes', () => {
+test('screen 4: open, late, this week, on time, median vs norm, editor load vs cap, returns, "not relevant" and date changes', LATE_SKIP, () => {
   const c = { ...base, editor: 'nadia', shoot_at: '2026-10-14T10:00:00+03:00' };
   const row = (key, action, when, by) => ({ client_id: 'c1', item_key: key, action, at: when, by_email: by, note: null });
   const log = [

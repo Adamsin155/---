@@ -7,6 +7,8 @@
 import { PHASES, PROCESSES, WORK_HOURS, NO_BULK, APPROVALS, FAST_LADDER, PHOTOGRAPHERS, isEditorOf, crewOf, starProcess, isRetired } from './protocol.js';
 import { SPECS, TERM_MONTHS, PACKAGES, PAID_ADDONS } from './catalog.js';
 import { holidayOn as closedOn, erevOn } from './holidays.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-off.js';
 import { adjustForVersion, laterDue, itemSince, versionOf } from './protocol-versions.js';
 import {
   dateIL, dayKeyIL, weekdayIL, atTimeIL, endOfDayIL, addDaysIL, daysBetweenIL, partsIL,
@@ -918,11 +920,14 @@ export function clientState(client, checks = {}, now = new Date()) {
       continue;
     }
     // Items added to the protocol after the client started never make it late.
-    s.late = !s.complete && !!(s.dueAt && s.dueAt < now)
+    const passed = !s.complete && !!(s.dueAt && s.dueAt < now)
       && (!!s.gap || s.proc.items.some((i) => !i.optional && !i.fresh && !isResolved(i, checks[i.key], now)));
+    // Lateness hidden (app/late-off.js): a passed deadline is an open item of today, never 'overdue'.
+    s.late = SHOW_LATE && passed;
     if (s.complete) s.status = 'done';
     else if (s.wait) s.status = 'client'; // stuck on the client, not on us
     else if (s.late) s.status = 'overdue';
+    else if (passed) s.status = 'today';
     else if (s.dueAt && sameDay(s.dueAt, now)) s.status = 'today';
     else s.status = s.ready ? 'open' : 'waiting';
   }

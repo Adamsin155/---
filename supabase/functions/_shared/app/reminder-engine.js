@@ -31,6 +31,8 @@ import { STAFF_PEOPLE, TEAM_PEOPLE, isSilent } from './protocol.js';
 import { ofirMeetings as meetingsOf } from './office-marks.js';
 import { dayKeyIL, atTimeIL, dayFromKeyIL, weekdayIL, addDaysIL, endOfDayIL } from './tz.js';
 import { shootCases, quietWindow } from './production.js';
+// Lateness hidden and the "ממתין ללקוח" ring off (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE, WAITING_RING } from './late-off.js';
 
 const MIN = 6e4;
 const live = (c) => c.status === 'active' || c.status === 'ending';
@@ -139,6 +141,8 @@ export function candidates(env, { until = env.now } = {}) {
   const out = [];
   const today = atTimeIL(env.now, 0);
   for (const rule of RULES) {
+    // "ממתין ללקוח" every hour (waitNag): off while WAITING_RING is false.
+    if (!WAITING_RING && rule.id === WAIT_NAG) continue;
     for (const inst of rule.instances(env)) {
       const anchors = { today, ...inst.anchors };
       const steps = typeof rule.steps === 'function' ? rule.steps(inst, env) : rule.steps;
@@ -146,7 +150,9 @@ export function candidates(env, { until = env.now } = {}) {
       const due = [];
       const fresh = freshCase(rule, inst);
       for (const [n, step] of steps.entries()) {
-        if (fresh && step.overdue) continue;
+        // Lateness hidden (app/late-off.js): no step about lateness goes out ("באיחור",
+        // "עדיין באיחור", the copies to the managers and the owners, the fast ladder's late rings).
+        if ((fresh || !SHOW_LATE) && step.overdue) continue;
         const at = timeOf(step, anchors);
         if (!at) continue;
         if (step.expires && anchors[step.expires] && env.now >= anchors[step.expires]) continue;
@@ -302,7 +308,8 @@ export function personWork(env, person) {
   for (const t of env.tasks) {
     const c = env.clientById.get(t.client_id);
     if (!c || t.owner !== person || !t.due_on) continue;
-    if (t.due_on < todayKey) overdue.push({ client: clientLabel(c), what: t.title, at: dayFromKeyIL(t.due_on) });
+    // Lateness hidden: a task whose day passed is in "היום", it still has to be done.
+    if (t.due_on < todayKey) (SHOW_LATE ? overdue : today).push({ client: clientLabel(c), what: t.title, at: dayFromKeyIL(t.due_on) });
     else if (t.due_on === todayKey) today.push({ client: clientLabel(c), what: t.title, at: dayFromKeyIL(t.due_on) });
   }
   const by = (a, b) => (a.at || 0) - (b.at || 0);
@@ -424,11 +431,16 @@ export function planDigests({ env, now = env.now, log = [], active = new Set(), 
     const sinceDay = log.filter((r) => r.person === OWNER && r.level === 'board' && r.status === 'sent' && dayKeyIL(asDate(r.created_at)) === day);
     const { keep, drop } = split([...sinceDay, ...queuedFor(OWNER)]);
     const board = digestLines({ rows: keep, max: 10, clientName });
-    let lines = [...pushLines(summaryOf(env, now)), ...(board.length ? ['עוד מהיום:', ...board] : [])];
+    const sum = summaryOf(env, now);
+    let lines = [...pushLines(sum), ...(board.length ? ['עוד מהיום:', ...board] : [])];
     // The weekly report: Thursday, or the last business day of the week when Thursday is a holiday.
     const weekly = lastBusinessDayOfWeek(now);
     if (weekly) lines = [...lines, ...weeklyReport(env, log, now)];
-    out.push({ key: `digest:eod:owner:${day}`, kind: 'owner', person: OWNER, title: weekly ? 'סיכום היום ודוח שבועי' : 'סיכום היום', lines, url: EOD.url, include: keep.filter((r) => r.status === 'queued'), drop: drop.filter((r) => r.status === 'queued') });
+    // Lateness hidden (app/late-off.js): the summary is only "of today, not done"; with nothing
+    // in it (and nothing of the board or the weekly report), it is not sent.
+    if (!SHOW_LATE && sum.empty && !sum.assign && !board.length && !weekly) {
+      if (drop.length) out.push({ key: null, person: OWNER, drop: drop.filter((r) => r.status === 'queued') });
+    } else out.push({ key: `digest:eod:owner:${day}`, kind: 'owner', person: OWNER, title: weekly ? 'סיכום היום ודוח שבועי' : 'סיכום היום', lines, url: EOD.url, include: keep.filter((r) => r.status === 'queued'), drop: drop.filter((r) => r.status === 'queued') });
   }
   if (env.hasStaff(OWNER) && business && within(DIGESTS.ownerWeek) && firstBusinessDayOfWeek(now)) {
     // Also what waited for the owner since the last digest (an immediate case that
@@ -549,7 +561,7 @@ function weeklyReport(env, log, now) {
   const pushLine = Object.keys(pushes).length
     ? [`כל ההודעות לטלפון השבוע (עם עדכונים ותקצירים): ${Object.entries(pushes).map(([p, n]) => `${personName(p)} ${n}`).join(', ')}`]
     : [];
-  return ['דוח שבועי:', ringLine, ...pushLine, `לא מחוברים להתראות: ${unconnected}`, `תהליכים באיחור עכשיו: ${late}`];
+  return ['דוח שבועי:', ringLine, ...pushLine, `לא מחוברים להתראות: ${unconnected}`, ...(SHOW_LATE ? [`תהליכים באיחור עכשיו: ${late}`] : [])];
 }
 
 // The owner's Sunday 08:30 digest: characterizations, shoot days, deliveries,

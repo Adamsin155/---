@@ -14,6 +14,9 @@ import {
 import { editorLoad, swapClock, swapReasonNeeded, swapNote, reasonOf } from '../app/qa-logic.js';
 import { autoReasonOf } from '../app/auto-assign.js';
 import { REASON_KEY, describeOfficeMark } from '../app/office-marks.js';
+// Lateness hidden (the owner, 30.12.2026): the tests of lateness run when app/late-off.js has SHOW_LATE = true.
+import { SHOW_LATE } from '../app/late-off.js';
+const LATE_SKIP = { skip: !SHOW_LATE && 'lateness hidden (app/late-off.js)' };
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -34,7 +37,7 @@ const all = (w, c, ids, at, note = null) => { for (const id of ids) for (const k
 const UPTO_SHOOT = ['p01', 'p02', 'p03', 'p04', 'p05', 'p05b', 'p06', 'p07', 'p07a', 'p07b', 'p08', 'p08b', 'p09', 'p10', 'p11', 'p12a', 'p12', 'p13', 'p14', 'p15', 'p16', 'p17', 'p17b', 'p18', 'p18b', 'p19', 'p19b', 'p21'];
 
 // ── The stuck client ────────────────────────
-test('stuck: how long what blocks the client has been open, and with whom', () => {
+test('stuck: how long what blocks the client has been open, and with whom', LATE_SKIP, () => {
   const now = IL(2026, 10, 22, 10); // Thursday
   const w = world();
   // Editing assigned to Nadia on Sunday 11.10: due Tuesday 13.10 (two business days), seven business days ago.
@@ -155,7 +158,7 @@ test('a swap and the editing clocks: on time the days start over, a late job kee
   assert.equal(swapReasonNeeded({ shootType: 'dms', editor: null, late: true, restart: true }), false);
 });
 
-test('the reason mark of a swap: who, from whom, what happened to the clocks; it replaces the automatic assignment\'s mark', () => {
+test('the reason mark of a swap: who, from whom, what happened to the clocks; it replaces the automatic assignment\'s mark', LATE_SKIP, () => {
   const w = world();
   const c = editing(w);
   mark(w, c, REASON_KEY(''), IL(2026, 10, 18, 12), JSON.stringify({ editor: 'nadia', reason: 'שיוך אוטומטי בסיום יום הצילום, לפי העומס', preselected: null, joint: false, auto: true, kept: false }));

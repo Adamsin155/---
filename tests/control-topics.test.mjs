@@ -9,6 +9,11 @@ import { clientState, IMPORT_NOTE } from '../app/protocol-logic.js';
 import {
   controlTopics, TOPIC_KEYS, topicLabel, ageText, unseenTopics, topicsRecord, recordText,
 } from '../app/control-topics.js';
+import { SHOW_LATE } from '../app/late-off.js';
+
+// These pin which items are late; with lateness hidden (app/late-off.js, the owner 30.12.2026) none is,
+// and the test at the end of this file says so. They run again when SHOW_LATE is true.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const NOW = IL(2026, 10, 20, 10); // Tuesday
@@ -49,7 +54,7 @@ test('the nine topics, in the protocol\'s order and with the protocol\'s own wor
   assert.equal(topicLabel('fixes'), 'תיקונים');
 });
 
-test('contracts and signatures: Stav\'s deals before there is a client, and process 1 in a client opened by hand', () => {
+test('contracts and signatures: Stav\'s deals before there is a client, and process 1 in a client opened by hand', { skip: LATE_SKIP }, () => {
   const w = world();
   const a = client(w, { name: 'חדש' });
   const b = client(w, { name: 'נשלח' });
@@ -106,7 +111,7 @@ test('the WhatsApp group and the intro message: no topic any more (v13: process 
   assert.ok(!Object.values(t).some((x) => x.items.some((i) => /קבוצה|הודעת היכרות/.test(i.text) || i.hash === 'p02')));
 });
 
-test('characterization meetings: today and the next business day, none set, and a meeting that passed without being saved', () => {
+test('characterization meetings: today and the next business day, none set, and a meeting that passed without being saved', { skip: LATE_SKIP }, () => {
   const w = world();
   client(w, { name: 'לא נקבעה' });
   client(w, { name: 'היום', char_at: IL(2026, 10, 20, 14).toISOString() });
@@ -129,7 +134,7 @@ test('characterization meetings: today and the next business day, none set, and 
 });
 function world_with(fn) { const w = world(); fn(w); return w; }
 
-test('shoot days: the coming week, and a client whose day should have been set', () => {
+test('shoot days: the coming week, and a client whose day should have been set', { skip: LATE_SKIP }, () => {
   const w = world();
   const soon = client(w, { name: 'ביום חמישי', shoot_at: IL(2026, 10, 22, 10).toISOString(), char_at: IL(2026, 10, 12, 10).toISOString() });
   all(w, soon, [...UPTO_CHAR, 'p11'], IL(2026, 10, 13, 9), IMPORT_NOTE);
@@ -153,7 +158,7 @@ test('shoot days: the coming week, and a client whose day should have been set',
   assert.deepEqual(rows(topics(w).shoots)[0], ['סבב', 'יום צילום · סבב 2', false]);
 });
 
-test('open tasks, late first; corrections the client asked for; client approvals', () => {
+test('open tasks, late first; corrections the client asked for; client approvals', { skip: LATE_SKIP }, () => {
   const w = world();
   const g = client(w, { name: 'גרפיקות', char_at: IL(2026, 10, 12, 10).toISOString() });
   all(w, g, UPTO_CHAR, IL(2026, 10, 12, 13), IMPORT_NOTE);
@@ -207,7 +212,7 @@ test('open tasks, late first; corrections the client asked for; client approvals
   assert.deepEqual(rows(topics(w).approvals).map((x) => x[0]), ['גרפיקות']);
 });
 
-test('employees who have not finished, and the clients to get back to', () => {
+test('employees who have not finished, and the clients to get back to', { skip: LATE_SKIP }, () => {
   const w = world();
   w.work = [{ key: 'irit', late: 0, urgent: 0, today: 2, open: 3 }, { key: 'nadia', late: 2, urgent: 0, today: 0, open: 5 }, { key: 'ilai', late: 0, urgent: 1, today: 1, open: 2 }, { key: 'yariv', late: 4, urgent: 1, today: 0, open: 6 }];
   const a = client(w, { name: 'הגיע מועד' });
@@ -253,4 +258,20 @@ test('how long: today, since yesterday, business days', () => {
   assert.equal(ageText(IL(2026, 10, 16, 9), NOW), '3 ימי עסקים'); // since Friday: Sunday, Monday and today
   assert.equal(ageText(IL(2026, 10, 15, 9), IL(2026, 10, 18, 9)), 'יום עסקים אחד'); // Thursday to Sunday
   assert.equal(ageText(null, NOW), '');
+});
+
+test('lateness hidden (app/late-off.js, the owner 30.12.2026): no topic item is late and no topic counts "באיחור"', { skip: SHOW_LATE }, () => {
+  const w = world();
+  const b = client(w, { name: 'נשלח' });
+  mark(w, b, 'p01.prepared', IL(2026, 10, 15, 9));
+  mark(w, b, 'p01.sent', IL(2026, 10, 15, 9, 5));
+  const late = client(w, { name: 'בלי פגישה', deal_at: IL(2026, 10, 1, 9).toISOString() });
+  all(w, late, ['p01', 'p02'], IL(2026, 10, 1, 10));
+  w.tasks = [{ id: 't1', client_id: late.id, title: 'משימה', owner: 'irit', due_on: '2026-10-12', done_at: null, source: 'manual' }];
+  const t = topics(w);
+  assert.ok(Object.values(t).some((x) => x.count > 0));
+  for (const x of Object.values(t)) {
+    assert.equal(x.late, 0, x.key);
+    assert.ok(x.items.every((i) => i.late === false), x.key);
+  }
 });

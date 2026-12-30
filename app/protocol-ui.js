@@ -5,6 +5,7 @@ import {
 } from './supa.js';
 // The session's data cache between the staff pages and the server (docs/ops.md, section 60).
 import { shownFromStore } from './session-store.js';
+import { SHOW_LATE } from './late-off.js';
 import { warmDirectory } from './protocol-data.js';
 import { h } from './quote-doc.js';
 import { PEOPLE, PROCESSES, scopeOf } from './protocol.js';
@@ -96,7 +97,8 @@ export function leafOf(d, now = new Date(), { late = true } = {}) {
   if (!d) return null;
   const days = daysBetweenIL(now, d);
   const top = days === 0 ? 'היום' : days === 1 ? 'מחר' : days === -1 ? 'אתמול' : weekdayFmt.format(d);
-  const tone = d < now ? (late ? 'pink' : 'orange') : days === 0 ? 'navy' : days === 1 ? 'blue' : 'purple';
+  // Lateness hidden (app/late-off.js): a moment that passed is not pink or amber, it is of today.
+  const tone = d < now ? (!SHOW_LATE ? 'navy' : late ? 'pink' : 'orange') : days === 0 ? 'navy' : days === 1 ? 'blue' : 'purple';
   const p = partsIL(d);
   return { top, day: needsYear(d, now) ? `${p.day}.${p.month}` : String(p.day), sub: isEndOfDay(d) ? null : timeFmt.format(d), tone, label: formatWhen(d, now) };
 }
@@ -146,11 +148,13 @@ export function endWaitText(before, after) {
 export const CLIENT_PROCS = new Set(['p05', 'p07', 'p11', 'p13', 'p23', 'p26', 'p27']);
 
 export const STATUS_TEXT = {
-  overdue: 'באיחור', today: 'להיום', open: 'פתוח', waiting: 'טרם התחיל', done: 'הושלם', due: 'לביצוע השבוע',
+  overdue: SHOW_LATE ? 'באיחור' : 'להיום', today: 'להיום', open: 'פתוח', waiting: 'טרם התחיל', done: 'הושלם', due: 'לביצוע השבוע',
   client: 'ממתין ללקוח',
 };
 
 export function statusBadge(status, dueAt, now = new Date()) {
+  // Lateness hidden (app/late-off.js): whatever is still 'overdue' anywhere shows as of today.
+  if (!SHOW_LATE && status === 'overdue') status = 'today';
   const text = status === 'overdue' && dueAt ? `באיחור · ${lateBy(dueAt, now)}` : STATUS_TEXT[status];
   return h('span', { class: `sbadge s-${status}` }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), text);
 }

@@ -21,6 +21,8 @@ import { emptyItem, dress, dateLeaf } from './kit.js';
 import { canManageTeam } from './team-rules.js';
 import { officeLinks } from './office-ui.js';
 import { SURVEY_TABLE, SURVEY_REPORT_COLS } from './surveys.js';
+// Lateness hidden (the owner, 30.12.2026): no "מה נסגר באיחור", no "באיחור" count.
+import { SHOW_LATE } from './late-off.js';
 
 const PAGE = 1000;
 async function all(build) {
@@ -128,7 +130,7 @@ function renderOnTime() {
     h('tbody', {},
       ...d.roles.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), ...r.trend.map((t) => h('td', { class: 'num' }, t.done ? `${pct(t.rate)} (${t.done})` : '—')))),
       h('tr', { class: 'is-total' }, h('th', { scope: 'row' }, 'כולם'), ...d.trend.map((t) => h('td', { class: 'num' }, t.done ? `${pct(t.rate)} (${t.done})` : '—')))));
-  $('in-late-wrap').hidden = !d.late.length;
+  $('in-late-wrap').hidden = !SHOW_LATE || !d.late.length;
   fill($('in-late'), d.late.map((r) => h('li', {},
     h('a', { class: 'wclient', href: `client.html?id=${encodeURIComponent(r.client.id)}#${r.proc.id}` }, clientLabel(r.client)),
     ` · ${r.proc.num} ${r.proc.title} · `, ...r.people.map((p) => personChip(p)), h('span', { class: 'muted' }, ` · נסגר ${dayText(r.completedAt)}, היעד ${dayText(r.dueAt)}`))));
@@ -178,7 +180,7 @@ function renderRequests() {
     fact('rq-ontime', 'טופלו בזמן', r.handled ? `${r.onTime} מתוך ${r.handled} (${pct(r.rate)})` : '—'),
     fact('rq-urgent', `דחופות, תוך ${URGENT_MIN} דק׳`, r.urgent ? `${r.urgentOnTime} מתוך ${r.urgent}` : 'לא היו'),
     fact('rq-median', 'זמן טיפול חציוני', r.medianMin === null ? '—' : `${officeMinutes(Math.round(r.medianMin))} בשעות משרד`),
-    fact('rq-open', 'עדיין פתוחות', r.open ? `${r.open}${r.openLate ? `, מהן ${r.openLate} באיחור` : ''}` : 'אין'));
+    fact('rq-open', 'עדיין פתוחות', r.open ? `${r.open}${SHOW_LATE && r.openLate ? `, מהן ${r.openLate} באיחור` : ''}` : 'אין'));
 }
 
 function renderSatisfaction() {
@@ -264,7 +266,8 @@ mountSession(async (staff) => {
   $('link-payouts').hidden = !canSeePayouts(v);
   $('link-payouts').before(...officeLinks(v, 'insights.html'));
   $('in-ro').hidden = v.me !== 'lior';
-  if (v.me === 'lior') { $('nav-owner').textContent = 'כל הלקוחות במבט'; $('nav-owner').href = 'owner.html#all'; }
+  if (v.me === 'lior' && SHOW_LATE) { $('nav-owner').textContent = 'כל הלקוחות במבט'; $('nav-owner').href = 'owner.html#all'; }
+  else if (!SHOW_LATE) $('nav-owner').textContent = 'מבט מנהל';
   monthOptions();
   await load();
 });

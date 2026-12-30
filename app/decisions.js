@@ -34,6 +34,8 @@ import { dayKeyIL, TZ } from './tz.js';
 import { mountApprovals } from './approvals-ui.js';
 import { emptyItem, dress } from './kit.js';
 import { canSeeOfficeQueues } from './manager-rules.js';
+// Lateness hidden (the owner, 30.12.2026): no "באיחור" badge or line in the lists.
+import { SHOW_LATE } from './late-off.js';
 
 let viewer = null;
 let me = null;
@@ -149,7 +151,7 @@ function render() {
   if (cc.show) renderCampaigns(cc, now);
   $('ls-n').textContent = String(list.length);
   fill($('ls-list'), ...(list.length ? list.map((r) => h('li', { class: 'of-card' },
-    h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: r.url }, r.title), landingTag(clientOf(r.clientId)), r.overdue && clientOf(r.clientId)?.landing !== true ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'באיחור') : null),
+    h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: r.url }, r.title), landingTag(clientOf(r.clientId)), SHOW_LATE && r.overdue && clientOf(r.clientId)?.landing !== true ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'באיחור') : null),
     r.body ? h('p', { class: 'of-line' }, r.body) : null)) : [emptyItem('אין כרגע הסלמות שמחכות להחלטה שלך.')]));
   renderListRest(lists);
   // Long queues are short on the screen: the first five and "הצג עוד" (the count stays whole).
@@ -183,12 +185,12 @@ function lateOwnersOf(r) {
 function renderListRest({ mine, others }) {
   fill($('ls-rest'),
     others.length ? h('details', { class: 'ls-others', id: 'ls-others' },
-      h('summary', {}, h('span', {}, `באיחור אצל אחרים ובבקרת האיכות של אופיר`), h('span', { class: 'n' }, String(others.length))),
+      h('summary', {}, h('span', {}, SHOW_LATE ? `באיחור אצל אחרים ובבקרת האיכות של אופיר` : 'בבקרת האיכות של אופיר'), h('span', { class: 'n' }, String(others.length))),
       h('ul', { class: 'ls-mini' }, ...others.map((r) => h('li', {}, h('a', { href: r.url }, r.title))))) : null,
-    mine.length ? h('p', { class: 'of-line ls-mine', id: 'ls-mine' },
+    SHOW_LATE && mine.length ? h('p', { class: 'of-line ls-mine', id: 'ls-mine' },
       mine.length === 1 ? 'פריט אחד שלך באיחור, ' : `${mine.length} פריטים שלך באיחור, `,
       h('a', { href: 'clients.html#late' }, 'בלשונית ״באיחור״')) : null);
-  $('ls-rest').hidden = !others.length && !mine.length;
+  $('ls-rest').hidden = !others.length && !(SHOW_LATE && mine.length);
 }
 
 // ── Exceptions: the fixed path ──────────────

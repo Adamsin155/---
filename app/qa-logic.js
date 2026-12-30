@@ -13,6 +13,8 @@ import {
   QA_KINDS, qaState, qaDue, qaWaited, meetingNow, kindOfProc, readJson, REASON_KEY, readTodo, TODO_KEY,
 } from './office-marks.js';
 import { fastCaseOf, fastWaited } from './fast-ladder.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-off.js';
 
 export const QA_TARGET_MINUTES = 60;
 const baseId = (id) => id.replace(/^r\d+-/, '');
@@ -48,7 +50,7 @@ export function qaQueue({ clients, stateOf, checks, meetings = [], now = new Dat
         target: fast ? fast.spec.minutes : QA_TARGET_MINUTES,
         readyAt: q.readyAt, dueAt, waited: inLanding(c) ? 0 : fast ? fastWaited(fast, now) : qaWaited(meetings, q.readyAt, now),
         // The work is in the queue as usual; the hour is not counted while the client is in landing.
-        late: !inLanding(c) && now >= dueAt, landing: inLanding(c),
+        late: SHOW_LATE && !inLanding(c) && now >= dueAt, landing: inLanding(c),
       });
     }
   }
@@ -187,7 +189,7 @@ export function swapReasonNeeded() {
 export function swapNote({ editor, from, reason = '', preselected: pre = null, joint = false, restart = false, late = false, prev = null }) {
   const why = String(reason || '').trim();
   const text = [`החלפת עורך: מ${editorName(from)} ל${editorName(editor)}`, why || null,
-    restart ? 'מועדי העריכה נספרים מחדש מהיום' : late ? 'המועדים לא השתנו, העריכה נשארת באיחור' : 'המועדים לא השתנו'].filter(Boolean).join(' · ');
+    restart ? 'מועדי העריכה נספרים מחדש מהיום' : late && SHOW_LATE ? 'המועדים לא השתנו, העריכה נשארת באיחור' : 'המועדים לא השתנו'].filter(Boolean).join(' · ');
   return JSON.stringify({
     ...JSON.parse(reasonNote({ editor, reason: text, preselected: pre, joint })),
     swap: true, from: from || null, restart: !!restart, late: !!late, prev: prev ? new Date(prev).toISOString() : null,

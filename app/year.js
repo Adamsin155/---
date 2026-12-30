@@ -18,6 +18,9 @@ import { resultsSummary, renewalStage, renewalDraft, packageText, QUOTE_DRAFT_KE
 import { loadMonthMarks, loadAgreements, loadSurveys } from './year-data.js';
 import { itemRow, saveMark, worksCycle } from './month-ui.js';
 import { PROTOCOL_HISTORY, versionOf } from './protocol-versions.js';
+// Lateness hidden (the owner, 30.12.2026): no "באיחור" in the months, the legend or the hints.
+import { SHOW_LATE } from './late-off.js';
+if (!SHOW_LATE) document.getElementById('yr-legend-late')?.setAttribute('hidden', '');
 import { officeLinks } from './office-ui.js';
 import { dayKeyIL } from './tz.js';
 import { mountContentList } from './content-month-ui.js';
@@ -201,7 +204,7 @@ function monthRow(c, now) {
     h('div', { class: 'of-head' },
       h('a', { class: 'wclient', href: cardUrl(c.id, 'month') }, clientLabel(c)),
       h('span', { class: 'wtitle' }, `חודש ${y.n} מתוך ${y.of}`),
-      v < PROTOCOL_VERSION ? h('span', { class: 'tag yr-ver', title: 'פריטים שנוספו אחר כך לא נספרים לו באיחור' }, `התחיל בגרסה ${v} של הפרוטוקול`) : null),
+      v < PROTOCOL_VERSION ? h('span', { class: 'tag yr-ver', title: SHOW_LATE ? 'פריטים שנוספו אחר כך לא נספרים לו באיחור' : 'פריטים שנוספו אחר כך מסומנים ״חדש בפרוטוקול״' }, `התחיל בגרסה ${v} של הפרוטוקול`) : null),
     h('ol', { class: 'yr-strip', 'aria-label': `החודשים של ${c.name}` }, ...y.months.map((m) => cell(m, y.of))),
     h('p', { class: `of-line yr-status${cur?.late ? ' late' : ''}` }, status),
     items.length ? h('details', {
@@ -248,7 +251,7 @@ function renderVersions() {
   const open = $('vr-body').querySelector('details')?.open || location.hash === '#versions';
   fill($('vr-body'), h('details', { class: 'yr-vd', open: open || null },
     h('summary', {}, `גרסה ${PROTOCOL_VERSION} · הצגת כל הגרסאות`),
-    h('p', { class: 'hint' }, `הגרסה הנוכחית: ${PROTOCOL_VERSION}. לקוח שהתחיל בגרסה קודמת: פריט שנוסף אחר כך מסומן ״חדש בפרוטוקול״ ולא נספר באיחור, ומועד שהתקצר נשאר כמו שהתחיל.`),
+    h('p', { class: 'hint' }, `הגרסה הנוכחית: ${PROTOCOL_VERSION}. לקוח שהתחיל בגרסה קודמת: פריט שנוסף אחר כך מסומן ״חדש בפרוטוקול״${SHOW_LATE ? ' ולא נספר באיחור' : ''}, ומועד שהתקצר נשאר כמו שהתחיל.`),
     byVersion ? h('p', { class: 'of-line' }, `הלקוחות הפעילים לפי הגרסה שבה התחילו: ${byVersion}`) : null,
     h('ol', { class: 'yr-versions', reversed: true },
       ...[...PROTOCOL_HISTORY].reverse().map((v) => h('li', { value: String(v.version) },

@@ -15,6 +15,8 @@
 import { TERM_MONTHS } from './catalog.js';
 import { addBusinessDays, isBusinessDay, parseDate, roundsOf, inLanding, workFloor } from './protocol-logic.js';
 import { partsIL, dateIL, endOfDayIL, addDaysIL, atTimeIL, dayKeyIL, daysBetweenIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): an item past its date is an item of today, never 'overdue'.
+import { SHOW_LATE } from './late-off.js';
 
 export const DRAFT_LABEL = 'טיוטה — עד שיהיה פרוטוקול כתוב';
 export const CYCLE_FROM = 2;          // month 1 is the onboarding protocol
@@ -178,7 +180,7 @@ export function itemState(item, marks = {}, now = new Date()) {
   if (mark?.state === 'done') status = 'done';
   else if (mark?.state === 'na') status = 'na';
   else if (item.auto) status = 'auto';
-  else if (item.dueAt < now) status = 'overdue';
+  else if (item.dueAt < now) status = SHOW_LATE ? 'overdue' : 'today';
   else if (dayKeyIL(item.dueAt) === dayKeyIL(now)) status = 'today';
   else status = daysBetweenIL(now, item.dueAt) <= SOON_DAYS ? 'open' : 'later';
   return { ...item, mark, status, resolved: status === 'done' || status === 'na' || status === 'auto' };

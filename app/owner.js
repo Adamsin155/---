@@ -48,6 +48,8 @@ import { countUp, growOnce, glide } from './shell.js';
 import { loadFinance, loadDeliverableFiles, loadArchived, restoreClient, purgeClient } from './manager-data.js';
 // The owners' end of the day (docs/ops.md, section 48): the same numbers as the 19:00 message.
 import { daySummary, headline, waitingText, assignText } from './day-summary.js';
+// Lateness hidden (the owner, 30.12.2026): no "מה דורש אותי" / "כל הלקוחות במבט", no late column.
+import { SHOW_LATE } from './late-off.js';
 // Who did what on which day (docs/ops.md, section 82).
 import { WORK_DAYS, canSeeWorkHistory, workHistory, lastWork, allDays, driveCoverage } from './work-history-logic.js';
 import { loadWorkHistory } from './work-history-data.js';
@@ -215,7 +217,8 @@ const tabsShown = () => TABS.filter((t) => !$(`tab-${t}`).hidden);
 const VIEW_TITLES = {
   now: ['מה דורש אותי', 'רק מה שחרג, עם שם אחד וסיבה אחת. הכול מחושב ממה שהצוות מסמן.'],
   all: ['כל הלקוחות במבט', 'איפה כל לקוח, מה הבא, מי ומתי. לחיצה על לקוח מציגה את השאר.'],
-  eod: ['סיכום היום', 'כמה פריטים באיחור אצל כל עובד, ומה היה להיום ועוד לא בוצע.'],
+  eod: SHOW_LATE ? ['סיכום היום', 'כמה פריטים באיחור אצל כל עובד, ומה היה להיום ועוד לא בוצע.']
+    : ['סיכום היום', 'מה היה להיום ועוד לא בוצע, לפי עובד.'],
   work: ['עבודה לפי עובד', 'מה כל עובד עשה בכל יום. בוחרים עובד, ואז יום.'],
   table: ['כל הלקוחות בטבלה', 'שורה לכל לקוח: מה בחוזה, איפה הוא עומד, מה הבא ומה בוצע. מיון, סינון וייצוא.'],
   shoots: ['טבלת ימי צילום', 'כל הלקוחות הפעילים לפי יום הצילום האחרון שהתקיים: מי שצולם הכי מזמן למעלה, ומתחתם מי שטרם צולם.'],
@@ -445,17 +448,21 @@ function renderEod() {
   $('eod-wrap').hidden = sum.empty;
   $('eod-items-h').hidden = sum.empty;
   const numCell = (n, late) => h('td', { class: `is-num num${late && n ? ' is-late' : ''}` }, n ? String(n) : '—');
+  // Lateness hidden: only the column "מהיום, לא בוצע" (the late ones are not in the html's head either).
+  const lateCells = (n) => (SHOW_LATE ? [numCell(n, true)] : []);
+  const longCell = (n, longest) => (SHOW_LATE ? h('td', {}, n ? longest : '—') : null);
+  for (const th of document.querySelectorAll('#eod .eod-late-col')) th.hidden = !SHOW_LATE;
   fill($('eod-body'), sum.rows.map((r) => h('tr', { 'data-person': r.person },
-    h('th', { scope: 'row' }, personChip(r.person)), numCell(r.late, true), numCell(r.today, false), h('td', {}, r.late ? r.longest : '—'))));
+    h('th', { scope: 'row' }, personChip(r.person)), ...lateCells(r.late), numCell(r.today, false), longCell(r.late, r.longest))));
   fill($('eod-foot'), sum.empty ? null : h('tr', {},
-    h('th', { scope: 'row' }, 'סך הכול'), numCell(sum.totals.late, true), numCell(sum.totals.today, false), h('td', {}, sum.totals.late ? sum.totals.longest : '—')));
+    h('th', { scope: 'row' }, 'סך הכול'), ...lateCells(sum.totals.late), numCell(sum.totals.today, false), longCell(sum.totals.late, sum.totals.longest)));
   fill($('eod-items'), sum.items.map((x) => h('li', { class: `eod-item is-${x.kind}` },
     h('a', { class: 'wclient', href: clientUrl(x.cid, x.taskId ? '#tasks' : x.procId ? `#${x.procId}` : '') }, x.name),
     h('span', { class: 'eod-what' }, x.what),
     h('span', { class: 'eod-who' }, ...x.who.map((p) => personChip(p))),
     h('span', { class: `eod-how${x.kind === 'late' ? ' is-late' : ''}` }, x.kind === 'late' ? `באיחור ${x.how}` : 'היעד היום'))));
   capList($('eod-items'), 12, 'ow:eod');
-  $('eod-wait').hidden = !sum.waiting.length;
+  $('eod-wait').hidden = !SHOW_LATE || !sum.waiting.length;
   $('eod-wait').textContent = waitingText(sum);
   $('eod-assign').hidden = !sum.assign;
   $('eod-assign').textContent = assignText(sum);
@@ -972,15 +979,22 @@ mountSession(async (staff) => {
   $('tab-archive').hidden = !mayArchive;
   // "תכנים מול החוזה" (22.11.2026): the owner and the managers (Irit, Ofir, Lior).
   $('tab-content').hidden = !isManager(v);
+  // Lateness hidden (the owner, 30.12.2026): "מה דורש אותי" and "כל הלקוחות במבט" are off (their code
+  // stays); whoever has no other tab keeps "כל הלקוחות במבט", so the page is never empty.
+  if (!SHOW_LATE) {
+    $('tab-now').hidden = true;
+    $('tab-all').hidden = tabsShown().some((t) => t !== 'all');
+  }
   $('ow-tabs').hidden = tabsShown().length < 2;
   // Someone with a person of their own goes back to their own tasks; the owner to the team's work.
   if (v.me) $('link-work').textContent = 'המשימות שלי';
-  if (!isOwner) {
+  if (!isOwner && !$('tab-all').hidden) {
     $('nav-owner').textContent = 'כל הלקוחות במבט';
     $('nav-owner').href = 'owner.html#all';
   }
+  if (!SHOW_LATE && $('tab-now').hidden && $('tab-all').hidden) $('nav-owner').textContent = 'מבט מנהל';
   const fromHash = location.hash.slice(1);
-  view = tabsShown().includes(fromHash) ? fromHash : isOwner ? 'now' : 'all';
+  view = tabsShown().includes(fromHash) ? fromHash : SHOW_LATE ? (isOwner ? 'now' : 'all') : tabsShown()[0];
   await load();
   setView(view);
   // The owners and the managers activate (public.landing_activate checks it as well; 4.11.2026).

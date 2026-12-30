@@ -13,6 +13,7 @@ import { flowLines, flowNeeds, LANDING_WORDS, joinDecisions } from '../app/mine-
 import { menuOf } from '../app/shell-rules.js';
 import { RULE_BY_ID } from '../app/reminder-rules.js';
 import { qaQueue, awaitingEditor } from '../app/qa-logic.js';
+import { SHOW_LATE } from '../app/late-off.js';
 import { ofirMeetings } from '../app/office-marks.js';
 import { pausedSinceYesterday } from '../app/decisions-logic.js';
 import { NOW, flowWorld, COUNTS, cid } from './flow-world.mjs';
@@ -106,7 +107,7 @@ test('an empty queue gives no line', () => {
   assert.deepEqual(linesOf(db, 'irit').map((l) => [l.id, l.n, l.text]), [] /* the messages queue is off since 9.11.2026 */);
   db.office_reviews = [];
   assert.deepEqual(linesOf(db, 'lior').map((l) => l.id), ['campaigns']);
-  assert.deepEqual(linesOf(db, 'lior', { now: new Date('2026-10-21T10:00:00+03:00') }).map((l) => [l.id, l.bucket]), [['campaigns', 'overdue']]); // Wednesday: late
+  assert.deepEqual(linesOf(db, 'lior', { now: new Date('2026-10-21T10:00:00+03:00') }).map((l) => [l.id, l.bucket]), [['campaigns', SHOW_LATE ? 'overdue' : 'today']]); // Wednesday: late (with lateness hidden, app/late-off.js: today)
 });
 
 test('rows that could not be read give no line, and nothing breaks', () => {

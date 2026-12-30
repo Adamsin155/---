@@ -154,7 +154,8 @@ test('the chips: one or two how-tos for each role, of its own screens', () => {
   assert.deepEqual(examplesFor(OWNER).slice(-2), HOWTO_EXAMPLES.office);
   assert.ok(examplesFor(v('lior')).includes('איך מוסיפים לקוח חדש?'));
   // Nadia is of the office since 8.12.2026 (a manager without money): the office's chips; Yariv the editors'.
-  assert.ok(examplesFor(v('yariv')).includes('איפה אני רואה מה באיחור?'));
+  // The editors' how-to: "איפה אני רואה מה באיחור?", or with lateness hidden (app/late-off.js) "מה מחכה לי".
+  assert.ok(examplesFor(v('yariv')).includes(HOWTO_EXAMPLES.own[0]));
   assert.ok(!examplesFor(v('yariv')).includes('איך מוסיפים לקוח חדש?'));
   assert.deepEqual(examplesFor(v('nadia')).slice(-2), HOWTO_EXAMPLES.office);
   assert.deepEqual(examplesFor(v('stav')), ['כמה עסקאות שלחתי החודש?', 'איך שולחים עסקה חדשה?']);

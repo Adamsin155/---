@@ -8,6 +8,8 @@
 import { ESCALATIONS, PEOPLE } from './protocol.js';
 import { addWorkingMinutes, parseDate, pauseOf, roundsOf, weekKey, isBusinessDay } from './protocol-logic.js';
 import { atTimeIL, weekdayIL, dayKeyIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): the campaign check is never "late".
+import { SHOW_LATE } from './late-off.js';
 
 export const URGENT_START_MINUTES = 30;
 
@@ -113,7 +115,7 @@ export function campaignCheck(reviews, now = new Date()) {
   const week = weekKey(now);
   const done = (reviews || []).find((r) => r.kind === 'campaigns' && r.day >= week) || null;
   const wd = weekdayIL(now);
-  return { week, done, show: isBusinessDay(now) && wd >= 2 && wd <= 4, late: !done && wd > 2 };
+  return { week, done, show: isBusinessDay(now) && wd >= 2 && wd <= 4, late: SHOW_LATE && !done && wd > 2 };
 }
 
 export const personName = (k) => (k === 'owner' ? 'הבעלים' : PEOPLE[k]?.name || k || '');

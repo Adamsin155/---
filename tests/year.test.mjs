@@ -15,6 +15,9 @@ import { importKeys } from '../app/client-open.js';
 import { renewalDraft, selectionFor, resultsSummary, surveySummary, renewalStage, packageText } from '../app/renewals.js';
 import { buildQuoteModel, emptySelection } from '../app/pricing.js';
 import { dateIL, partsIL } from '../app/tz.js';
+// Lateness hidden (the owner, 30.12.2026): the tests of lateness run when app/late-off.js has SHOW_LATE = true.
+import { SHOW_LATE } from '../app/late-off.js';
+const LATE_SKIP = { skip: !SHOW_LATE && 'lateness hidden (app/late-off.js)' };
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const day = (d) => { const p = partsIL(d); return `${p.day}.${p.month}.${p.year}`; };
@@ -81,7 +84,7 @@ test('each month\'s items, owners and due dates; the once-a-term items spread ov
   for (const k of [...new Set([...Array(13).keys()].flatMap((n) => monthItems(c, n).map((i) => i.key)))]) assert.ok(MARK_ITEM.test(k), k);
 });
 
-test('item states: done, not relevant, a second shoot day opened in the card, late, today, soon, later', () => {
+test('item states: done, not relevant, a second shoot day opened in the card, late, today, soon, later', LATE_SKIP, () => {
   const c = client({ rounds: [{ n: 2, start_at: IL(2026, 9, 20).toISOString() }] });
   const m7 = monthItems(c, 7);
   assert.equal(itemState(m7.find((i) => i.key === 'round.1'), {}, IL(2026, 11, 1)).status, 'auto');
@@ -98,7 +101,7 @@ test('item states: done, not relevant, a second shoot day opened in the card, la
   assert.deepEqual([ms.total, ms.done, ms.late], [5, 2, 2]);
 });
 
-test('"המשימות שלי": this month\'s open items of each owner, and Ilai\'s next month within 7 days; only active clients', () => {
+test('"המשימות שלי": this month\'s open items of each owner, and Ilai\'s next month within 7 days; only active clients', LATE_SKIP, () => {
   const c = client();
   const checks = ongoing();
   const s = clientState(c, checks, IL(2026, 11, 10, 12));
@@ -164,7 +167,7 @@ test('items due today: one ring a day for each person at 10:00, for all of them;
   assert.equal(pick(due(w2, IL(2026, 11, 12, 10)), 'monthDay').length, 0);
 });
 
-test('an item past its due date: a digest line the next business morning to its owner, marked late; no escalation', () => {
+test('an item past its due date: a digest line the next business morning to its owner, marked late; no escalation', LATE_SKIP, () => {
   const c = client();
   const w = world([c], { [c.id]: ongoing() });
   // Ofir's report of month 8 was due Tuesday 20.10.

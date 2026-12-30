@@ -26,6 +26,8 @@ import { REASON_KEY, SHIFT_KEY, shiftNote, todoText } from './office-marks.js';
 import { withEditor, swapEditor } from './decisions-logic.js';
 import { offerHandoff } from './handoff-ui.js';
 import { recordNote } from './card-assign-logic.js';
+// Lateness hidden (the owner, 30.12.2026): the swap's clock says no "באיחור" (the default choice stays).
+import { SHOW_LATE } from './late-off.js';
 
 const roundText = (ctx) => (ctx?.round ? ` · סבב צילום ${ctx.round}` : '');
 // What stands in place of a clock on work of a client that came from the old system (docs/ops.md, sections 41 and 46).
@@ -141,9 +143,9 @@ export function assignDialog(store) {
       $('as-clock-restart').checked = k.choice === 'restart';
       $('as-clock-keep').checked = k.choice === 'keep';
       $('as-clock-restart-label').textContent = `לספור מחדש מהיום: יעד ${formatWhen(k.restartDue, now)}`;
-      $('as-clock-keep-label').textContent = k.keepDue ? `להשאיר את המועד: יעד ${formatWhen(k.keepDue, now)}${k.late ? ' (באיחור)' : ''}` : 'להשאיר את המועדים כמו שהם';
-      $('as-clock-late').hidden = !k.late;
-      $('as-clock-late').textContent = k.late ? 'העריכה כבר באיחור. ההחלפה לא מאפסת את האיחור, אלא אם בוחרים לספור מחדש וכותבים למה.' : '';
+      $('as-clock-keep-label').textContent = k.keepDue ? `להשאיר את המועד: יעד ${formatWhen(k.keepDue, now)}${k.late && SHOW_LATE ? ' (באיחור)' : ''}` : 'להשאיר את המועדים כמו שהם';
+      $('as-clock-late').hidden = !(k.late && SHOW_LATE);
+      $('as-clock-late').textContent = k.late && SHOW_LATE ? 'העריכה כבר באיחור. ההחלפה לא מאפסת את האיחור, אלא אם בוחרים לספור מחדש וכותבים למה.' : '';
     }
     renderEditors(true);
     dlg.showModal();
@@ -275,7 +277,7 @@ export function assignDialog(store) {
       } catch { /* the swap is saved; the pause is closed in the card */ }
     }
     store.clearStates();
-    const due = restart ? `מועדי העריכה נספרים מהיום: יעד ${formatWhen(k.restartDue, now)}.` : k.late ? 'המועדים לא השתנו: העריכה נשארת באיחור.' : 'המועדים לא השתנו.';
+    const due = restart ? `מועדי העריכה נספרים מהיום: יעד ${formatWhen(k.restartDue, now)}.` : k.late && SHOW_LATE ? 'המועדים לא השתנו: העריכה נשארת באיחור.' : 'המועדים לא השתנו.';
     return { client, text: `${c.name} עבר מ${PEOPLE[from].name} ל${PEOPLE[editor].name}. ${due}` };
   }
 

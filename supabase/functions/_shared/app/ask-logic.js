@@ -19,6 +19,8 @@
 // the owners and the managers (Irit, Ofir, Lior since 4.11.2026), as everywhere in the app
 // (public.sees_income(), seesFinance in manager-rules.js).
 import { isOwnerView } from './team-rules.js';
+// Lateness hidden (the owner, 30.12.2026): no "באיחור" in the example chips.
+import { SHOW_LATE } from './late-off.js';
 
 // The database function the ask and mcp functions ask for money, and the one before its migration
 // (supabase/migrations/20261128100000_managers_all.sql): asked when the first one is missing.
@@ -72,12 +74,12 @@ export const EXAMPLES = [
   `כמה סרטונים מגיע ל${CLIENT_SLOT} החודש?`,
   `מה עלה לדרייב של ${CLIENT_SLOT}?`,
   'מה ימי הצילום השבוע?',
-  'אילו משימות באיחור?',
+  SHOW_LATE ? 'אילו משימות באיחור?' : 'אילו משימות פתוחות להיום?',
 ];
 // "איפה…" / "איך…" about the app (app/ask-guide.js answers them, from the asker's own screens).
 export const HOWTO_EXAMPLES = {
   office: ['איך מוסיפים לקוח חדש?', 'איך מחברים קישור לדרייב ללקוח?'],
-  own: ['איפה אני רואה מה באיחור?', `איפה הגאנט של ${CLIENT_SLOT}?`],
+  own: [SHOW_LATE ? 'איפה אני רואה מה באיחור?' : 'איפה אני רואה מה מחכה לי?', `איפה הגאנט של ${CLIENT_SLOT}?`],
   sales: ['איך שולחים עסקה חדשה?'],
 };
 // The chips for this person: questions about what they see, and one or two how-tos. The field
@@ -86,7 +88,7 @@ export function examplesFor(v) {
   if (!canAsk(v)) return [];
   if (v.scope === 'sales') return ['כמה עסקאות שלחתי החודש?', ...HOWTO_EXAMPLES.sales];
   if (isOwnerView(v) || v.scope === 'office') return [...EXAMPLES, ...HOWTO_EXAMPLES.office];
-  return ['אילו משימות שלי באיחור?', `כמה סרטונים מגיע ל${CLIENT_SLOT} החודש?`, 'מה ימי הצילום השבוע?', ...HOWTO_EXAMPLES.own];
+  return [SHOW_LATE ? 'אילו משימות שלי באיחור?' : 'אילו משימות שלי להיום?', `כמה סרטונים מגיע ל${CLIENT_SLOT} החודש?`, 'מה ימי הצילום השבוע?', ...HOWTO_EXAMPLES.own];
 }
 // Where the slot starts and ends in a chip's words, for the selection: [start, end] or null.
 export function slotRange(text) {

@@ -11,6 +11,8 @@ import { ofirMeetings } from './office-marks.js';
 import { waitingApprovals, waitDays } from './client-waits.js';
 import { awaitingEditor } from './qa-logic.js';
 import { dayKeyIL, dayFromKeyIL, endOfDayIL, daysBetweenIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): only "of today, not done", no late part.
+import { SHOW_LATE } from './late-off.js';
 
 // The numbers: each is a one-line change.
 export const EOD = {
@@ -62,6 +64,8 @@ export function daySummary({ clients = [], checksOf = () => ({}), stateOf, tasks
     const st = stateOf(c).states;
     for (const s of st) {
       if (s.status !== 'today' || s.proc.recurring || pauseOf(s.proc, checks)) continue;
+      // With lateness hidden a passed deadline is 'today' too (app/protocol-logic.js): here only what was due today.
+      if (!SHOW_LATE && (!s.dueAt || dayKeyIL(s.dueAt) !== todayKey)) continue;
       const chain = chainOf(s, c, checks, st, tasks, now);
       if (chain.clientTurn || !chain.holders.length) continue;
       items.push({ kind: 'today', cid: c.id, name: clientLabel(c), what: `${s.proc.num} · ${s.proc.title}`, who: chain.holders, dueAt: s.dueAt, how: 'היעד היום', procId: s.proc.id, taskId: null });
@@ -107,10 +111,12 @@ export function daySummary({ clients = [], checksOf = () => ({}), stateOf, tasks
 }
 
 // "היום: 6 באיחור אצל 3 עובדים, 4 לא בוצעו": the push says the numbers by itself.
-export const EMPTY_DAY = 'היום הכול נסגר בזמן: אין איחורים ולא נשאר דבר פתוח מהיום. יום טוב לצוות.';
+export const EMPTY_DAY = SHOW_LATE ? 'היום הכול נסגר בזמן: אין איחורים ולא נשאר דבר פתוח מהיום. יום טוב לצוות.'
+  : 'היום לא נשאר דבר פתוח מהיום. יום טוב לצוות.';
 export function headline(sum) {
   if (sum.empty) return EMPTY_DAY;
   const { late, today, people } = sum.totals;
+  if (!SHOW_LATE) return `היום: ${today === 1 ? 'אחד מהיום לא בוצע' : `${today} מהיום לא בוצעו`}`;
   const lateText = late ? `${late} באיחור אצל ${count(people, 'עובד אחד', 'עובדים')}` : 'אין איחורים';
   const todayText = today ? (today === 1 ? 'אחד מהיום לא בוצע' : `${today} מהיום לא בוצעו`) : 'כל מה שהיה להיום בוצע';
   return `היום: ${lateText}, ${todayText}`;

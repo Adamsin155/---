@@ -46,6 +46,8 @@ import { mountWorkFiles, forgetFiles } from './files-ui.js';
 import { loadIntake } from './landing-data.js';
 import { withLandingEditors } from './landing-logic.js';
 import { videoWindow, graphicsWindow, videosLinkOf } from './files-logic.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-off.js';
 
 let viewer = null;
 let me = null;
@@ -174,7 +176,7 @@ function render() {
           h('span', { class: 'wtitle' }, `${QA_KINDS[x.kind].title}${roundText(x.ctx)} · סבב ${x.open.n}`),
           personChip(x.who === 'editor' ? 'editor' : x.who)),
         h('p', { class: 'of-line' }, `${x.open.issues.length === 1 ? 'בעיה אחת' : `${x.open.issues.length} בעיות`} · תוקנו ${x.open.fixed.size}`,
-          x.open.due ? h('span', { class: x.open.due < now && x.client.landing !== true ? 'late' : '' }, ` · עד ${formatWhen(x.open.due, now)}`) : null)))))) : null);
+          x.open.due ? h('span', { class: SHOW_LATE && x.open.due < now && x.client.landing !== true ? 'late' : '' }, ` · עד ${formatWhen(x.open.due, now)}`) : null)))))) : null);
   $('char-n').textContent = String(chars.length);
   fill($('char-list'), ...(chars.length ? chars.map((x) => charCard(x, now)) : [emptyItem('אין היום אפיונים שלך.', { icon: 'target', tone: 'orange' })]));
   $('assign-n').textContent = String(timed.length);
@@ -355,7 +357,7 @@ const keepFold = (key, open) => { if (open) openFolds.add(key); else openFolds.d
 // waits for Ofir or the client is one small line under it (the owner, 10.11.2026), its clients
 // in their own fold.
 function loadCard(l, now) {
-  const late = l.jobs.filter((j) => j.dueAt && !j.landing && j.dueAt < now).length;
+  const late = SHOW_LATE ? l.jobs.filter((j) => j.dueAt && !j.landing && j.dueAt < now).length : 0;
   const head = [personChip(l.editor),
     h('span', { class: 'of-line' }, loadText({ ...l, waiting: [] })), late ? h('span', { class: 'late of-load-late' }, ` · ${late === 1 ? 'אחת באיחור' : `${late} באיחור`}`) : null,
     l.waiting.length ? h('span', { class: 'of-load-wait' }, waitingText(l.waiting.length)) : null];
@@ -380,7 +382,7 @@ function jobRow(l, j, now) {
       // Two editors on the shoot: with whom.
       j.partner && PEOPLE[j.partner] ? [' ', h('span', { class: 'tag as-partner' }, `יחד עם ${PEOPLE[j.partner].name}`)] : null,
       autoReasonOf(checksOf(j.client), j.pre) ? [' ', h('span', { class: 'tag' }, 'שויך אוטומטית')] : null,
-      j.dueAt && !j.landing && !waits ? h('span', { class: `muted${j.dueAt < now ? ' late' : ''}` }, ` · יעד ${formatWhen(j.dueAt, now)}`) : null,
+      j.dueAt && !j.landing && !waits ? h('span', { class: `muted${SHOW_LATE && j.dueAt < now ? ' late' : ''}` }, ` · יעד ${formatWhen(j.dueAt, now)}`) : null,
       h('button', {
         type: 'button', class: 'btn-text sw-btn', id: swapId(j),
         'aria-label': `החלפת עורך: ${clientLabel(j.client)}${j.n ? `, סבב ${j.n}` : ''} (עכשיו ${PEOPLE[l.editor].name})`, onclick: () => openSwap(l.editor, j),

@@ -11,6 +11,8 @@ import {
   businessDaysBetween, isBusinessDay, addBusinessDays, weekKey, inLanding,
 } from './protocol-logic.js';
 import { dayKeyIL, dayFromKeyIL, weekdayIL, atTimeIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): Thursday's 13:00 target never "passed".
+import { SHOW_LATE } from './late-off.js';
 import {
   COLORS, lastActivity, currentStep, awaitedFromClient, personName, procName, THURSDAY_AT,
 } from './health.js';
@@ -276,7 +278,7 @@ export function summaryDraft(client, state, station, checks = {}, tasks = [], no
 export function thursdayTarget(now = new Date()) {
   if (weekdayIL(now) !== 4 || !isBusinessDay(now)) return null;
   const at = atTimeIL(now, THURSDAY_AT);
-  return { at, week: weekKey(now), late: now >= at };
+  return { at, week: weekKey(now), late: SHOW_LATE && now >= at };
 }
 
 export const ownerName = (k) => (k === 'owner' ? 'הבעלים' : PEOPLE[k]?.name || personName(k));

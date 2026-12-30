@@ -10,6 +10,8 @@ import { businessDaysBetween, addBusinessDays, parseDate, IMPORT_NOTE, inLanding
 import { dayKeyIL, daysBetweenIL } from './tz.js';
 import { dealUrl, dealDue, holderText } from './deal-logic.js';
 import { unsignedList, UNSIGNED_URL } from './unsigned-logic.js';
+// Lateness hidden (the owner, 30.12.2026): no topic item is late, no "באיחור" count.
+import { SHOW_LATE } from './late-off.js';
 
 // The protocol's order (docs/protocols/irit.md, step 19). The words come from
 // REVIEW_TOPICS.p32 (app/protocol.js), so a wording change there shows here too.
@@ -269,7 +271,7 @@ export function controlTopics({ clients = [], checks = {}, stateOf, tasks = [], 
       const floor = x.client && workFloor(x.client);
       if (!floor || !x.since || x.since >= floor) return x;
       return { ...x, since: floor, late: FROM_MARK.has(key) ? !!x.recheck || businessDaysBetween(floor, now) > WAIT_LATE_DAYS : x.late };
-    });
+    }).map((x) => (SHOW_LATE || !x.late ? x : { ...x, late: false }));
     return { key, label: topicLabel(key), items, count: items.length, late: items.filter((x) => x.late).length };
   });
 }
