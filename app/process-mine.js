@@ -9,6 +9,7 @@
 // (loadSettings); with none, the defaults.
 import { PEOPLE } from './protocol.js';
 import { isManager } from './manager-rules.js';
+import { isOwnerView } from './team-rules.js';
 import { DEFAULT_OWNERS, SETTINGS_STEPS, settingsByStep, settingsFor } from './process-settings.js';
 
 // The domains in the table's order, and the steps that have an owner (the package's steps are nobody's).
@@ -96,3 +97,8 @@ export function worldOf(person, rows = []) {
   }
   return { domains, extra };
 }
+
+// Who edits a client's highlight ("דגש") in the table: whom the database lets add and approve a proposal
+// (public.is_manager(): the owners, Irit, Ofir and Lior; not Anna and Nadia). In "צפייה בתור" nobody (no writes).
+export const HIGHLIGHT_EDITORS = ['irit', 'ofir', 'lior'];
+export const canEditHighlight = (v) => isOwnerView(v) || (!!v && !v.error && HIGHLIGHT_EDITORS.includes(v.me));

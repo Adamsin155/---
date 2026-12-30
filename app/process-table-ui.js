@@ -19,9 +19,11 @@ import { supabase, quoteLink, currentStaff } from './supa.js';
 import { clientTools, stepTool, mayNewContract, NEW_CONTRACT } from './pt-tools.js';
 import { canSeeQuoteList, isManager } from './manager-rules.js';
 import { PEOPLE, PROCESSES } from './protocol.js';
-import { worldOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows } from './process-mine.js';
+import { worldOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows, canEditHighlight } from './process-mine.js';
+import { viewingAs } from './view-as.js';
+import { TEXT_MAX, textProblem, TEXT_WORDS } from './process-rules.js';
 import {
-  loadProcessMarks, saveProcessMark, loadEvidence, loadProposals, decideProposal, loadComplaints, saveComplaint,
+  loadProcessMarks, saveProcessMark, loadEvidence, loadProposals, decideProposal, loadComplaints, saveComplaint, saveHighlight,
 } from './process-data.js';
 import {
   DOMAINS, STATES, STATE_WORDS, processTable, filterRows, domainRows, sentQuotes, FILTERS, MORE_FILTERS, dayText, finished, stepOf, domainOf,
@@ -84,6 +86,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
   let rev = 0;            // counts every computing of the table (a load that changed, a save here)
   let drawn = '';         // what the screen shows now: the data, rev and the screen's choices
   let dragging = false;
+  const hlUnsaved = new Map(); // client id → the highlight row that did not save (kept on screen)
   const dlg = h('dialog', { class: 'pt-dlg', 'aria-labelledby': 'pt-dlg-h' });
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
@@ -128,6 +131,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
         contentMonths: heavy ? (months ? byClient(months) : null) : keep.contentMonths,
         missing: { marks: !marks, complaints: !complaints, proposals: !proposals, quotes: seesQuotes && !quotes },
       };
+      // A highlight written here that did not save stays on screen ("לא נשמר") until saved.
+      if (hlUnsaved.size) data.proposals = [...data.proposals, ...hlUnsaved.values()];
       // The signed contracts' own numbers (no price), to show where they differ from the card.
       if (heavy) {
         const ids = [...new Set(clients.map((c) => c.quote_id).filter(Boolean))];
@@ -181,6 +186,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
   const shownDomain = (key) => shownDomains().find((d) => d.key === key) || domainOf(key);
   const lateIn = (r) => { const ks = worldDomains(); return ks ? r.late.filter((x) => ks.includes(x.domain)) : r.late; };
   const mayMark = (id) => canMarkStep(viewer, id, settingRows);
+  // The highlight ("דגש") is edited by the managers the database lets (process-mine.js); in "צפייה בתור" read only.
+  const mayHl = canEditHighlight(viewer) && !viewingAs();
   const worldName = () => PEOPLE[world]?.name || world;
   // "העולם של": the managers' table only; the people who own a step, from the settings.
   function worldBox() {
@@ -461,10 +468,56 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
           h('thead', {}, head1, head2),
           h('tbody', {}, ...rows.map((r) => h('tr', { 'data-k': r.id },
             clientCell(r),
-            h('td', { class: `pt-hl${r.highlights ? '' : ' is-empty'}` }, r.highlights || ''),
+            h('td', { class: `pt-hl${r.highlights ? '' : ' is-empty'}` }, hlFace(r)),
             ...(compact ? doms.map((d) => h('td', { class: 'grp' }, domainCell(r, d.key)))
               : doms.flatMap((d) => d.steps.map((s, i) => h('td', { class: i === 0 ? 'grp' : null }, stepCell(r, s.id)))))))))),
       h('div', { class: 'pt-cards' }, ...rows.map(card)));
+  }
+  // The highlight: a button for whoever may edit it ("הוספת דגש" when empty, as in Ofir's table), text otherwise.
+  function hlFace(r) {
+    const unsaved = hlUnsaved.has(r.id);
+    if (!mayHl) return r.highlights || '';
+    return h('button', { type: 'button', class: `pt-hl-btn${r.highlights ? '' : ' is-add'}${unsaved ? ' is-unsaved' : ''}`, 'aria-haspopup': 'dialog',
+      'aria-label': r.highlights ? `עריכת הדגש של ${r.name}` : `הוספת דגש ל${r.name}`, onclick: () => openHighlight(r) },
+    r.highlights || 'הוספת דגש', unsaved ? h('span', { class: 'pt-hl-err' }, 'לא נשמר, ללחוץ כדי לנסות שוב') : null);
+  }
+  function openHighlight(r) {
+    const was = r.highlights || '';
+    const err = h('p', { class: 'err', role: 'alert', hidden: true });
+    const count = h('span', { class: 'pt-hl-count', id: 'pt-hl-count', 'aria-live': 'polite' }, `${was.length}/${TEXT_MAX}`);
+    const area = h('textarea', { class: 'input', id: 'pt-hl-text', rows: '4', maxlength: String(TEXT_MAX), 'aria-describedby': 'pt-hl-count' }, was);
+    area.addEventListener('input', () => { count.textContent = `${area.value.length}/${TEXT_MAX}`; err.hidden = true; });
+    fill(dlg,
+      h('form', { method: 'dialog', novalidate: true, onsubmit: (e) => {
+        e.preventDefault();
+        const text = area.value.trim();
+        const problem = textProblem(text, { max: TEXT_MAX });
+        if (problem) { err.textContent = problem === 'empty' ? 'כתבו דגש' : TEXT_WORDS[problem]; err.hidden = false; return; }
+        if (text === was && !hlUnsaved.has(r.id)) { dlg.close(); return; }
+        // At once on the screen; saved behind (a failure keeps it, with "לא נשמר").
+        const tmp = { id: `tmp-dg-${r.id}`, client_id: r.id, kind: 'דגש', text, status: 'approved', decided_at: new Date().toISOString(), at: new Date().toISOString() };
+        hlUnsaved.delete(r.id);
+        data.proposals = [...data.proposals.filter((p) => p.id !== tmp.id), tmp];
+        compute();
+        dlg.close();
+        render();
+        // Back to the highlight that was edited (the one on screen: the table's cell or the phone's card).
+        [...el.querySelectorAll(`[data-k="${CSS.escape(r.id)}"] .pt-hl-btn`)].find((b) => b.offsetParent)?.focus({ preventScroll: true });
+        saveHighlight({ client_id: r.id, text }).then((row) => {
+          data.proposals = [...data.proposals.filter((p) => p.id !== tmp.id && p.id !== row.id), { ...row, decided_at: row.decided_at || tmp.decided_at }];
+          toast('הדגש נשמר');
+        }, (ex) => {
+          hlUnsaved.set(r.id, tmp);
+          toast(`הדגש לא נשמר: ${errorText(ex)}`);
+        }).finally(() => { compute(); render(); });
+      } },
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, `דגש · ${r.name}`), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' },
+        h('div', { class: 'field' }, h('label', { for: 'pt-hl-text' }, 'הדגש ללקוח'), area, count),
+        h('p', { class: 'pt-sub' }, 'בלי טלפונים, מיילים, סכומים או סיסמאות.'), err),
+      h('div', { class: 'dlg-foot' }, h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg.close() }, 'ביטול'), h('button', { type: 'submit', class: 'btn btn-primary', id: 'pt-hl-save' }, 'שמירה'))));
+    dlg.showModal();
+    area.focus();
   }
   function clientCell(r) {
     return h('th', { class: 'pt-client', scope: 'row' },
@@ -544,7 +597,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
         h('button', { type: 'button', class: 'pt-cn', 'aria-haspopup': 'dialog', onclick: (e) => openTools(r, e.currentTarget) }, r.name),
         h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
         h('div', { class: 'pt-dates' }, datesText(r))),
-      top ? h('p', { class: 'pt-card-late' }, `באיחור: ${top.text}`) : next ? h('p', { class: 'pt-card-next' }, `הבא: ${next.text}`) : h('p', { class: 'pt-card-next' }, r.highlights || 'הכול לפי התוכנית'),
+      top ? h('p', { class: 'pt-card-late' }, `באיחור: ${top.text}`) : next ? h('p', { class: 'pt-card-next' }, `הבא: ${next.text}`) : h('p', { class: 'pt-card-next' }, mayHl || !r.highlights ? 'הכול לפי התוכנית' : r.highlights),
+      mayHl || r.highlights ? h('div', { class: 'pt-card-hl' }, h('span', { class: 'pt-card-hl-l' }, 'דגש: '), hlFace(r)) : null,
       ks ? null : h('div', { class: 'pt-card-counts' }, countBox(r, 'pkg.videos', 'סרטונים'), countBox(r, 'pkg.graphics', 'גרפיקות')),
       h('div', { class: 'pt-card-steps' }, ...tiles.map(([k, label]) => {
         const d = r.domains.find((x) => x.key === k);
