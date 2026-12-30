@@ -5643,3 +5643,10 @@ Claude יראה פסקה של "מה ישתנה". עונים "כן" ורק אז �
 - **במסד** (supabase/migrations/20261231110000_omer_role.sql, לא הורץ): staff_person_check (drop + add), is_office, task_gives_access, sees_quote_money, can_edit_quotes, can_manage_scripts, מדיניות שאוסרת עליו מחיקת תסריט, can_use_vault שלא עונה לו לעולם, וכותבי הפרוטוקול (@office).
 - **סדר ההחלה:** המיגרציה, פריסת staff-admin, calendar ו־reminders, פרסום האתר, ואז הבעלים מוסיף את המייל שלו ב"צוות" (בלי "כספת").
 - בדיקות: tests/omer.test.mjs, tests/sql/omer.test.mjs, tests/worst-case-sweep-e2e.mjs (עומר בשבעה עמודים).
+
+## 162. איחורים מוסתרים עד כללי ימי העסקים (הבעלים, 30.12.2026)
+- מתג אחד: `app/late-off.js`. `SHOW_LATE = false`: אין "באיחור" באף מסך (לא לשונית #late, לא מונים, לא עמודות, לא אדום/ורוד בגלל יעד שעבר). מה שהיעד שלו עבר הוא פריט פתוח של "היום" (`clientState`: סטטוס 'today' במקום 'overdue'; `lateItems` ריק). שום נתון לא נמחק.
+- התראות: כל שלב עם `overdue: true` לא יוצא (באיחור, עדיין באיחור, העתקים למנהלים ולבעלים, הסולם המהיר אחרי הדקות, Highlights אחרי 30 דקות, ofir30 של הגישות). סיכום 19:00 לבעלים: רק "מהיום, לא בוצע", ולא נשלח כשאין בו כלום. WhatsApp לא נפתח ב"באיחור".
+- `WAITING_RING = false`: הצלצול השעתי של "ממתין ללקוח" (`waitNag`) כבוי; הסטטוס "ממתין ללקוח" נשאר במסכים.
+- מבט מנהל: "מה דורש אותי" ו"כל הלקוחות במבט" מוסתרים (הקוד נשאר); הדף נפתח בלשונית הראשונה שנשארה.
+- להחזרה: `true` במתג, `node scripts/sync-functions.mjs`, פריסת ask, calendar, drive-scan, mcp, reminders, whatsapp-webhook ופרסום האתר. בדיקות האיחור עצמן מדולגות כל עוד המתג כבוי (`LATE_SKIP`, `WAIT_SKIP`); tests/late-off.test.mjs בודק את המצב הכבוי.
