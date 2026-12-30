@@ -14,6 +14,11 @@ import { importKeys } from '../app/client-open.js';
 import { dateIL, dayKeyIL } from '../app/tz.js';
 import { lateWorld, NOW, SENT } from './late-world.mjs';
 import { worstWorld } from './worst-world.mjs';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const itemsOf = (id) => PROCESSES.find((p) => p.id === id).items.filter((i) => !i.optional && !i.retired).map((i) => i.key);
@@ -24,7 +29,7 @@ const client = (o = {}) => ({
 });
 const st = (c, checks, now, id) => clientState(c, checks, now).states.find((s) => s.proc.id === id);
 
-test('1. a client signed today is late for nothing today, nor tomorrow', () => {
+test('1. a client signed today is late for nothing today, nor tomorrow', { skip: LATE_SKIP }, () => {
   const c = client({ deal_at: IL(2026, 10, 20, 10).toISOString(), char_at: IL(2026, 10, 21, 10).toISOString() }); // Tuesday
   const checks = done(['p01.signed'], IL(2026, 10, 20, 10));
   for (const now of [IL(2026, 10, 20, 10, 30), IL(2026, 10, 20, 17, 59), IL(2026, 10, 20, 23, 30), IL(2026, 10, 21, 12), IL(2026, 10, 21, 23)]) {
@@ -94,7 +99,7 @@ test('3. a later step done closes the earlier open steps as "passed, no date" (c
   assert.equal(clientState(c, moved, IL(2026, 11, 2, 10)).states.find((y) => y.proc.id === 'p07').complete, false);
 });
 
-test('4. the whole package delivered: the old steps are not red', () => {
+test('4. the whole package delivered: the old steps are not red', { skip: LATE_SKIP }, () => {
   const d = { videos: 4, graphics: 6, shoot_days: 1 };
   const c = client({ deal_at: IL(2026, 9, 1, 10).toISOString(), char_at: IL(2026, 9, 3, 10).toISOString(), shoot_at: IL(2026, 9, 10, 10).toISOString(), editor: 'nadia', deliverables: { ...d, done: { videos: 4, graphics: 6 } } });
   const now = IL(2026, 11, 2, 10);
@@ -110,7 +115,7 @@ test('4. the whole package delivered: the old steps are not red', () => {
   assert.equal(packageDone({ deliverables: {} }), false);
 });
 
-test('5. one count of what is late: the states, the late ladder and the owners\' 19:00 table agree', () => {
+test('5. one count of what is late: the states, the late ladder and the owners\' 19:00 table agree', { skip: LATE_SKIP }, () => {
   for (const [name, make] of [['late-world', lateWorld], ['worst-world', worstWorld]]) {
     for (const now of [NOW, IL(2026, 10, 27, 10)]) {
       const db = make();
@@ -134,7 +139,7 @@ test('5. one count of what is late: the states, the late ladder and the owners\'
   }
 });
 
-test('6. "תקוע" is not "באיחור": the client\'s turn past its deadline is stuck, counted apart', () => {
+test('6. "תקוע" is not "באיחור": the client\'s turn past its deadline is stuck, counted apart', { skip: LATE_SKIP }, () => {
   const db = lateWorld();
   const checks = {};
   for (const r of db.protocol_checks) (checks[r.client_id] ||= {})[r.item_key] = r;

@@ -15,6 +15,8 @@ import {
 import { loadDeals, setDealStatus, takeDeal, handOverDeal } from './deal-data.js';
 import { canSeeDeals } from './manager-rules.js';
 import { isOwnerView } from './team-rules.js';
+// Lateness hidden (the owner, 30.12.2026): app/late-off.js.
+import { SHOW_LATE } from './late-view.js';
 
 let box = null;
 let deals = [];
@@ -28,7 +30,7 @@ const sellerName = (d) => PEOPLE[d.seller]?.name || 'השטח';
 
 function clockText(d, now = new Date()) {
   const t = clockTime({ deadline: dealDue(d), office: true }, now);
-  if (t.state === 'expired') return { late: true, text: `עברו ${DEAL_MINUTES} הדקות` };
+  if (t.state === 'expired') return { late: SHOW_LATE, text: `עברו ${DEAL_MINUTES} הדקות` };
   return { late: false, text: `${t.paused ? 'עצור · ' : ''}נשארו ${clockDigits(t.remaining)}` };
 }
 

@@ -41,6 +41,11 @@ import { OFFICE as METRICOOL_OFFICE, mayCall } from '../supabase/functions/metri
 import { importKeys } from '../app/client-open.js';
 import { dateIL } from '../app/tz.js';
 import { feedEvents } from '../app/calendar-feed.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -153,7 +158,7 @@ test('her work list (v16): 8 of every client, never the meeting (4) or the acces
   }
 });
 
-test('v16: a client once set to her is Ofir\'s meeting: his list, his reminders, his lateness', () => {
+test('v16: a client once set to her is Ofir\'s meeting: his list, his reminders, his lateness', { skip: LATE_SKIP }, () => {
   const late = world(amits, IL(2026, 11, 9, 10)); // a week before: the meeting is long late
   const env = buildEnv({ ...late, now: IL(2026, 11, 16, 9) });
   const st = env.stateOf(late.client);
@@ -221,7 +226,7 @@ test('after the meeting (v16): Anna is rung for the logins, Amit for the Highlig
   assert.ok(late.some((r) => r.rule === 'char' && r.step === 'irit' && r.person === 'irit'));
 });
 
-test('the morning digest and the owners\' 19:00 table have her', () => {
+test('the morning digest and the owners\' 19:00 table have her', { skip: LATE_SKIP }, () => {
   const w = world(amits, IL(2026, 11, 9, 10)); // a week before: her meeting is long late
   const now = IL(2026, 11, 16, 8, 30);
   const env = buildEnv({ ...w, now });

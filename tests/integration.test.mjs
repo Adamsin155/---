@@ -12,6 +12,11 @@ import { computeReminders, freshCase } from '../app/reminder-engine.js';
 import { RULES } from '../app/reminder-rules.js';
 import { itemSince, versionOf, LATEST } from '../app/protocol-versions.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -49,7 +54,7 @@ function finals(w, v) {
   return c;
 }
 
-test('"קיבלתי" (p27.toilai): Ilai hears of the finals whatever the version; Lior\'s "late" list only for clients who started with it', () => {
+test('"קיבלתי" (p27.toilai): Ilai hears of the finals whatever the version; Lior\'s "late" list only for clients who started with it', { skip: LATE_SKIP }, () => {
   assert.equal(itemSince('p27.toilai'), 2);
   const w = world();
   const old = finals(w, 1);

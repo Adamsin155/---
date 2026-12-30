@@ -34,6 +34,8 @@ import { dayKeyIL, TZ } from './tz.js';
 import { mountApprovals } from './approvals-ui.js';
 import { emptyItem, dress } from './kit.js';
 import { canSeeOfficeQueues } from './manager-rules.js';
+// Lateness hidden (the owner, 30.12.2026): no "באיחור" badge or line in the lists.
+import { SHOW_LATE } from './late-view.js';
 
 let viewer = null;
 let me = null;
@@ -149,7 +151,7 @@ function render() {
   if (cc.show) renderCampaigns(cc, now);
   $('ls-n').textContent = String(list.length);
   fill($('ls-list'), ...(list.length ? list.map((r) => h('li', { class: 'of-card' },
-    h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: r.url }, r.title), landingTag(clientOf(r.clientId)), r.overdue && clientOf(r.clientId)?.landing !== true ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'באיחור') : null),
+    h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: r.url }, r.title), landingTag(clientOf(r.clientId)), SHOW_LATE && r.overdue && clientOf(r.clientId)?.landing !== true ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'באיחור') : null),
     r.body ? h('p', { class: 'of-line' }, r.body) : null)) : [emptyItem('אין כרגע הסלמות שמחכות להחלטה שלך.')]));
   renderListRest(lists);
   // Long queues are short on the screen: the first five and "הצג עוד" (the count stays whole).
@@ -183,12 +185,12 @@ function lateOwnersOf(r) {
 function renderListRest({ mine, others }) {
   fill($('ls-rest'),
     others.length ? h('details', { class: 'ls-others', id: 'ls-others' },
-      h('summary', {}, h('span', {}, `באיחור אצל אחרים ובבקרת האיכות של אופיר`), h('span', { class: 'n' }, String(others.length))),
+      h('summary', {}, h('span', {}, SHOW_LATE ? `באיחור אצל אחרים ובבקרת האיכות של אופיר` : 'בבקרת האיכות של אופיר'), h('span', { class: 'n' }, String(others.length))),
       h('ul', { class: 'ls-mini' }, ...others.map((r) => h('li', {}, h('a', { href: r.url }, r.title))))) : null,
-    mine.length ? h('p', { class: 'of-line ls-mine', id: 'ls-mine' },
+    SHOW_LATE && mine.length ? h('p', { class: 'of-line ls-mine', id: 'ls-mine' },
       mine.length === 1 ? 'פריט אחד שלך באיחור, ' : `${mine.length} פריטים שלך באיחור, `,
       h('a', { href: 'clients.html#late' }, 'בלשונית ״באיחור״')) : null);
-  $('ls-rest').hidden = !others.length && !mine.length;
+  $('ls-rest').hidden = !others.length && !(SHOW_LATE && mine.length);
 }
 
 // ── Exceptions: the fixed path ──────────────
@@ -199,7 +201,7 @@ function exceptionCard(t, now) {
   const rep = parseReport(t.title);
   const next = d?.next_task_id ? tasks.find((x) => x.id === d.next_task_id) : null;
   const id = `ex-${t.id}`;
-  return h('li', { class: `of-card dc-card${t.urgent ? ' is-late' : ''}`, id: `${id}-card` },
+  return h('li', { class: `of-card dc-card${t.urgent && SHOW_LATE ? ' is-late' : ''}`, id: `${id}-card` },
     h('div', { class: 'of-head' },
       h('a', { class: 'wclient', href: clientUrl(c.id, 'tasks') }, clientLabel(c)), landingTag(c), taskBadge(t),
       rep.reason ? h('span', { class: 'wtitle' }, rep.reason) : null),
@@ -287,9 +289,9 @@ async function stepException(t, id, action) {
 function urgentCard({ t, u }, now) {
   const c = clientOf(t.client_id);
   const id = `ur-${t.id}`;
-  return h('li', { class: `of-card${u.returned ? ' is-late' : ''}` },
+  return h('li', { class: `of-card${u.returned && SHOW_LATE ? ' is-late' : ''}` },
     h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: clientUrl(c.id, 'tasks') }, clientLabel(c)), landingTag(c), personChip(t.owner), taskBadge(t),
-      u.returned ? h('span', { class: 'sbadge s-overdue' }, h('span', { class: 'sicon', 'aria-hidden': 'true' }), 'חזרה אליך') : null),
+      u.returned ? h('span', { class: `sbadge${SHOW_LATE ? ' s-overdue' : ''}` }, SHOW_LATE ? h('span', { class: 'sicon', 'aria-hidden': 'true' }) : null, 'חזרה אליך') : null),
     h('p', { class: 'of-line' }, t.title),
     h('p', { class: 'of-line muted' }, u.started ? `התחיל/ה ${formatStamp(u.startedAt)}` : u.returned ? `לא נלחץ ״התחלתי״ עד ${hm(u.deadline)}` : `״התחלתי״ עד ${hm(u.deadline)}`),
     briefDetails(t),
@@ -317,7 +319,8 @@ function accessCard(a, now) {
   // Closed as partly fixed since its last change: it stays red, with what is missing.
   const fix = readAccessFix(checks[c.id]?.[accessFixedKey(a.network)]);
   const partial = fix?.partial && fix.at >= new Date(new Date(a.updated_at).getTime() - 5 * 6e4) ? fix : null;
-  return h('li', { class: 'of-card is-late' },
+  // No red in the new system (app/late-view.js): a broken login is a plain card.
+  return h('li', { class: `of-card${SHOW_LATE ? ' is-late' : ''}` },
     h('div', { class: 'of-head' }, h('a', { class: 'wclient', href: clientUrl(c.id, 'access') }, clientLabel(c)), landingTag(c), h('span', { class: 'wtitle' }, NETWORK[a.network] || a.network)),
     h('p', { class: 'of-line' }, partial ? [h('span', { class: 'tag tag-warn' }, 'תוקן חלקית'), ` עדיין חסר: ${partial.missing} · ${formatStamp(partial.at)}`] : `לא עובדת מאז ${formatStamp(a.updated_at)}${a.note ? ` · ${a.note}` : ''}`),
     h('div', { class: 'of-acts' },

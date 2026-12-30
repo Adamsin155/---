@@ -33,6 +33,8 @@ import {
   askOf, monthRow, monthName, missingForManagers, HANDS_OVER as PHOTOGRAPHERS, MANAGERS as AVAILABILITY_MANAGERS, DEADLINE_DAY, AVAILABILITY_URL, OFFICE_URL,
 } from './availability-logic.js';
 import { dayKeyIL, daysBetweenIL } from './tz.js';
+// Lateness hidden (the owner, 30.12.2026): no 'overdue' group, it is "היום".
+import { SHOW_LATE } from './late-view.js';
 import { unsignedLine, UNSIGNED_URL } from './unsigned-logic.js';
 import { followupRows, followupDue, followupLine, FOLLOWUP_URL } from './shoot-prep.js';
 import { QUOTE_LIST_VIEWERS } from './manager-rules.js';
@@ -74,7 +76,7 @@ export function flowLines({ viewer, clients = [], checks = {}, stateOf, tasks = 
   const me = viewer?.me || null;
   if (!me || viewer?.error || !PEOPLE[me]) return [];
   const out = [];
-  const add = (line) => { if (line.n > 0) out.push(line); };
+  const add = (line) => { if (line.n > 0) out.push(!SHOW_LATE && line.bucket === 'overdue' ? { ...line, bucket: 'today' } : line); };
   const live = clients.filter(inWork);
   const clientOf = new Map(live.map((c) => [c.id, c]));
   const landed = live.filter(inLanding);

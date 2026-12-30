@@ -15,6 +15,8 @@ import { deliverablesPace, shootContexts } from './health.js';
 import { daysBetweenIL } from './tz.js';
 import { monthOf, cycleFrom, monthState } from './year-logic.js';
 import { readSurvey, isNps, severeScore, average } from './surveys.js';
+// Lateness hidden (the owner, 30.12.2026): the on-time line is never painted as a warning.
+import { SHOW_LATE } from './late-view.js';
 
 // ── Satisfaction ───────────────────────────
 // The client's answers in public.client_surveys (stage 4, decision 28; the shape in
@@ -56,7 +58,7 @@ export function resultsSummary(client, state, checks = {}, { marks = {}, surveys
   lines.push({
     key: 'ontime', label: 'בזמן',
     text: done ? `${Math.round((onTime / done) * 100)}% (${onTime} מתוך ${done} תהליכים)` : 'אין עדיין תהליכים שנסגרו במערכת',
-    warn: done > 0 && onTime / done < 0.8,
+    warn: SHOW_LATE && done > 0 && onTime / done < 0.8,
   });
   const m = monthOf(client, now);
   const from = cycleFrom(client, state);

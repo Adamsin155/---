@@ -22,9 +22,14 @@ import {
   DOMAINS, STATES, STATE_WORDS, processTable, filterRows, domainRows, sentQuotes, FILTERS, MORE_FILTERS, dayText, finished, stepOf, domainOf,
   AUTO_NOTE, markHistory, previousMark, contractCounts, latestBy,
 } from './process-table.js';
+// No lateness and no red in the new system (the owner, 30.12.2026): app/late-view.js.
+import { SHOW_LATE } from './late-view.js';
+import { dayKeyIL } from './tz.js';
 
 const REFRESH_MS = 30e3;
 const HEAVY_MS = 5 * 60e3; // the counters and Metricool: every five minutes
+// The tone of "תקוע" and "חסר": red only while lateness is shown; else a plain cell.
+const HOT = SHOW_LATE ? 'late' : 'open';
 const COUNT_STEPS = new Set(['pkg.videos', 'pkg.graphics', 'pkg.shootdays']);
 const PHONE_TILES = [['char', 'אפיון'], ['sched', 'יום צילום'], ['setup', 'הקמה'], ['scripts', 'תסריטים'], ['edit', 'עריכה'], ['ops', 'שוטף']];
 const COMPLAINT_STATUS = [['open', 'פתוח'], ['check', 'לבדוק'], ['handled', 'טופל']];
@@ -184,8 +189,9 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const tile = (n, label, hot) => h('li', { class: `pt-stat${hot && n ? ' is-hot' : ''}` }, h('b', { class: 'num' }, String(n)), h('span', {}, label));
     if (world) {
       return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים' },
-        tile(t.active, 'לקוחות פעילים'), tile(table.rows.filter((r) => lateIn(r).length).length, mine ? 'באיחור אצלי' : `באיחור אצל ${worldName()}`, true));
+        tile(t.active, 'לקוחות פעילים'), SHOW_LATE ? tile(table.rows.filter((r) => lateIn(r).length).length, mine ? 'באיחור אצלי' : `באיחור אצל ${worldName()}`, true) : null);
     }
+    if (!SHOW_LATE) return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים' }, tile(t.active, 'לקוחות פעילים'), tile(t.missingMonth, 'חסרים סרטונים החודש', false));
     return h('ul', { class: 'pt-stats', 'aria-label': 'במספרים' },
       tile(t.active, 'לקוחות פעילים'), tile(t.late, 'באיחור לפי ימי עבודה', true), tile(t.stuck, 'תקועים, מחכים ללקוח', false), tile(t.missingMonth, 'חסרים סרטונים החודש', true));
   }
@@ -344,12 +350,12 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         s.conflict ? h('span', { class: 'pt-conflict' }, `בחוזה ${s.conflict.contract}, בכרטיס ${s.conflict.card}`) : null,
         s.pending ? h('span', { class: 'pt-src is-late' }, 'לא נשמר') : s.manual ? h('span', { class: 'pt-src' }, 'ידני') : null);
     }
-    if (s.state === 'stuck') { face = 'תקוע'; tone = 'late'; }
+    if (s.state === 'stuck') { face = 'תקוע'; tone = HOT; }
     else if (late) { face = 'באיחור'; tone = 'late'; }
     else if (s.state === 'done') { face = s.value || '✓'; tone = 'ok'; }
     else if (s.state === 'work') { face = s.value || 'בעבודה'; tone = 'part'; }
     else if (s.state === 'stuck') { face = 'תקוע'; tone = 'late'; }
-    else if (s.state === 'missing') { face = s.value && id !== 'complaints' ? s.value : 'חסר'; tone = 'late'; }
+    else if (s.state === 'missing') { face = s.value && id !== 'complaints' ? s.value : 'חסר'; tone = HOT; }
     else if (s.state === 'na') { face = '-'; tone = 'na'; }
     else if (s.state === 'unknown') { face = 'לא ידוע'; tone = 'unk'; }
     else { face = '-'; tone = 'open'; }
@@ -357,8 +363,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const dom = r.domains.find((d) => d.key === s.domain);
     const under = late ? h('span', { class: 'pt-sub is-late' }, s.lateText)
       : s.state === 'done' && s.date && !s.value ? h('span', { class: 'pt-sub' }, `בוצע ${dayText(s.date)}`)
-        : !finished(s.state) && dom?.target && s.state !== 'unknown' ? h('span', { class: 'pt-sub' }, `יעד ${dayText(dom.target)}`)
-          : s.state === 'missing' && s.text ? h('span', { class: 'pt-sub is-late' }, short(s.text)) : null;
+        : !finished(s.state) && dom?.target && s.state !== 'unknown' && (SHOW_LATE || dom.target >= dayKeyIL(new Date())) ? h('span', { class: 'pt-sub' }, `יעד ${dayText(dom.target)}`)
+          : s.state === 'missing' && s.text ? h('span', { class: `pt-sub${SHOW_LATE ? ' is-late' : ''}` }, short(s.text)) : null;
     const src = s.pending ? 'לא נשמר' : s.manual ? 'ידני' : /^Claude/.test(s.source || '') ? 'Claude' : s.source === 'מהיומן' && s.state === 'done' && s.value ? 'מהיומן' : null;
     if (s.pending) tone = `${tone} is-pending`;
     return h('button', { type: 'button', class: `pt-cell is-${tone}`, 'aria-label': label, title: [s.text || s.stateText, sourceLine(s)].filter(Boolean).join('. '), onclick: () => openStep(r, id) },
@@ -370,7 +376,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   // The compact view: one cell per domain.
   function domainCell(r, key) {
     const d = r.domains.find((x) => x.key === key);
-    const tone = { done: 'ok', late: 'late', stuck: 'late', missing: 'late', work: 'part', none: 'open' }[d.state] || 'open';
+    const tone = { done: 'ok', late: 'late', stuck: HOT, missing: HOT, work: 'part', none: 'open' }[d.state] || 'open';
     const face = d.state === 'done' ? '✓' : d.state === 'late' ? 'באיחור' : d.state === 'stuck' ? 'תקוע' : d.state === 'missing' ? 'חסר' : `${d.done}/${d.of}`;
     return h('button', { type: 'button', class: `pt-cell is-${tone}`, 'aria-label': `${r.name}, ${d.name}: ${face}${d.lateText ? `, ${d.lateText}` : ''}`, onclick: () => { tab = key; render(); } },
       h('span', { class: 'pt-face' }, face), d.lateText ? h('span', { class: 'pt-sub is-late' }, d.lateText) : d.when ? h('span', { class: 'pt-sub' }, d.when) : null);
@@ -378,7 +384,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   function legend() {
     return h('ul', { class: 'pt-legend', 'aria-label': 'מקרא' },
       h('li', {}, h('i', { class: 'is-ok' }), 'בוצע'), h('li', {}, h('i', { class: 'is-part' }), 'בעבודה / חלקי'),
-      h('li', {}, h('i', { class: 'is-late' }), 'באיחור, תקוע או חסר'), h('li', {}, h('i', { class: 'is-open' }), 'עוד לא הגיע הזמן'));
+      SHOW_LATE ? h('li', {}, h('i', { class: 'is-late' }), 'באיחור, תקוע או חסר') : null, h('li', {}, h('i', { class: 'is-open' }), 'עוד לא הגיע הזמן'));
   }
 
   // ── A card per client (the phone) ──
@@ -396,7 +402,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
       ks ? null : h('div', { class: 'pt-card-counts' }, countBox(r, 'pkg.videos', 'סרטונים'), countBox(r, 'pkg.graphics', 'גרפיקות')),
       h('div', { class: 'pt-card-steps' }, ...tiles.map(([k, label]) => {
         const d = r.domains.find((x) => x.key === k);
-        const tone = { done: 'ok', late: 'late', stuck: 'late', missing: 'late', work: 'part' }[d.state] || 'open';
+        const tone = { done: 'ok', late: 'late', stuck: HOT, missing: HOT, work: 'part' }[d.state] || 'open';
         const face = d.state === 'done' ? '✓' : d.state === 'late' ? 'באיחור' : d.state === 'stuck' ? 'תקוע' : d.state === 'missing' ? 'חסר' : d.target && d.state === 'none' ? `יעד ${dayText(d.target)}` : d.state === 'work' ? `${d.done}/${d.of}` : '-';
         return h('button', { type: 'button', class: `pt-tile is-${tone}`, onclick: () => openMap(r, k) }, h('span', {}, label), h('b', {}, face));
       })),
@@ -510,7 +516,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
             h('td', { 'data-l': 'נשלחה' }, x.sent ? dayText(x.sent) : '-'),
             h('td', { 'data-l': 'על ידי' }, x.by || '-'),
             h('td', { 'data-l': 'מצב' }, h('span', { class: `pt-qst is-${x.state}` }, x.stateText)),
-            h('td', { 'data-l': 'ימים מאז', class: x.old ? 'is-late' : null }, x.days === null ? '-' : x.days === 0 ? 'היום' : x.days === 1 ? 'יום אחד' : `${x.days} ימים`),
+            h('td', { 'data-l': 'ימים מאז', class: x.old && SHOW_LATE ? 'is-late' : null }, x.days === null ? '-' : x.days === 0 ? 'היום' : x.days === 1 ? 'יום אחד' : `${x.days} ימים`),
             h('td', {}, x.token ? h('a', { class: 'btn btn-sm btn-ghost', href: quoteLink(x.token), target: '_blank', rel: 'noopener' }, 'פתיחה') : null)))))));
   }
 
@@ -642,12 +648,12 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         lateIn(row).length ? h('p', { class: 'pt-map-late' }, `באיחור: ${lateIn(row).map((x) => x.text).join(' · ')}`) : null,
         row.next && (!worldDomains() || worldDomains().includes(row.next.domain)) ? h('p', { class: 'pt-map-next' }, `הבא: ${row.next.text}`) : null,
         row.highlights ? h('p', { class: 'pt-map-hl' }, `דגשים: ${row.highlights}`) : null,
-        h('ol', { class: 'pt-map-list' }, ...row.domains.filter((d) => !worldDomains() || worldDomains().includes(d.key)).map((d) => h('li', { class: `pt-map-d is-${d.state}`, id: `pt-map-${d.key}` },
+        h('ol', { class: 'pt-map-list' }, ...row.domains.filter((d) => !worldDomains() || worldDomains().includes(d.key)).map((d) => h('li', { class: `pt-map-d is-${!SHOW_LATE && d.state === 'stuck' ? 'open' : d.state}`, id: `pt-map-${d.key}` },
           h('div', { class: 'pt-map-dh' }, h('b', {}, `${d.no}. ${d.name}`), h('span', { class: d.lateDays ? 'is-late' : 'pt-sub' }, d.lateText || d.when || (d.state === 'done' ? 'הושלם' : ''))),
           h('ul', {}, ...d.steps.map((id) => {
             const s = row.steps[id];
             return h('li', {}, h('button', { type: 'button', class: 'pt-map-step', onclick: () => openStep(row, id) },
-              h('span', { class: `pt-dot is-${finished(s.state) ? 'ok' : s.lateDays ? 'late' : s.state === 'work' ? 'part' : ['stuck', 'missing'].includes(s.state) ? 'late' : 'open'}` }),
+              h('span', { class: `pt-dot is-${finished(s.state) ? 'ok' : s.lateDays ? 'late' : s.state === 'work' ? 'part' : ['stuck', 'missing'].includes(s.state) ? HOT : 'open'}` }),
               h('span', {}, s.label), h('span', { class: 'pt-sub' }, [s.value && !COUNT_STEPS.has(id) ? s.value : '', s.text || s.stateText].filter(Boolean).join(' · '))));
           })))))),
       h('div', { class: 'dlg-foot' },

@@ -36,6 +36,8 @@ import { officeLinks, markFirstLanded, startControl } from './office-ui.js';
 import { emptyItem, dress } from './kit.js';
 import { dayKeyIL, dayFromKeyIL, endOfDayIL, inputValueIL, fromInputIL, weekdayIL, TZ } from './tz.js';
 import { warm, taken } from './supa.js';
+// Lateness hidden (the owner, 30.12.2026): a task whose day passed is a normal open task.
+import { SHOW_LATE } from './late-view.js';
 
 let viewer = null;
 let me = null;
@@ -182,7 +184,7 @@ function render() {
   const seenOf = (r) => (closesRow(r, seen[r.client.id]) ? seen[r.client.id] : null);
   // The rows stuck at one person stand together (pass-logic.js passGroups).
   fill($('ps-list'), ...(attention.length ? passGroups(attention, me).map((g) => (g.who ? groupRow(g, seenOf) : passRow(g.rows[0], seenOf(g.rows[0]))))
-    : [emptyItem('אין לקוחות באדום, בצהוב, שהשתנו או תקועים.')]));
+    : [emptyItem(SHOW_LATE ? 'אין לקוחות באדום, בצהוב, שהשתנו או תקועים.' : 'אין לקוחות בצהוב או שהשתנו.')]));
   capList($('ps-list'), 6, 'ps:list');
   const rest = rows.filter((r) => !r.attention);
   const restOpen = rest.filter((r) => !seen[r.client.id]);
@@ -534,7 +536,7 @@ function renderMine(now) {
   const byId = new Map(clients.map((c) => [c.id, c]));
   const row = (t) => {
     const c = byId.get(t.client_id);
-    const late = !t.done_at && t.due_on && t.due_on < today;
+    const late = SHOW_LATE && !t.done_at && t.due_on && t.due_on < today;
     return h('li', { class: `of-card${late ? ' is-late' : ''}${t.done_at ? ' is-done' : ''}` },
       h('div', { class: 'of-head' }, c ? h('a', { class: 'wclient', href: clientUrl(c.id, 'tasks') }, clientLabel(c)) : null, personChip(t.owner), taskBadge(t)),
       h('p', { class: 'of-line' }, t.title),

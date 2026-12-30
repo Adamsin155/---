@@ -17,6 +17,11 @@ import {
   UNSIGNED, UNSIGNED_URL, waitsForSignature, expiredUnsigned, sentForSignatureAt, unsignedList, unsignedLine, unsignedTimes,
 } from '../app/unsigned-logic.js';
 import { dateIL, partsIL } from '../app/tz.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -53,7 +58,7 @@ function tickedWithoutDate(w, c) {
 
 // ── A. Process 3 and the meeting date ───────
 
-test('A: process 3 ticked without a meeting date stays open, late, and on Irit\'s list with what is missing', () => {
+test('A: process 3 ticked without a meeting date stays open, late, and on Irit\'s list with what is missing', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w);
   tickedWithoutDate(w, c);
@@ -75,7 +80,7 @@ test('A: process 3 ticked without a meeting date stays open, late, and on Irit\'
   assert.deepEqual(p03(w, c, two).gap.fields, ['char_at']);
 });
 
-test('A: a tick is not a date: "the meeting was set" marked with no date keeps the process open; the date closes it', () => {
+test('A: a tick is not a date: "the meeting was set" marked with no date keeps the process open; the date closes it', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w);
   tickedWithoutDate(w, c);
@@ -129,7 +134,7 @@ test('A: a client in landing is asked for nothing, and imported history is never
   assert.deepEqual(rows.filter((r) => /אפיון/.test(r.title) && r.rule === 'late').map((r) => r.key), []);
 });
 
-test('A: the first day is the new deal\'s ladder; from the next business morning Irit rings every day until the date is set', () => {
+test('A: the first day is the new deal\'s ladder; from the next business morning Irit rings every day until the date is set', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w);
   tickedWithoutDate(w, c);
@@ -238,7 +243,7 @@ test('B: Irit has one counted line with how many wait and since when; it leads t
   assert.deepEqual(sig.map((x) => [x.id, x.title, x.href]), [['deal:d1', 'מאפיית הדקל', 'quotes.html'], [`quote:${rows[1].id}`, 'קפה דנה', UNSIGNED_URL]]);
 });
 
-test('B: Irit rings after a business day and then daily in her digest, Lior after two, the seller once; nothing carries a price', () => {
+test('B: Irit rings after a business day and then daily in her digest, Lior after two, the seller once; nothing carries a price', { skip: LATE_SKIP }, () => {
   const w = world();
   const q = quote({ seller_email: 'stav@x' });
   w.unsigned.push(q);

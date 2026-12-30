@@ -27,6 +27,11 @@ import {
 import { charDay, ilaiWork, GANTT_KEYS } from '../app/ilai-logic.js';
 import { accessChecked, PAGE_KEYS } from '../app/access-check.js';
 import { clientHealth, station } from '../app/health.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -165,7 +170,7 @@ test('Ofir\'s one-hour clock stops while he is in a characterization (decision 1
   assert.equal(hhmm(new Date(ofirMeetings(w.clients, (c) => w.checks[c.id])[0][1])), '20.10 10:50');
 });
 
-test('the QA queue: first due first, with the round, the waiting time and the rounds of a second shoot', () => {
+test('the QA queue: first due first, with the round, the waiting time and the rounds of a second shoot', { skip: LATE_SKIP }, () => {
   const w = world();
   const now = IL(2026, 10, 20, 11);
   const a = editingClient(w, { name: 'א' });
@@ -268,7 +273,7 @@ test('a shift mark moves the editing deadlines (22, 24, 27) by business days', (
 });
 
 // ── The pass over the clients (33) ──────────
-test('stuck: late more than 2 business days, 5 business days idle, past the recheck date', () => {
+test('stuck: late more than 2 business days, 5 business days idle, past the recheck date', { skip: LATE_SKIP }, () => {
   const w = world();
   const now = IL(2026, 10, 22, 10);
   const c = client(w, { deal_at: IL(2026, 10, 1, 10).toISOString(), created_at: IL(2026, 10, 1, 10).toISOString(), char_at: IL(2026, 10, 5, 10).toISOString() });
@@ -306,7 +311,7 @@ test('pass list: risk first, what changed since the last pass, attention only wh
   assert.deepEqual(passRows(now, {}).filter((r) => r.attention).map((r) => r.client.id), ['a', 'c']);
 });
 
-test('pass due: at least every other business day, always on Thursday; the previous completed pass', () => {
+test('pass due: at least every other business day, always on Thursday; the previous completed pass', { skip: LATE_SKIP }, () => {
   const r = (day) => ({ day, kind: 'p33' });
   assert.equal(passDue([r('2026-10-19')], IL(2026, 10, 20, 9)).due, false); // Tuesday after Monday
   assert.equal(passDue([r('2026-10-19')], IL(2026, 10, 21, 9)).due, true);  // two business days
@@ -340,7 +345,7 @@ test('data health: a task without a due date, a shoot without an editor; 22א is
   assert.equal(h.dueFix, '2026-10-21');
 });
 
-test('the Thursday summary, prefilled from the system: state, what is missing, owner, due, next action', () => {
+test('the Thursday summary, prefilled from the system: state, what is missing, owner, due, next action', { skip: LATE_SKIP }, () => {
   const w = world();
   const now = IL(2026, 10, 22, 10);
   const c = editingClient(w);
@@ -394,7 +399,7 @@ test('an old pause is nobody\'s decision any more (5.11.2026); a round\'s editor
   assert.deepEqual(withEditor({}, null, 'yariv'), { editor: 'yariv' });
 });
 
-test('the weekly campaign check: from Tuesday until marked that week (decision 21)', () => {
+test('the weekly campaign check: from Tuesday until marked that week (decision 21)', { skip: LATE_SKIP }, () => {
   assert.equal(campaignCheck([], IL(2026, 10, 19, 10)).show, false);
   assert.deepEqual([campaignCheck([], IL(2026, 10, 20, 10)).show, campaignCheck([], IL(2026, 10, 20, 10)).late], [true, false]);
   assert.equal(campaignCheck([], IL(2026, 10, 21, 10)).late, true);
@@ -456,7 +461,7 @@ test('history lines of the marks, in words', () => {
 });
 
 // ── The reminder ladders ────────────────────
-test('QA ladder: the fixes ready start a new check for Ofir; a return rings the fixer, Lior after the due, the owner on round 2', () => {
+test('QA ladder: the fixes ready start a new check for Ofir; a return rings the fixer, Lior after the due, the owner on round 2', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = editingClient(w, { name: 'עריכה' });
   mark(w, c, 'p24.notify', IL(2026, 10, 20, 10));
@@ -519,7 +524,7 @@ test('the weekly campaign check stops once Lior marked it this week', () => {
 });
 
 // Irit and Ofir are told: the accesses are Ofir's since 28.10.2026 (the owner; Ilai was told until then).
-test('broken login: closed partly stops the rings to Lior (the owner still follows it); Irit and Ofir are told', () => {
+test('broken login: closed partly stops the rings to Lior (the owner still follows it); Irit and Ofir are told', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'גישה' });
   const at = IL(2026, 10, 20, 10);
@@ -539,7 +544,7 @@ test('broken login: closed partly stops the rings to Lior (the owner still follo
   none(list.filter((r) => r.person === 'ilai'), 'accessClosed');
 });
 
-test('the final versions: Ilai (quiet) at once; Lior\'s list if no "קיבלתי" by the end of that business day', () => {
+test('the final versions: Ilai (quiet) at once; Lior\'s list if no "קיבלתי" by the end of that business day', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = editingClient(w, { name: 'סופי' });
   mark(w, c, 'p27.final', IL(2026, 10, 22, 11));

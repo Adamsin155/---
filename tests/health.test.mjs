@@ -14,6 +14,11 @@ import {
   lateWords, reworkCounts, historyKeys, withHistory, STATION_NORM,
 } from '../app/health.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -51,7 +56,7 @@ test('green: everything on time, the client heard from us, nothing waits', () =>
   assert.equal(health({ ...c, status: 'cancelled' }, checks, '2026-10-11T12:00:00+03:00').color, null);
 });
 
-test('red: a critical item more than 2 business days late; yellow up to 2; one name', () => {
+test('red: a critical item more than 2 business days late; yellow up to 2; one name', { skip: LATE_SKIP }, () => {
   // Process 11 (setting the shoot day) has its own goal 3 business days after the meeting (Thursday 15.10);
   // it is late only after the domain's 10 business days from the deal (Sunday 25.10 at 18:00, section 162).
   const checks = onboarded();
@@ -87,7 +92,7 @@ test('waiting on the client is never late: yellow only after 2 business days, an
   assert.equal(find(h, 'quiet'), undefined);
 });
 
-test('red: the shoot day at risk (no approved scripts a business day before; reminders not sent by 15:00) and its preparation', () => {
+test('red: the shoot day at risk (no approved scripts a business day before; reminders not sent by 15:00) and its preparation', { skip: LATE_SKIP }, () => {
   const c = { ...base, shoot_at: '2026-10-21T11:00:00+03:00' };
   // v12: the scripts are one Google Docs link (12) and the Zoom one item (13): the shoot is at risk a
   // business day before it while the Zoom did not take place (the client's approval, p13.approved,
@@ -121,7 +126,7 @@ test('red: the shoot day at risk (no approved scripts a business day before; rem
   assert.match(risk2.what, /\(סבב 2\)$/);
 });
 
-test('red: the shoot day moved (recently, from a set date)', () => {
+test('red: the shoot day moved (recently, from a set date)', { skip: LATE_SKIP }, () => {
   const c = { ...base, shoot_at: '2026-10-22T11:00:00+03:00' };
   const moved = { client_id: 'c1', field: 'shoot_at', old_value: '2026-10-20T08:00:00+00:00', new_value: '2026-10-22T08:00:00+00:00', at: '2026-10-15T09:00:00+03:00', by_email: 'irit@x.test' };
   const r = find(health(c, onboarded(c), '2026-10-15T10:00:00+03:00', { dateChanges: [moved] }), 'shoot-moved');
@@ -131,14 +136,14 @@ test('red: the shoot day moved (recently, from a set date)', () => {
   assert.equal(find(health(c, onboarded(c), '2026-10-15T10:00:00+03:00', { dateChanges: [{ ...moved, old_value: null }] }), 'shoot-moved'), undefined);
 });
 
-test('red: a login broken for more than 2 business days', () => {
+test('red: a login broken for more than 2 business days', { skip: LATE_SKIP }, () => {
   const a = (updated) => [{ client_id: 'c1', network: 'instagram', status: 'broken', updated_at: updated }, { client_id: 'c1', network: 'tiktok', status: 'ok', updated_at: updated }];
   const r = find(health(base, onboarded(), '2026-10-15T10:00:00+03:00', { access: a('2026-10-11T10:00:00+03:00') }), 'access');
   assert.deepEqual([r.color, r.who, r.text, r.what], ['red', 'lior', 'גישה שבורה 4 ימי עסקים', 'Instagram']);
   assert.equal(find(health(base, onboarded(), '2026-10-15T10:00:00+03:00', { access: a('2026-10-13T10:00:00+03:00') }), 'access'), undefined);
 });
 
-test('exceptions: urgent is red, open over a business day is red, a fresh one yellow; urgent tasks and late tasks', () => {
+test('exceptions: urgent is red, open over a business day is red, a fresh one yellow; urgent tasks and late tasks', { skip: LATE_SKIP }, () => {
   const t = (o) => ({ id: `t${Math.random()}`, client_id: 'c1', title: 'הלקוח מתלונן על העיכוב', owner: 'lior', done_at: null, due_on: null, urgent: false, source: 'escalation', created_at: '2026-10-13T10:00:00+03:00', ...o });
   const h = (tasks, now = '2026-10-13T12:00:00+03:00') => health(base, onboarded(), now, { tasks });
   assert.deepEqual([find(h([t({ urgent: true })]), 'escalation-urgent').color, find(h([t({ urgent: true })]), 'escalation-urgent').who], ['red', 'lior']);
@@ -156,7 +161,7 @@ test('exceptions: urgent is red, open over a business day is red, a fresh one ye
   assert.deepEqual(codes(h([t({ done_at: '2026-10-13T11:00:00+03:00', urgent: true }), t({ client_id: 'c2', urgent: true })])).filter((x) => /escalation|task/.test(x)), []);
 });
 
-test('red: deliverables behind the promised pace, never for what the client holds', () => {
+test('red: deliverables behind the promised pace, never for what the client holds', { skip: LATE_SKIP }, () => {
   // Shot on Sunday 11.10: the videos are promised by the end of the 5th business day after, Sunday 18.10.
   const c = { ...base, shoot_at: '2026-10-11T10:00:00+03:00', deliverables: { videos: 25, graphics: 35, shoot_days: 1, done: { videos: 0 } } };
   const checks = { ...onboarded(c), ...done(c, ['p23'], '2026-10-12T15:00:00+03:00') };
@@ -178,7 +183,7 @@ test('red: deliverables behind the promised pace, never for what the client hold
   assert.deepEqual(st('2026-10-19T10:00:00+03:00', imp).behind, []);
 });
 
-test('yellow: due tomorrow and not started (not what cannot start yet, not what waits on the client)', () => {
+test('yellow: due tomorrow and not started (not what cannot start yet, not what waits on the client)', { skip: LATE_SKIP }, () => {
   // The scripts (12, since v12 one Google Docs link) are due Wednesday; on Tuesday afternoon nobody started them.
   // (A deal long before: the domains' targets of section 162 passed, so each process's own deadline counts.)
   const base = { ...BASE, deal_at: '2026-09-01T09:00:00+03:00' };
@@ -234,7 +239,7 @@ test('yellow: a second round of corrections (the client\'s notes on the videos a
   assert.equal(find(health(c, open7, '2026-10-13T12:00:00+03:00', { log: sends.slice(0, 2) }), 'revision'), undefined);
 });
 
-test('yellow: no contact with the client for 2 business days (only where messages are recorded)', () => {
+test('yellow: no contact with the client for 2 business days (only where messages are recorded)', { skip: LATE_SKIP }, () => {
   const checks = done(base, JOIN, '2026-10-11T09:03:00+03:00'); // the intro message: contact on Sunday
   const c = { ...base, char_at: null };
   // Monday and Tuesday without a word: from Wednesday.
@@ -247,7 +252,7 @@ test('yellow: no contact with the client for 2 business days (only where message
   assert.equal(+lastContact(c, checks, msg), +at('2026-10-13T10:00:00+03:00'));
 });
 
-test('yellow: no activity for 5 business days; a missing Thursday summary; the client\'s score', () => {
+test('yellow: no activity for 5 business days; a missing Thursday summary; the client\'s score', { skip: LATE_SKIP }, () => {
   const c = { ...base, char_at: '2026-11-01T10:00:00+02:00' }; // a meeting far ahead: nothing to do meanwhile
   const checks = done(c, JOIN, '2026-10-11T09:03:00+03:00');
   assert.equal(find(health(c, checks, '2026-10-15T10:00:00+03:00'), 'quiet'), undefined);
@@ -332,7 +337,7 @@ test('the timeline: done with who and when (automatic marked), now, and planned 
   for (const id of ['p19b', 'p22', 'p27', 'p30']) assert.equal(tl.planned.find((x) => x.procId === id)?.mustSetBy ?? null, null, id);
 });
 
-test('stuck in a station longer than its norm (not while waiting for a date that is set, nor on the client)', () => {
+test('stuck in a station longer than its norm (not while waiting for a date that is set, nor on the client)', { skip: LATE_SKIP }, () => {
   // Onboarded on Monday 12.10; the shoot day never set.
   const checks = { ...onboarded(), ...done(base, ['p12a', 'p12', 'p13'], '2026-10-13T12:00:00+03:00') };
   // (The daily follow-up, 14, still holds the client in "תוכן ואישור" until the shoot day: protocol v8 moved nobody's station.)
@@ -398,7 +403,7 @@ test('screen 1: one row per client, the Thursday summary as one row, office rows
   assert.deepEqual(officeReasons(null, at('2026-10-13T10:00:00+03:00')), []);
 });
 
-test('screen 1 numbers: late now, on time by week (waiting and others\' stops left out), shoot days ahead', () => {
+test('screen 1 numbers: late now, on time by week (waiting and others\' stops left out), shoot days ahead', { skip: LATE_SKIP }, () => {
   const now = at('2026-10-20T10:00:00+03:00');
   const c = { ...base, editor: 'nadia', shoot_at: '2026-10-14T10:00:00+03:00' };
   const s = clientState(c, onboarded(c), now);
@@ -431,7 +436,7 @@ test('screen 1 numbers: late now, on time by week (waiting and others\' stops le
   assert.deepEqual(shootsAhead([r, { ...r, id: 'c3', status: 'ended' }], at('2026-10-20T10:00:00+03:00')).map((x) => x.round), [1, 2]);
 });
 
-test('screen 4: open, late, this week, on time, median vs norm, editor load vs cap, returns, "not relevant" and date changes', () => {
+test('screen 4: open, late, this week, on time, median vs norm, editor load vs cap, returns, "not relevant" and date changes', { skip: LATE_SKIP }, () => {
   const c = { ...base, editor: 'nadia', shoot_at: '2026-10-14T10:00:00+03:00' };
   const row = (key, action, when, by) => ({ client_id: 'c1', item_key: key, action, at: when, by_email: by, note: null });
   const log = [

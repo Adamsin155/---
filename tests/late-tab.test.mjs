@@ -12,6 +12,11 @@ import { STAFF_PEOPLE } from '../app/protocol.js';
 import { isMineHash, profileOf, currentOf, menuOf, inMenu } from '../app/shell-rules.js';
 import { RULES } from '../app/reminder-rules.js';
 import { dateIL } from '../app/tz.js';
+// No lateness in the new system (the owner, 30.12.2026; app/late-view.js): the tests of lateness itself
+// (and of the reds and the hourly "ממתין ללקוח" ring) skip while the switch is off; tests/late-view.test.mjs checks the off state.
+import { SHOW_LATE as NEW_SHOW_LATE, WAITING_RING as NEW_WAITING_RING } from '../app/late-view.js';
+const LATE_SKIP = !NEW_SHOW_LATE && 'no lateness in the new system (app/late-view.js)';
+const WAIT_SKIP = !NEW_WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-view.js)';
 
 function officeAt(now = NOW) {
   const db = lateWorld();
@@ -21,7 +26,7 @@ function officeAt(now = NOW) {
   return { db, args, items: lateItems(args), sum: daySummary(args) };
 }
 
-test('the tab\'s count for every person is that person\'s row in the owners\' table', () => {
+test('the tab\'s count for every person is that person\'s row in the owners\' table', { skip: LATE_SKIP }, () => {
   const { items, sum } = officeAt();
   let some = 0;
   for (const p of STAFF_PEOPLE()) {
@@ -35,7 +40,7 @@ test('the tab\'s count for every person is that person\'s row in the owners\' ta
   assert.ok(some > 0, 'the world has late work');
 });
 
-test('the client\'s turn, a client in landing and a deadline at today\'s close are nobody\'s lateness', () => {
+test('the client\'s turn, a client in landing and a deadline at today\'s close are nobody\'s lateness', { skip: LATE_SKIP }, () => {
   const { items, db } = officeAt();
   const turn = items.find((x) => x.cid === SENT && x.procId === 'p07');
   assert.ok(turn?.clientTurn, 'the 9 graphics were sent and the client did not answer');
