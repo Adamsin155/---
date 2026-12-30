@@ -34,7 +34,7 @@ import { canSeeInsights } from './insights.js';
 import { canSendMessages } from './messages-logic.js';
 import { TZ, dayKeyIL, dayFromKeyIL, daysBetweenIL } from '../tz.js';
 // The manager profile (app/manager-rules.js): the table and the archive.
-import { canArchive, canPurge, canSeeTable, canSeeShootTable, seesFinance, sameName, isManager } from '../manager-rules.js';
+import { canArchive, canPurge, canSeeTable, canSeeShootTable, seesFinance, sameName, isManager } from './manager-rules.js';
 import { mountContentList } from './content-month-ui.js';
 import {
   tableRow, columnsFor, filterRows, sortRows, filterOptions, toCsv, csvName, DEFAULT_FILTERS, dayText as dmy, moneyText,

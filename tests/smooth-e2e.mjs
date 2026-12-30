@@ -205,8 +205,8 @@ try {
 
   await step('no staff page is left waiting: each one a role opens is shown, from the device', async () => {
     const tours = {
-      irit: ['clients.html#clients', 'clients.html#control', 'owner.html#now', 'messages.html', 'prep.html', 'quotes.html', 'index.html', 'landing.html', 'year.html', 'shoot.html', `intake.html?id=${CARD}`, `gantt.html?id=${CARD}`],
-      owner: ['owner.html#all', 'decisions.html', 'qa.html', 'pass.html', 'team.html', 'insights.html', `scripts.html?id=c0000000-0000-4000-8000-000000000007`, 'deal.html'],
+      irit: ['clients.html#clients', 'clients.html#control', 'owner.html#process', 'messages.html', 'prep.html', 'quotes.html', 'index.html', 'landing.html', 'year.html', 'shoot.html', `intake.html?id=${CARD}`, `gantt.html?id=${CARD}`],
+      owner: ['owner.html#table', 'decisions.html', 'qa.html', 'pass.html', 'team.html', 'insights.html', `scripts.html?id=c0000000-0000-4000-8000-000000000007`, 'deal.html'],
       nadia: ['editor.html', `client.html?id=${CARD}`, 'clients.html#mine'],
       stav: ['deal.html'],
     };
@@ -232,7 +232,7 @@ try {
     watchCsp(other);
     other.on('pageerror', (e) => errors.push(`second tab: ${e}`));
     // Opening a page is what makes the browser look at sw.js again; it is answered with version one, whole.
-    await other.goto(`${BASE}owner.html#now`);
+    await other.goto(`${BASE}owner.html#process`);
     await shown(other);
     await whole(other, V2.version);
     // The page that stayed open: still version one for whatever it asks, and told that a newer one is ready.
@@ -263,7 +263,7 @@ try {
   await step('something typed, or a dialog open: the page is not loaded again under the person', async () => {
     serving = three; // the office publishes again
     const other = await ctx.newPage();
-    await other.goto(`${BASE}owner.html#now`);
+    await other.goto(`${BASE}owner.html#process`);
     await shown(other);
     await whole(other, V3.version);
     await page.waitForFunction(() => window.__updates.some((m) => m?.type === 'astrateg-update'), null, { timeout: 15000 });

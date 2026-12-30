@@ -19,7 +19,7 @@ import './session-store.js'; // every page with the shell: a kept page belongs t
 import { h } from '../quote-doc.js';
 import { mountNoteBanner } from './staff-notes-ui.js';
 import { PEOPLE, scopeOf, isSilent, oneScreenOf } from './protocol.js';
-import { setMode, modeOf } from '../manager-rules.js';
+import { setMode, modeOf } from './manager-rules.js';
 import {
   menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf,
 } from './shell-rules.js';

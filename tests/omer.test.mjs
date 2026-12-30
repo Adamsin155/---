@@ -56,16 +56,18 @@ test('what he may not: manager screens, money, archive, team, Gantt editing, new
 
 test('his menu: the clients, the builder, the sent quotes, the calendar; he starts on the clients list', () => {
   const ids = menuOf(omer).map((it) => it.id);
-  assert.deepEqual(ids, ['clients', 'quote', 'quotes', 'calendar']);
+  // "הטבלה שלי" (30.12.2026): the package and the scripts are his in Ofir's table.
+  assert.deepEqual(ids, ['clients', 'quote', 'quotes', 'calendar', 'mytable']);
   assert.deepEqual(profileMenu(omer, 'mine'), menuOf(omer));
-  assert.deepEqual(menuOf(omer).map((it) => it.label), ['לקוחות', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו', 'יומן']);
+  assert.deepEqual(menuOf(omer).map((it) => it.label), ['לקוחות', 'הצעה חדשה והכנת חוזה', 'הצעות שנשלחו', 'יומן', 'הטבלה שלי']);
   for (const no of ['mine', 'manager', 'team', 'payments', 'payouts', 'owner', 'tracking', 'gantt', 'prep', 'shoot', 'qa', 'pass', 'decisions', 'messages', 'shoot-table', 'year']) {
     assert.ok(!ids.includes(no), no);
   }
   assert.equal(homeHref(omer), 'clients.html#clients');
   assert.deepEqual(afterSignIn(omer, { pathname: '/clients.html', hash: '#clients' }), { stay: true });
   assert.deepEqual(afterSignIn(omer, { pathname: '/owner.html' }), { go: 'clients.html#clients' });
-  assert.deepEqual(barOf(menuOf(omer), omer).bar.map((it) => it.id), ids, 'four fit the phone\'s bar');
+  // His four fit the phone's bar; "הטבלה שלי" is behind "עוד" (it never pushes a screen out).
+  assert.deepEqual(barOf(menuOf(omer), omer).bar.map((it) => it.id), ids.filter((id) => id !== 'mytable'), 'four fit the phone\'s bar');
   // A copy, not the list itself: a page that changes its menu does not change his.
   assert.notEqual(menuOf(omer), DESK_MENU);
 });

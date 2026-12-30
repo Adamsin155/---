@@ -33,7 +33,7 @@ import { officeLinks, markFirstLanded, startControl } from './office-ui.js';
 import { dayKeyIL, TZ } from '../tz.js';
 import { mountApprovals } from './approvals-ui.js';
 import { emptyItem, dress } from '../kit.js';
-import { canSeeOfficeQueues } from '../manager-rules.js';
+import { canSeeOfficeQueues } from './manager-rules.js';
 // Lateness hidden (the owner, 30.12.2026): no "באיחור" badge or line in the lists.
 import { SHOW_LATE } from './late-off.js';
 

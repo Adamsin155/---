@@ -11,7 +11,7 @@
 import { PEOPLE, isSales } from './protocol.js';
 import { isOwnerView } from '../team-rules.js';
 import { canAsk } from './ask-logic.js';
-import { hasProfiles, managerHome, MODES, isManager, seesQuoteMoney } from '../manager-rules.js';
+import { hasProfiles, managerHome, MODES, isManager, seesQuoteMoney } from './manager-rules.js';
 import { profileMenu, managerTabs, opensClients, writesChar, editsGantt } from './shell-rules.js';
 // Lateness hidden (the owner, 30.12.2026): no "באיחור" tab, no "מה דורש אותי" / "כל הלקוחות במבט" to describe.
 import { SHOW_LATE } from './late-off.js';

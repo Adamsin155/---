@@ -72,8 +72,9 @@ test('no leaks: a screen or a how-to is in a guide only when the person has its 
   // The editors: their clients, their editing, the calendar and the bot; no office screen, no money.
   for (const ed of ['nirel', 'nadia', 'yariv', 'anna']) {
     const g = guideOf(v(ed));
-    assert.deepEqual(ids(g.mine), ['mine', 'clients', 'editor', 'calendar', 'ask'], ed);
-    assert.equal(g.mine[1].label, ed === 'nadia' || ed === 'anna' ? 'לקוחות' : 'הלקוחות שלי'); // every client, as a manager, since 8.12.2026
+    // "הטבלה שלי" (30.12.2026) for those who own a step (all but Nirel).
+    assert.deepEqual(ids(g.mine), ed === 'nirel' ? ['mine', 'clients', 'editor', 'calendar', 'ask'] : ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'], ed);
+    assert.equal(g.mine.find((x) => x.id === 'clients').label, ed === 'nadia' || ed === 'anna' ? 'לקוחות' : 'הלקוחות שלי'); // every client, as a manager, since 8.12.2026
     assert.ok(qs(g).includes('איך מדווחים שלוגו / טלפון / חומר לא התקבל?'), ed);
     const text = JSON.stringify(g);
     // Nadia and Anna are managers since 8.12.2026 (their own profile is still the editors'): no money for them.
@@ -86,14 +87,14 @@ test('no leaks: a screen or a how-to is in a guide only when the person has its 
   // Eli: his shoot days; Ilai: his Gantt and the Drive links; the field sales: their deals only.
   assert.deepEqual(ids(guideOf(v('eli')).mine), ['mine', 'clients', 'shoot', 'calendar', 'ask']);
   const ilai = guideOf(v('ilai'));
-  assert.deepEqual(ids(ilai.mine), ['mine', 'clients', 'gantt', 'tracking', 'ask']);
+  assert.deepEqual(ids(ilai.mine), ['mine', 'mytable', 'clients', 'gantt', 'tracking', 'ask']);
   assert.ok(qs(ilai).includes('איך מושכים קישורים מהדרייב לגאנט?'));
   assert.ok(!qs(ilai).includes('איך מוסיפים לקוח חדש?'));
   for (const s of ['stav', 'amos']) {
     const g = guideOf(v(s));
     // Stav's "יומן" (22.11.2026): which days are taken by shoot days, and nothing of a client.
     const cal = s === 'stav';
-    assert.deepEqual(ids(g.mine), cal ? ['deal', 'calendar', 'ask'] : ['deal', 'ask'], s);
+    assert.deepEqual(ids(g.mine), cal ? ['deal', 'mytable', 'calendar', 'ask'] : ['deal', 'ask'], s); // Stav owns "שימור" (30.12.2026)
     assert.deepEqual(qs(g), cal ? ['איפה רואים אילו ימים פנויים לצילום?', 'איך שולחים עסקה חדשה?'] : ['איך שולחים עסקה חדשה?'], s);
     if (cal) assert.match(g.mine.find((x) => x.id === 'calendar').what, /בלי פרטי לקוחות/);
     assert.equal(g.client_pages, undefined, s);
@@ -135,8 +136,8 @@ test('the paths: in clicks from the menu, through "מבט מנהל" when the scr
   assert.equal(guideOf(v('irit')).mine.find((s) => s.id === 'control').path, 'בתפריט ← לקוחות ← לשונית "בקרה יומית"');
   assert.match(guideOf(OWNER).manager.find((s) => s.id === 'control').path, /^כפתור "מבט מנהל".*לשונית "בקרה יומית"/);
   // Lior's "מבט מנהל" opens on screen 1 since 4.11.2026 (until then "כל הלקוחות במבט").
-  assert.equal(guideOf(v('lior')).switch.link, 'https://app.astrateg.tech/owner.html#now');
-  assert.equal(guideOf(OWNER).switch.link, 'https://app.astrateg.tech/owner.html#now');
+  assert.equal(guideOf(v('lior')).switch.link, 'https://app.astrateg.tech/owner.html#process');
+  assert.equal(guideOf(OWNER).switch.link, 'https://app.astrateg.tech/owner.html#process');
   // The calendar: "שליחת זימון" only for the office.
   assert.match(howto(v('ofir'), 'איפה היומן ואיך שולחים זימון?').path, /שליחת זימון/);
   assert.doesNotMatch(howto(v('eli'), 'איפה היומן שלי?').path, /זימון/);
@@ -185,7 +186,7 @@ test('the tool app_guide: the caller\'s guide, reads nothing, keeps nothing of o
   assert.ok(ids(nadia.manager).includes('manager'));
   for (const id of ['quotes', 'payments', 'payouts', 'team']) assert.ok(!ids([...nadia.mine, ...nadia.manager]).includes(id), id);
   const stav = await run(v('stav'), {});
-  assert.deepEqual(ids(stav.mine), ['deal', 'calendar', 'ask']);
+  assert.deepEqual(ids(stav.mine), ['deal', 'mytable', 'calendar', 'ask']);
   assert.equal(raw.reads.length, 0, 'the guide reads nothing');
   // Without a viewer (never from the function): an error line, not someone else's guide.
   assert.match((await run(undefined, {})).error, /אין מדריך/);

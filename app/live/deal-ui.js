@@ -13,7 +13,7 @@ import {
   contractTitle, dealSummary, dealDue, dealUrl, pendingDeals, DEAL_MINUTES, DEAL_PREPARERS, docTypeOf, isFreeDeal, takenText,
 } from './deal-logic.js';
 import { loadDeals, setDealStatus, takeDeal, handOverDeal } from './deal-data.js';
-import { canSeeDeals } from '../manager-rules.js';
+import { canSeeDeals } from './manager-rules.js';
 import { isOwnerView } from '../team-rules.js';
 // Lateness hidden (the owner, 30.12.2026): app/late-off.js.
 import { SHOW_LATE } from './late-off.js';

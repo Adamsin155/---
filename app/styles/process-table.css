@@ -199,3 +199,12 @@ thead .pt-client { background: var(--ds-ground); z-index: 2; }
 .pt-tools .chip[aria-pressed="true"] { background: var(--ds-navy); color: var(--ds-on-navy, #fff); border-color: var(--ds-navy); }
 @media (max-width: 700px) { .pt-dlg .dlg-body { max-height: calc(100vh - 250px); } }
 @media (max-width: 700px) { .pt-cn { min-height: 44px; display: block; width: 100%; } }
+
+/* "הטבלה שלי" and "העולם של" (docs/ops.md, section 169) */
+.pt-stats.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+.pt-world { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; }
+.pt-world label { font-weight: 700; color: var(--ds-navy-text); }
+.pt-world select { width: auto; min-width: 170px; min-height: 44px; }
+.pt-world .pt-sub { margin: 0; font-size: 13px; }
+.pt-readonly { background: var(--ds-soft); color: var(--ds-ink-2); border-radius: var(--ds-r-sm); padding: 10px 12px; font-weight: 600; }
+@media (max-width: 700px) { .pt-world select { flex: 1; min-width: 0; } .pt-stats.is-two { max-width: none; } }

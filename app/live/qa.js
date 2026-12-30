@@ -40,7 +40,7 @@ import { refreshQuestions } from './questions-ui.js';
 import { officeLinks, markFirstLanded, navLink } from './office-ui.js';
 import { mountApprovals } from './approvals-ui.js';
 import { emptyItem, dress, dateLeaf, iconSquare } from '../kit.js';
-import { canSeeQa } from '../manager-rules.js';
+import { canSeeQa } from './manager-rules.js';
 import { inputValueIL, fromInputIL, TZ } from '../tz.js';
 import { mountWorkFiles, forgetFiles } from './files-ui.js';
 import { loadIntake } from './landing-data.js';

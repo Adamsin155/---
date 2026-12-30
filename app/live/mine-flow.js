@@ -37,7 +37,7 @@ import { dayKeyIL, daysBetweenIL } from '../tz.js';
 import { SHOW_LATE } from './late-off.js';
 import { unsignedLine, UNSIGNED_URL } from './unsigned-logic.js';
 import { followupRows, followupDue, followupLine, FOLLOWUP_URL } from './shoot-prep.js';
-import { QUOTE_LIST_VIEWERS } from '../manager-rules.js';
+import { QUOTE_LIST_VIEWERS } from './manager-rules.js';
 import { problemsText, FAILED_URL, NOTHING_AHEAD_URL, NOT_CONNECTED_URL } from './mine-metricool.js';
 
 // The words every line of a client in landing ends with.

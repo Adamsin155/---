@@ -22,7 +22,7 @@ test('who: Stav only of the sales; never anyone who has the full page', () => {
 });
 
 test('the menu: deal, calendar, the bot; home stays the deal page', () => {
-  assert.deepEqual(menuOf(v('stav')).map((it) => it.id), ['deal', 'calendar', 'ask']);
+  assert.deepEqual(menuOf(v('stav')).map((it) => it.id), ['deal', 'mytable', 'calendar', 'ask']); // "הטבלה שלי" (30.12.2026): she owns "שימור"
   assert.deepEqual(menuOf(v('amos')).map((it) => it.id), ['deal', 'ask']);
   assert.equal(homeLink(v('stav')).href, 'deal.html');
 });

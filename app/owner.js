@@ -38,6 +38,7 @@ import { canArchive, canPurge, canSeeTable, canSeeShootTable, seesFinance, sameN
 import { mountContentList } from './content-month-ui.js';
 // "טבלת ניהול" (docs/ops.md, section 163): the owners and the managers.
 import { mountProcessTable } from './process-table-ui.js';
+import { firstOwnerTab, ownerTabFor } from './process-mine.js';
 // "הגדרות שלבים" (docs/ops.md, section 166): the owners and the managers.
 import { mountProcessSettings } from './process-settings-ui.js';
 import {
@@ -240,8 +241,11 @@ function showTab(tab) {
   if (t.left < r.left + pad) row.scrollLeft -= r.left + pad - t.left;
   else if (t.right > r.right - pad) row.scrollLeft += t.right - (r.right - pad);
 }
+// The first tab when the address names none (or a hidden one, #now and #all since 30.12.2026):
+// "טבלת ניהול" for whoever sees it, else the first tab shown; 'all' only when no tab is shown at all.
+const firstView = () => firstOwnerTab(tabsShown());
 function setView(v, focus = false) {
-  view = tabsShown().includes(v) ? v : tabsShown()[0];
+  view = tabsShown().includes(v) ? v : firstView();
   const [title, sub] = VIEW_TITLES[view];
   $('ow-title').textContent = title;
   $('ow-sub').textContent = sub;
@@ -980,7 +984,10 @@ mountSession(async (staff) => {
   // "חוזים חריגים לאישור": on top of the owner's screen (Irit, Ofir and Lior see it here too).
   mountApprovals($('approvals-card'), v, { mail: staff.email, toast });
   // Screen 1 is the managers'; Lior opens straight on screen 2 (and has the table, without prices).
-  $('tab-now').hidden = !isOwner;
+  // "מה דורש אותי" and "כל הלקוחות במבט" left the tabs on 30.12.2026 (the owner: "טבלת ניהול" instead;
+  // docs/ops.md, section 169). Their code stays; no address opens them.
+  $('tab-now').hidden = true;
+  $('tab-all').hidden = true;
   $('tab-table').hidden = !mayTable;
   $('tab-shoots').hidden = !mayShoots;
   $('tab-eod').hidden = !mayEod;
@@ -1000,7 +1007,7 @@ mountSession(async (staff) => {
     $('nav-owner').href = 'owner.html#all';
   }
   const fromHash = location.hash.slice(1);
-  view = tabsShown().includes(fromHash) ? fromHash : isOwner ? 'now' : 'all';
+  view = ownerTabFor(fromHash, tabsShown());
   await load();
   setView(view);
   // The owners and the managers activate (public.landing_activate checks it as well; 4.11.2026).

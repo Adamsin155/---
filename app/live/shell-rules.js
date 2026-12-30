@@ -14,7 +14,7 @@ import { isOwnerView, canManageTeam } from '../team-rules.js';
 import { canAsk } from './ask-logic.js';
 import {
   isManager, hasProfiles, canSeeTable, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL, isClientDesk,
-} from '../manager-rules.js';
+} from './manager-rules.js';
 
 const known = (v) => !!v && !v.error;
 const officeOf = (v) => known(v) && v.scope === 'office';

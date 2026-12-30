@@ -18,8 +18,8 @@ mkdirSync(`${OUT}/parts`, { recursive: true });
 const C7 = 'c0000000-0000-4000-8000-000000000007';
 const C12 = 'c0000000-0000-4000-8000-000000000012';
 const TOUR = {
-  owner: ['clients.html#mine', 'owner.html#all', 'owner.html#table', `client.html?id=${C12}`, 'team.html', 'decisions.html', 'qa.html'],
-  irit: ['clients.html#clients', 'clients.html#control', 'owner.html#now', 'messages.html', 'prep.html', `client.html?id=${C12}`, 'index.html', 'quotes.html'],
+  owner: ['clients.html#mine', 'owner.html#process', 'owner.html#table', `client.html?id=${C12}`, 'team.html', 'decisions.html', 'qa.html'],
+  irit: ['clients.html#clients', 'clients.html#control', 'owner.html#process', 'messages.html', 'prep.html', `client.html?id=${C12}`, 'index.html', 'quotes.html'],
   lior: ['clients.html#mine', 'shoot.html', `scripts.html?id=${C7}`, 'insights.html', 'year.html'],
   ofir: ['clients.html#mine', 'pass.html', 'owner.html#table'],
   ilai: ['clients.html#clients', `gantt.html?id=${C12}`, `client.html?id=${C12}`, 'year.html'],

@@ -15,7 +15,7 @@
 // the package itself (deliverables.videos, graphics, shoot_days) is not touched, so the editors'
 // targets, the contract summary and the reminders stay as they were.
 import { isOwnerView } from '../team-rules.js';
-import { isManager } from '../manager-rules.js';
+import { isManager } from './manager-rules.js';
 import { PEOPLE } from './protocol.js';
 import { partsIL, dayKeyIL } from '../tz.js';
 

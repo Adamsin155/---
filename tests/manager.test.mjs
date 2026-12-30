@@ -61,7 +61,7 @@ test('the two profiles: everyone starts in their own work (the owners too, 6.10.
   // Who has the two profiles behind the button: the owners, Ofir, Lior, and Irit (7.10.2026; her switch was in the menu).
   assert.deepEqual([OWNER, v('ofir'), v('lior'), v('irit'), v('ilai', 'own'), v('yariv', 'own'), v(null, 'office', new Error('x')), null].map(hasProfiles), [true, true, true, true, false, false, false, false]);
   assert.equal(hasProfiles(v('irit', 'office', new Error('x'))), false);
-  assert.deepEqual([OWNER, v('ofir'), v('lior'), v('irit')].map(managerHome), ['owner.html#now', 'owner.html#now', 'owner.html#now', 'owner.html#now']); // Lior's screen 1 since 4.11.2026
+  assert.deepEqual([OWNER, v('ofir'), v('lior'), v('irit')].map(managerHome), ['owner.html#process', 'owner.html#process', 'owner.html#process', 'owner.html#process']); // Lior's screen 1 since 4.11.2026
   setMode('manager', s);
   assert.equal(modeOf(v('ofir'), s), 'manager');
   setMode('nonsense', s);
@@ -82,7 +82,7 @@ test('the two profiles: everyone starts in their own work (the owners too, 6.10.
   const broken = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
   assert.equal(modeOf(v('irit'), broken), 'mine');
   setMode('manager', broken);
-  assert.deepEqual([MODES.mine.label, MODES.mine.href, MODES.manager.label, MODES.manager.href], ['המשימות שלי', 'clients.html#mine', 'מבט מנהל', 'owner.html#now']);
+  assert.deepEqual([MODES.mine.label, MODES.mine.href, MODES.manager.label, MODES.manager.href], ['המשימות שלי', 'clients.html#mine', 'מבט מנהל', 'owner.html#process']);
   resetMode(broken);
 });
 
@@ -144,10 +144,10 @@ test('which profile a page is shown in: a manager screen by its address opens th
     assert.deepEqual(managerTabs(viewer), []);
   }
   // The one button: to the manager profile's first screen, and back.
-  assert.deepEqual(profileSwitch(OWNER, 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#now' });
-  assert.deepEqual(profileSwitch(v('ofir'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#now' });
-  assert.deepEqual(profileSwitch(v('lior'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#now' }); // screen 1 since 4.11.2026
-  assert.deepEqual(profileSwitch(v('irit'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#now' });
+  assert.deepEqual(profileSwitch(OWNER, 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#process' });
+  assert.deepEqual(profileSwitch(v('ofir'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#process' });
+  assert.deepEqual(profileSwitch(v('lior'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#process' }); // screen 1 since 4.11.2026
+  assert.deepEqual(profileSwitch(v('irit'), 'mine'), { to: 'manager', label: 'מבט מנהל', href: 'owner.html#process' });
   for (const viewer of [OWNER, v('ofir'), v('lior'), v('irit')]) assert.deepEqual(profileSwitch(viewer, 'manager'), { to: 'mine', label: 'חזרה למשימות שלי', href: 'clients.html#mine' });
   assert.deepEqual(Object.keys(PERSONAL).sort(), ['anna', 'irit', 'lior', 'nadia', 'ofir', 'owner']); // Nadia and Anna since 8.12.2026
 });

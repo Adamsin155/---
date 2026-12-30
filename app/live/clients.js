@@ -46,7 +46,7 @@ import { mountCalendar } from './calendar-card.js';
 import { ilaiSection, coveredByCard } from './ilai-card.js';
 import { accessPanel, watchAccess, isAccessCard } from './access-check-ui.js';
 import { landingNow, officeLinks } from './office-ui.js';
-import { hasProfiles, modeOf, isClientDesk } from '../manager-rules.js';
+import { hasProfiles, modeOf, isClientDesk } from './manager-rules.js';
 import { profileOf, managerTabs, opensClients, writesChar, listsAllClients } from './shell-rules.js';
 // The signed contract's file in "לקוח חדש" (27.10.2026); the upload itself (app/files-ui.js) loads only when one is chosen.
 import { CONTRACT_KIND, CONTRACT_LABEL, MANUAL_CONTRACT_NOTE, contractFileProblem } from '../contract-file.js';
@@ -74,7 +74,7 @@ import { SHOW_LATE } from './late-off.js';
 // The shared look (docs/ops.md, section 50): icon squares, the counted line, the empty state.
 import { headIcon, sectionHead, emptyState, countedLine, dateLeaf, leafRow, cardMark, iconSquare } from '../kit.js';
 import { mountTabs } from './page-tabs.js';
-import { canSeeDeals, canSeeQuoteList } from '../manager-rules.js';
+import { canSeeDeals, canSeeQuoteList } from './manager-rules.js';
 // Everything that waits for me on another page, as counted lines (docs/ops.md, section 46).
 import { flowLines, flowNeeds, joinDecisions } from './mine-flow.js';
 // Protocol v8 (docs/ops.md, section 49): a mark the system looks into before it is

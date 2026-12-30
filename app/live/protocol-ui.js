@@ -15,7 +15,7 @@ import { shootDateConcerns, shootDateQuestion, shootDateNote } from './shoot-pre
 import { landFromLink, LINK_EXPIRED, PASSWORD_SAVED } from './set-password.js';
 // The sign-in screen and its button with the door (docs/ops.md, section 51).
 import { loginDoor } from '../login-ui.js';
-import { resetMode } from '../manager-rules.js';
+import { resetMode } from './manager-rules.js';
 // Where a person stands after a sign-in, and what a place remembers (docs/ops.md, section 54).
 import { forgetPlace, signInPlan, refusedHere, visitStore } from './visit.js';
 import { CLIENT_BY, CLIENT_BY_NAME } from '../access-logic.js';

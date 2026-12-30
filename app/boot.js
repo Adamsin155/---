@@ -14,6 +14,9 @@ export const opened = (NEW_FOR_ALL ? Promise.resolve('new') : systemHere()).catc
   root.classList.toggle(NS_CLASS, system === 'new');
   root.dataset.system = system;
   if (!/^[a-z0-9-]+\.js$/.test(entry)) return system;
+  // A page that only the new system has (data-new-only, e.g. my-table.html): the live system has
+  // no such page, so whoever is in it goes to the first page instead.
+  if (system !== 'new' && tag?.hasAttribute('data-new-only')) { location.replace('clients.html'); return system; }
   const load = system === 'new' ? import(`./${entry}`) : import(`./live/${entry}`);
   return load.then(() => system);
 });

@@ -99,7 +99,7 @@ import { CONTRACT_KIND, CONTRACT_LABEL, CONTRACT_ACCEPT, MANUAL_CONTRACT_NOTE, c
 // The manager's features: the contract summary, and archiving (the owner and Ofir).
 import { contractSummary, fileCounts } from './contract-summary.js';
 import { loadDeliverableFiles, archiveClient } from './manager-data.js';
-import { canArchive, isManager, canBuildQuote } from '../manager-rules.js';
+import { canArchive, isManager, canBuildQuote } from './manager-rules.js';
 import { openedBySigning, influencerToChoose } from './client-open.js';
 import { warm, taken, onFresh, quoteLink } from './supa.js';
 import { fixTaskOf, FIX_ITEM_LABEL } from './late-chain.js';

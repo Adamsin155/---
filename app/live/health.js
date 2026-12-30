@@ -31,7 +31,7 @@ import {
 } from './protocol-logic.js';
 import { stationOf, stationSince, promisedClosing, materialsOf, SENT_CHECK_NOTE } from './messages-logic.js';
 import { isOwnerView } from '../team-rules.js';
-import { isManager } from '../manager-rules.js';
+import { isManager } from './manager-rules.js';
 import { AUTO_NOTE } from './characterization.js';
 import { TOPIC_NOTE } from './shoot-prep.js';
 // Lateness hidden (the owner, 30.12.2026): no colour, reason or count because a deadline passed.

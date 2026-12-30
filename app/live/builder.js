@@ -1420,7 +1420,7 @@ async function refreshSession() {
     if (staff?.isStaff) {
       // Who this is decides whether the page is theirs: answered before anything goes on.
       try {
-        const [m, rules, menu] = await Promise.all([import('./shell.js'), import('../manager-rules.js'), import('./shell-rules.js')]);
+        const [m, rules, menu] = await Promise.all([import('./shell.js'), import('./manager-rules.js'), import('./shell-rules.js')]);
         m.mountShell(staff.email);
         const v = await m.viewerFor(staff.email);
         if (!v.error && !rules.canBuildQuote(v)) { deny(menu.homeLink(v)); return staff; }
@@ -1462,7 +1462,7 @@ function askLogin() {
         // Whoever builds contracts stays: the dialog sits over the quote they are making.
         if (denied) { const home = $('na-home').getAttribute('href'); if (home) location.replace(home); return; }
         // A fresh sign-in starts in the personal profile (app/manager-rules.js).
-        import('../manager-rules.js').then((m) => m.resetMode()).catch(() => {});
+        import('./manager-rules.js').then((m) => m.resetMode()).catch(() => {});
         form.removeEventListener('submit', onSubmit);
         await loginDoor.success(); // the figure walks in and the button turns green; then the dialog closes
         dlg.close();

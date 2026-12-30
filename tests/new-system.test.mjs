@@ -112,3 +112,18 @@ test('what only the new system shows is hidden on the live one', () => {
   assert.match(owner, /id="tab-settings"[^>]*hidden/);
   assert.doesNotMatch(read('app/live/owner.js'), /tab-process|tab-settings/);
 });
+
+test('a page only the new system has is marked data-new-only, and the live system is sent away from it', () => {
+  const live = new Set(readdirSync(new URL('app/live/', ROOT)));
+  const ref = readRef();
+  for (const f of readdirSync(new URL('.', ROOT)).filter((n) => n.endsWith('.html'))) {
+    for (const t of [...read(f).matchAll(/<script\b[^>]*\btype="module"[^>]*>/g)].map((m) => m[0])) {
+      const entry = /data-entry="([^"]+)"/.exec(t)?.[1];
+      if (!entry || !/\bdata-new-only\b/.test(t)) continue;
+      assert.ok(!live.has(entry), `${f}: no live copy of ${entry}`);
+    }
+  }
+  assert.match(read('my-table.html'), /src="app\/boot\.js" data-entry="my-table\.js" data-new-only/);
+  assert.match(read('app/boot.js'), /data-new-only[\s\S]*location\.replace\('clients\.html'\)/);
+  assert.ok(ref.sha);
+});

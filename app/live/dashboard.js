@@ -12,7 +12,7 @@ import { MANUAL_FROM, monthKeyIL, signedMonth, monthLabel, inMonthWords, monthCh
 import { glide, countUp, viewerFor } from './shell.js';
 // Who opens this list (the owners, Irit and Ofir) and who sees its amounts (the owners, 6.10.2026,
 // and Ofir, 29.10.2026: app/manager-rules.js seesQuoteMoney).
-import { canSeeQuoteList, seesQuoteMoney, resetMode, canBuildQuote } from '../manager-rules.js';
+import { canSeeQuoteList, seesQuoteMoney, resetMode, canBuildQuote } from './manager-rules.js';
 import { forgetPlace, signInPlan, refusedHere } from './visit.js';
 // The sign-in screen and its button with the door (docs/ops.md, section 51).
 import { loginDoor } from '../login-ui.js';

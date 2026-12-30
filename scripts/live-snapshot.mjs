@@ -39,6 +39,8 @@ export function pageEntries(root = ROOT) {
       const tag = m[0];
       const entry = /\bdata-entry="([^"]+)"/.exec(tag)?.[1];
       const src = /\bsrc="app\/([^"]+)"/.exec(tag)?.[1];
+      // A page of the new system only (data-new-only): app/boot.js sends the live system away from it.
+      if (entry && /\bdata-new-only\b/.test(tag)) continue;
       if (entry) out.add(entry);
       else if (src && src !== 'boot.js') out.add(src);
     }

@@ -12,7 +12,7 @@
 // The rows: app/tracking-tasks-logic.js; docs/ops.md, section 122.
 import { supabase, sessionEmail } from './supa.js';
 import { h, fill, errorText, viewerOf, toast } from './protocol-ui.js';
-import { isManager } from '../manager-rules.js';
+import { isManager } from './manager-rules.js';
 import { setTaskDone } from './protocol-data.js';
 import { canFix } from './tracking-fix-logic.js';
 import { openDueFix } from './tracking-fix.js';
