@@ -337,7 +337,9 @@ test('a client signed today is untouched by any of this', () => {
   assert.equal(workFloor(withCols), null);
   assert.equal(spreadStart(withCols), null);
   assert.deepEqual(b.states.map((s) => [s.proc.id, s.status, s.dueAt && +s.dueAt, s.ready]), a.states.map((s) => [s.proc.id, s.status, s.dueAt && +s.dueAt, s.ready]));
-  assert.ok(a.overdue > 0, 'its five-minute clocks run as always');
+  // Section 162: signed today, it is late for nothing today; its five-minute clocks still run (goals).
+  assert.equal(a.overdue, 0);
+  assert.ok(a.states.some((s) => s.goalAt && s.goalAt < now), 'its five-minute goals passed');
   assert.ok(openItemsFor('irit', withCols, {}, b, now).length > 0);
   assert.ok(clocksFor('irit', [withCols], {}, { now: new Date('2026-10-20T07:32:00Z') }).length > 0);
 });

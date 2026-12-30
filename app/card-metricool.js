@@ -37,10 +37,15 @@ export async function loadMetricool(clientId) {
 }
 // The contents of last, this and next month against the contract (22.11.2026; app/content-month-logic.js):
 // public.content_months rows of this client ([] when it has none), or undefined before the migration.
+// Videos and graphics apart (30.12.2026): public.content_months_kinds first; until its migration runs,
+// the old combined function (app/content-month-logic.js reads both).
 export async function loadContentMonths(clientId = null, now = new Date()) {
   const { from, to } = rangeOf(now);
+  const args = { p_from: from, p_to: to, p_client: clientId };
   try {
-    const { data, error } = await supabase.rpc('content_months', { p_from: from, p_to: to, p_client: clientId });
+    const kinds = await supabase.rpc('content_months_kinds', args);
+    if (!kinds.error) return kinds.data || [];
+    const { data, error } = await supabase.rpc('content_months', args);
     return error ? undefined : data || [];
   } catch { return undefined; }
 }

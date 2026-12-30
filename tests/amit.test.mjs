@@ -197,7 +197,7 @@ test('the reminders of 6 go to Anna or Nadia, 8 to Amit; Ofir and Lior still hea
     assert.equal(to('accessForm', 'ofir', i), who);
     assert.equal(to('accessClosed', 'ofir', i), who);
   }
-  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'anna' }), 'עברו 30 דקות מקבלת הגישות ואנה עוד לא סימנה שבדקה.');
+  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'anna' }), 'עבר היעד לבדיקת הגישות ואנה עוד לא סימנה שבדקה.');
   assert.deepEqual(LATE_WATCHERS, ['ofir', 'lior']);
   assert.equal(lateRungOf('p08b', amits), 'anna'); // 8ב left in v14; its old ring follows the pages' setup
 });

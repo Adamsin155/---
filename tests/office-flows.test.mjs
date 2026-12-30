@@ -259,7 +259,7 @@ test('a shift mark moves the editing deadlines (22, 24, 27) by business days', (
   const w = world();
   const c = editingClient(w);
   const now = IL(2026, 10, 20, 10);
-  const due = (id) => hhmm(clientState(c, w.checks[c.id], now).states.find((s) => s.proc.id === id).dueAt);
+  const due = (id) => hhmm(clientState(c, w.checks[c.id], now).states.find((s) => s.proc.id === id).goalAt); // the goals (late: section 162)
   assert.deepEqual(['p22', 'p24', 'p27'].map(due), ['20.10 18:00', '20.10 18:00', '22.10 18:00']);
   mark(w, c, SHIFT_KEY(''), IL(2026, 10, 20, 9), shiftNote(2, 'עצירה'));
   assert.deepEqual(['p22', 'p24', 'p27'].map(due), ['22.10 18:00', '22.10 18:00', '26.10 18:00']);
@@ -349,9 +349,13 @@ test('the Thursday summary, prefilled from the system: state, what is missing, o
   const st = station(c, s, { now, checks: w.checks[c.id] });
   const d = summaryDraft(c, s, st, w.checks[c.id], [], now);
   assert.match(d.current, /^עריכה ובקרה · 22 · עריכת הסרטונים/);
-  assert.match(d.missing, /באיחור: 22 · עריכת הסרטונים/);
+  // (Section 162: editing is late only 14 business days after the shoot; the due is that deadline.)
+  assert.doesNotMatch(d.missing, /באיחור/);
   assert.equal(d.owner, 'nadia');
-  assert.equal(d.due_on, '2026-10-20');
+  assert.equal(d.due_on, '2026-11-05');
+  const later = IL(2026, 11, 6, 10);
+  const s2 = clientState(c, w.checks[c.id], later);
+  assert.match(summaryDraft(c, s2, station(c, s2, { now: later, checks: w.checks[c.id] }), w.checks[c.id], [], later).missing, /באיחור: 22 · עריכת הסרטונים/);
   assert.equal(d.next, '22 · עריכת הסרטונים');
 });
 
@@ -465,7 +469,10 @@ test('QA ladder: the fixes ready start a new check for Ofir; a return rings the 
   assert.match(now.body, /בעיה אחת מאופיר\. לתקן עד היום 18:00/);
   none(list, 'qaReturn', 'late');
   none(list, 'qaReturn', 'board');
-  const late = one(due(w, IL(2026, 10, 20, 18)), 'qaReturn', 'late', 'lior');
+  // Lior's line speaks of lateness: only after editing's deadline (14 business days from the shoot,
+  // Thursday 5.11), the next work morning (section 162).
+  none(due(w, IL(2026, 10, 20, 18)), 'qaReturn', 'late');
+  const late = one(due(w, IL(2026, 11, 8, 9)), 'qaReturn', 'late', 'lior');
   assert.equal(late.list, true);
   mark(w, c, fixedKey('', 'videos', 1), IL(2026, 10, 20, 12));
   list = due(w, IL(2026, 10, 20, 12, 1));
@@ -537,10 +544,11 @@ test('the final versions: Ilai (quiet) at once; Lior\'s list if no "קיבלתי
   const c = editingClient(w, { name: 'סופי' });
   mark(w, c, 'p27.final', IL(2026, 10, 22, 11));
   one(due(w, IL(2026, 10, 22, 11)), 'finalReady', 'ilai', 'ilai');
-  none(due(w, IL(2026, 10, 22, 17, 59)), 'finalReady', 'lior');
-  one(due(w, IL(2026, 10, 22, 18)), 'finalReady', 'lior', 'lior');
+  // (Lior's line is lateness: after editing's deadline, the next work morning, section 162.)
+  none(due(w, IL(2026, 10, 22, 18)), 'finalReady', 'lior');
+  one(due(w, IL(2026, 11, 8, 9)), 'finalReady', 'lior', 'lior');
   mark(w, c, 'p27.toilai', IL(2026, 10, 22, 12));
-  none(due(w, IL(2026, 10, 22, 18)), 'finalReady');
+  none(due(w, IL(2026, 11, 8, 9)), 'finalReady');
 });
 
 test('editing reminders follow the deadlines Lior moved', () => {

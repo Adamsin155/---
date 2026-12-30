@@ -17,7 +17,8 @@ const all = (id, when, only = null) => Object.fromEntries(PROCESSES.find((p) => 
   .filter((i) => !i.optional && (!only || only.includes(i.key))).map((i) => [i.key, done(when)]));
 const client = (o = {}) => ({
   id: 'c-1', name: 'מספרת רון', status: 'active', deal_at: '2026-10-13T09:00:00+03:00', char_at: '2026-10-19T10:00:00+03:00',
-  characterizer: 'ofir', has_logo: true, shoot_type: 'dms', shoot_at: '2026-10-28T10:00:00+02:00', contract_end: '2027-10-01',
+  // (The shoot day after the tests' "now": a shoot day behind the client closes what came before it, section 162.)
+  characterizer: 'ofir', has_logo: true, shoot_type: 'dms', shoot_at: '2026-11-05T10:00:00+02:00', contract_end: '2027-10-01',
   editor: null, rounds: [], ...o,
 });
 const offer = (c, checks, key, now, opts = {}) => handoffsFor(c, checks, key, { now: at(now), ...opts });
@@ -263,8 +264,9 @@ test('an offer stands while its check does', () => {
   const c = client();
   const checks = { 'p05.got': done(when) };
   const [o] = offer(c, checks, 'p05.got', when);
-  assert.equal(stillStands(o, c, checks), true);
-  assert.equal(stillStands(o, c, {}), false);
+  // (At the test's moment: today the shoot day is behind the client, and that closes 5 as passed.)
+  assert.equal(stillStands(o, c, checks, at(when)), true);
+  assert.equal(stillStands(o, c, {}, at(when)), false);
   assert.equal(stillStands(o, { ...c, status: 'cancelled' }, checks), false);
   assert.equal(stillStands(o, c, null), false);
   // (The one process trigger, 19's closing of the shoot day, left with v12.)

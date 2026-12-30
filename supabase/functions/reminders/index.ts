@@ -286,7 +286,10 @@ async function loadStaffTasks(now: Date): Promise<Row[]> {
 // the four content rules tell nothing.
 async function loadContentMonths(now: Date): Promise<{ contentMonths: Row[] | null; ganttSync: Row[] }> {
   const { from, to } = rangeOf(now);
-  const { data, error } = await admin.rpc('content_months', { p_from: from, p_to: to });
+  // Videos and graphics apart (30.12.2026, 20270103120000_content_months_kinds.sql): the alerts count
+  // the videos only; until that migration runs, the old combined count.
+  const kinds = await admin.rpc('content_months_kinds', { p_from: from, p_to: to });
+  const { data, error } = kinds.error ? await admin.rpc('content_months', { p_from: from, p_to: to }) : kinds;
   if (error) {
     const code = (error as { code?: string })?.code;
     if (code === '42883' || code === 'PGRST202' || code === '42P01' || code === 'PGRST205') return { contentMonths: null, ganttSync: [] };
@@ -294,6 +297,15 @@ async function loadContentMonths(now: Date): Promise<{ contentMonths: Row[] | nu
   }
   const sync = await admin.from('client_gantt_sync').select('client_id, ok, stats');
   return { contentMonths: (data ?? []) as Row[], ganttSync: sync.error ? [] : (sync.data ?? []) as Row[] };
+}
+
+// The shoot day set from the Google calendar by itself (30.12.2026; docs/ops.md, section 165): the rows
+// of public.calendar_shoot_auto of the last two days (rules calShootAuto, calShootHeld). Until migration
+// 20270103120200_calendar_shoot_auto.sql adds the table: none.
+async function loadCalendarShootAuto(now: Date): Promise<Row[]> {
+  const since = new Date(now.getTime() - 2 * 864e5).toISOString();
+  const { data, error } = await admin.from('calendar_shoot_auto').select('id, at, client_id, old_value, new_value, held').gte('at', since).order('id').limit(500);
+  return error ? [] : (data ?? []) as Row[];
 }
 
 // The open questions "איזו תיקייה בדרייב" (19.11.2026; docs/ops.md, section 143): the rule driveAsk.
@@ -381,7 +393,7 @@ const db = {
   async load(now: Date) {
     const today = atTimeIL(now, 0);
     const since = atTimeIL(addDaysIL(now, -weekdayIL(now) - 1), 0); // the week so far, for the owner's report
-    const [clients, checks, tasks, staff, access, reviews, statusNotes, messages, subscriptions, queued, recent, monthMarks, deals, accessLinks, ganttFailures, approvals, staffTasks, availability, shootTold, questions, changeRequests, decisions, unsigned, staffNotes, gantt, makeupAnswers, gfxChecks, driveAsks, content] = await Promise.all([
+    const [clients, checks, tasks, staff, access, reviews, statusNotes, messages, subscriptions, queued, recent, monthMarks, deals, accessLinks, ganttFailures, approvals, staffTasks, availability, shootTold, questions, changeRequests, decisions, unsigned, staffNotes, gantt, makeupAnswers, gfxChecks, driveAsks, content, calendarShootAuto] = await Promise.all([
       all(() => admin.from('clients').select('*').in('status', ['active', 'ending']).is('archived_at', null).eq('landing', false).order('id')),
       all(() => admin.from('protocol_checks').select('client_id, item_key, state, note, at').order('client_id').order('item_key')),
       loadTasks(now),
@@ -415,10 +427,11 @@ const db = {
       loadGfxChecks(now),
       loadDriveAsks(),
       loadContentMonths(now),
+      loadCalendarShootAuto(now),
     ]);
     const log = new Map<number, Row>();
     for (const r of [...queued, ...recent]) log.set(r.id, r);
-    return { clients, checks, tasks, staff, access, reviews, statusNotes, messages, subscriptions, monthMarks, deals, accessLinks, ganttFailures, approvals, unsigned, staffTasks, availability, shootTold, questions, changeRequests, decisions, staffNotes, gantt, makeupAnswers, gfxChecks, driveAsks, contentMonths: content.contentMonths, ganttSync: content.ganttSync, log: [...log.values()] };
+    return { clients, checks, tasks, staff, access, reviews, statusNotes, messages, subscriptions, monthMarks, deals, accessLinks, ganttFailures, approvals, unsigned, staffTasks, availability, shootTold, questions, changeRequests, decisions, staffNotes, gantt, makeupAnswers, gfxChecks, driveAsks, contentMonths: content.contentMonths, ganttSync: content.ganttSync, calendarShootAuto, log: [...log.values()] };
   },
   // A monthly client's editing round (./tick.js openMonthlyRounds; docs/ops.md, section 94). The
   // round only when the client row is still the one loaded (its updated_at; the clients trigger

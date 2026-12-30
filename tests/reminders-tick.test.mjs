@@ -173,13 +173,15 @@ test('overnight: a deal at 22:00 waits; the 08:30 digest carries it and the 09:0
   assert.ok(stats.digests >= 1); // Irit's (with her pass over the clients, control 33, since 26.10.2026), and Lior's
   const digest = sent.find((s) => s.payload.tag === 'digest:morning:irit:2026-10-05');
   assert.ok(digest, JSON.stringify(sent.map((s) => s.payload.tag)));
-  assert.equal(digest.payload.title, 'הבוקר שלך: 2 להיום'); // v16: the morning message says its numbers
+  // v16: the morning message says its numbers; nothing of the deal is late or for today yet (section 162), so the plain title.
+  assert.equal(digest.payload.title, 'תקציר בוקר');
   // Both steps of the deal are in it, as one line (the latest says it; v13: no 09:10 contract step any more).
   assert.match(digest.payload.body, /^עברו 5 דקות: לילה$/m);
   // Her pass over the clients (33) is due that day too (hers since 26.10.2026); the day's work is
   // the last line, or behind "ועוד" when the digest is full (five lines at most).
   assert.match(digest.payload.body, /^מעבר על הלקוחות \(33\) היום$/m);
-  assert.match(digest.payload.body, /^להיום \(2\):$/m); // v16: the morning message lists today's work
+  // (Section 162: the deal's steps are due by the end of the next business day, so nothing of it is "today".)
+  assert.doesNotMatch(digest.payload.body, /^היום: לילה/m);
   assert.equal(digest.opts.urgency, 'normal');
   const queued = db.log.find((r) => r.key === 'deal:c1:deal:now@irit');
   assert.deepEqual([queued.status, queued.channel, queued.digest_key], ['sent', 'digest', 'digest:morning:irit:2026-10-05']);
@@ -443,8 +445,9 @@ test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own la
   for (const i of PROCESSES.find((p) => p.id === 'p04').items.filter((x) => !x.optional)) checks.push({ client_id: 'c1', item_key: i.key, state: 'done', note: null, at: IL(2026, 10, 6, 12).toISOString() });
   const db = fakeDb({ clients: [c], checks, subs: [{ email: 'amit@x', endpoint: 'https://push.test/ofir' }, { email: 'lior@x', endpoint: 'https://push.test/lior' }] }); // v16: the Highlights (8) are Amit's
   const { push, sent } = fakePush();
-  // 14:00 the deadlines pass; 14:15 the grace is over. A tick every minute, twice (overlapping).
-  for (let t = IL(2026, 10, 6, 14, 10).getTime(); t <= IL(2026, 10, 6, 14, 50).getTime(); t += 6e4) {
+  // 14:00 the goals pass; late only after the end of the next business day (Wednesday 7.10, section 162),
+  // and 09:15 on Thursday the grace is over. A tick every minute, twice (overlapping).
+  for (let t = IL(2026, 10, 8, 9, 5).getTime(); t <= IL(2026, 10, 8, 9, 45).getTime(); t += 6e4) {
     const now = new Date(t);
     await Promise.all([runTick({ db: db.at(now), push, now }), runTick({ db: db.at(now), push, now })]);
   }
@@ -452,11 +455,16 @@ test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own la
   // no row of the rule `late` at all. Ofir's own Highlights (8) rings him as everyone's own
   // lateness does (`lateOwn.own`), in one batch; Lior hears nothing.
   assert.deepEqual(db.log.filter((r) => r.rule === 'late'), []);
-  const own = db.log.filter((r) => r.rule === 'lateOwn' && r.person === 'amit');
-  assert.ok(own.length >= 1 && own.every((r) => r.status === 'sent' && r.channel === 'digest' && r.reason === 'batch'), JSON.stringify(own.map((r) => r.key)));
-  const batches = db.log.filter((r) => r.key.startsWith('digest:late:amit:'));
-  assert.equal(batches.length, 1);
-  assert.equal(sent.filter((s) => s.endpoint === 'https://push.test/ofir' && s.payload.tag === 'digest:late:amit').length, 1);
+  // (v16, section 166: it became late overnight, so the 08:30 morning message told Amit: no 09:15 ring.)
+  assert.deepEqual(db.log.filter((r) => r.rule === 'lateOwn' && r.person === 'amit'), []);
+  // The 14:00 reminder rings Amit once, however the ticks overlap.
+  for (let t = IL(2026, 10, 8, 13, 58).getTime(); t <= IL(2026, 10, 8, 14, 3).getTime(); t += 6e4) {
+    const now = new Date(t);
+    await Promise.all([runTick({ db: db.at(now), push, now }), runTick({ db: db.at(now), push, now })]);
+  }
+  const nag = db.log.filter((r) => r.rule === 'lateNag' && r.person === 'amit');
+  assert.equal(nag.length, 1, JSON.stringify(nag.map((r) => r.key)));
+  assert.equal(sent.filter((s) => s.endpoint === 'https://push.test/ofir' && /^עדיין באיחור/.test(s.payload.title)).length, 1);
   assert.deepEqual(sent.filter((s) => s.endpoint === 'https://push.test/lior' && /איחור/.test(`${s.payload.title} ${s.payload.body}`)), []);
 });
 

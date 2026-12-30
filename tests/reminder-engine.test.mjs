@@ -95,11 +95,13 @@ test('one ring per editing event: the return, the fixes back with Ofir, the fina
   const ilai = due(w, IL(2026, 10, 21, 11)).filter((r) => r.person === 'ilai' && /סופיות/.test(r.title));
   assert.deepEqual(ilai.map((r) => `${r.rule}.${r.step}.${r.level}`), ['finalReady.ilai.quiet']);
   // Ilai late on it past 27's deadline: finalReady tells Lior, not a second "late" line naming the editor.
-  const late = due(w, IL(2026, 10, 26, 10));
+  // Section 162: 27 is editing, late only from 14 business days after the shoot (Wednesday 4.11 18:00).
+  none(due(w, IL(2026, 10, 26, 10)), 'finalReady', 'lior');
+  const late = due(w, IL(2026, 11, 5, 10));
   one(late, 'finalReady', 'lior');
   assert.deepEqual(late.filter((r) => r.rule === 'late' && /27/.test(r.title)).map((r) => r.key), []);
-  mark(w, c, 'p27.toilai', IL(2026, 10, 26, 11)); // Ilai's "קיבלתי" (protocol v5)
-  none(due(w, IL(2026, 10, 26, 18)), 'finalReady');
+  mark(w, c, 'p27.toilai', IL(2026, 11, 5, 11)); // Ilai's "קיבלתי" (protocol v5)
+  none(due(w, IL(2026, 11, 5, 18)), 'finalReady');
 });
 
 test('office time helpers: 30 office minutes before a morning deadline start the day before', () => {
@@ -139,7 +141,10 @@ test('new deal (1–3): Irit at once, at 5 minutes (the meeting date; v13: no gr
   const l = one(due(w, IL(2026, 10, 5, 10, 30)), 'deal', 'lior', 'lior');
   assert.equal(l.exempt, null);
   assert.equal(l.body, 'עברו 30 דקות עבודה ועוד חסר: מועד אפיון.');
-  assert.equal(one(due(w, IL(2026, 10, 5, 11)), 'deal', 'board', 'owner').level, 'board');
+  // The owner's board line speaks of lateness: from the deal's business-day deadline only (section 162:
+  // the end of the next business day, Tuesday 6.10), the morning after it.
+  none(due(w, IL(2026, 10, 6, 17, 59)), 'deal', 'board');
+  assert.equal(one(due(w, IL(2026, 10, 7, 9)), 'deal', 'board', 'owner').level, 'board');
   // The signature alone does not stop it: the meeting's date does (docs/ops.md, section 47).
   marks(w, c, itemsOf('p01'), IL(2026, 10, 5, 10, 2));
   assert.equal(one(due(w, IL(2026, 10, 5, 10, 5)), 'deal', 'due').body, 'עוד חסר: מועד אפיון.');
@@ -233,11 +238,13 @@ test('access received: Ofir at once (30 minutes); Lior after 30 office minutes; 
   assert.equal(now.exempt, 'clock');
   assert.match(now.body, /יעד היום 12:30/);
   assert.equal(due(w, IL(2026, 10, 6, 12)).filter((r) => r.rule === 'access' && r.person === 'ilai').length, 0);
-  none(due(w, IL(2026, 10, 6, 12, 29)), 'access', 'lior');
-  const lior = one(due(w, IL(2026, 10, 6, 12, 30)), 'access', 'lior', 'lior');
-  assert.equal(lior.body, 'עברו 30 דקות מקבלת הגישות ואנה עוד לא סימנה שבדקה.');
+  // Lior's ring speaks of lateness: the 30 minutes are the goal, and it waits for the business-day
+  // deadline (the end of Wednesday 7.10), the next work morning (section 162).
+  none(due(w, IL(2026, 10, 6, 12, 30)), 'access', 'lior');
+  const lior = one(due(w, IL(2026, 10, 8, 9)), 'access', 'lior', 'lior');
+  assert.equal(lior.body, 'עבר היעד לבדיקת הגישות ואנה עוד לא סימנה שבדקה.');
   mark(w, c, 'p06.verified', IL(2026, 10, 6, 12, 20));
-  none(due(w, IL(2026, 10, 6, 12, 30)), 'access');
+  none(due(w, IL(2026, 10, 8, 9)), 'access');
 });
 
 test('broken access: Lior at once and after two office hours; the owner after a business day', () => {
@@ -289,9 +296,12 @@ test('9 graphics ready: Ofir alone is rung to check them (protocol v9); Irit is 
   assert.match(ring.body, /^אופיר אישר\. יעד היום 13:08\.$/);
   none(due(w, IL(2026, 10, 7, 11, 8)), 'fast');
   none(due(w, IL(2026, 10, 7, 11, 30)), 'graphics9', 'lior');
-  // Late with the sending: on Lior's screen (the rule `late`, 15 office minutes past her deadline), and no copy is sent (5.11.2026).
-  assert.ok(onScreen(w, IL(2026, 10, 7, 13, 23)).some((r) => r.rule === 'late' && r.person === 'lior' && /7 · הכנת 9 גרפיקות ראשונות/.test(r.title)));
-  none(due(w, IL(2026, 10, 7, 13, 23)), 'late');
+  // Late with the sending: on Lior's screen (the rule `late`), and no copy is sent (5.11.2026). Section 162:
+  // her two hours are the goal; late only after the end of the next business day (Thursday 8.10).
+  const lateOnScreen = (now) => onScreen(w, now).some((r) => r.rule === 'late' && r.person === 'lior' && /7 · הכנת 9 גרפיקות ראשונות/.test(r.title));
+  assert.equal(lateOnScreen(IL(2026, 10, 7, 13, 23)), false);
+  assert.ok(lateOnScreen(IL(2026, 10, 11, 9, 16)));
+  none(due(w, IL(2026, 10, 11, 9, 16)), 'late');
   mark(w, c, 'p07.wait', IL(2026, 10, 7, 11, 9), JSON.stringify({ reason: 'הלקוח ביקש לחכות' }));
   none(due(w, IL(2026, 10, 7, 11, 30)), 'graphics9');
   delete w.checks[c.id]['p07.wait'];
@@ -325,9 +335,12 @@ test('setting the shoot day (11, v6): right after the group opens; Irit in the a
   none(due(w, IL(2026, 10, 5, 15, 59)), 'shootDate', 'due16');
   const ring = one(due(w, IL(2026, 10, 5, 16)), 'shootDate', 'due16', 'irit');
   assert.equal(ring.level, 'ring');
-  // The next morning it is late: on Lior's screen only (the `late` rule, 15 office minutes into the day); nothing sent to the managers (5.11.2026).
-  assert.ok(pick(onScreen(w, IL(2026, 10, 6, 9, 16)), 'late', 'lior').some((r) => r.key.includes(':p11@')));
-  none(due(w, IL(2026, 10, 6, 9, 16)), 'late');
+  // Section 162: the shoot day may be set within 10 business days of the deal (Sunday 18.10), so it is
+  // not late the next morning. The morning after that deadline it is late: on Lior's screen only (the
+  // `late` rule, 15 office minutes into the day); nothing sent to the managers (5.11.2026).
+  assert.ok(!pick(onScreen(w, IL(2026, 10, 6, 9, 16)), 'late', 'lior').some((r) => r.key.includes(':p11@')));
+  assert.ok(pick(onScreen(w, IL(2026, 10, 19, 9, 16)), 'late', 'lior').some((r) => r.key.includes(':p11@')));
+  none(due(w, IL(2026, 10, 19, 9, 16)), 'late');
   // Waiting on the client stops it; so does closing the day.
   mark(w, c, 'p11.wait', IL(2026, 10, 5, 12), JSON.stringify({ reason: 'הלקוח בחו״ל' }));
   none(due(w, IL(2026, 10, 6, 8, 30)), 'shootDate');
@@ -501,7 +514,9 @@ test('ready for QA (24→25): Ofir at once and after 40 office minutes, paused w
   // Irit hears both too (5.11.2026: she reviews as Ofir does).
   one(due(w, IL(2026, 10, 21, 11)), 'qa', 'now', 'irit');
   one(due(w, IL(2026, 10, 21, 11, 40)), 'qa', 'again', 'irit');
-  assert.equal(one(due(w, IL(2026, 10, 21, 12)), 'qa', 'lior', 'lior').list, true);
+  // Lior's line speaks of lateness: only after editing's deadline, 14 business days from the shoot (section 162).
+  none(due(w, IL(2026, 10, 21, 12)), 'qa', 'lior');
+  assert.equal(one(due(w, IL(2026, 11, 5, 9)), 'qa', 'lior', 'lior').list, true);
   // Ofir characterizes another client 11:20–13:20: the 40 minutes end at 13:40.
   const other = client(w, { char_at: IL(2026, 10, 21, 11, 20).toISOString() });
   importTo(w, other, 'char');
@@ -754,18 +769,21 @@ test('lateness (3.10.2026; since 5.11.2026 on Lior screen only): every late item
   importTo(w, c, 'char');
   marks(w, c, itemsOf('p04'), IL(2026, 10, 6, 12));
   none(due(w, IL(2026, 10, 6, 14, 14)).filter((r) => /:p0[78]@|:p10@/.test(r.key)), 'late'); // not in the minute the deadline passes
-  const at = due(w, IL(2026, 10, 6, 14, 16));
+  // Section 162: their two hours are the goal; late only after the end of the next business day (Wednesday 7.10).
+  assert.ok(!pick(onScreen(w, IL(2026, 10, 7, 17, 59)), 'late', 'lior').some((x) => /:p0[78]@/.test(x.key)));
+  const lateAt = IL(2026, 10, 8, 9, 16);
+  const at = due(w, lateAt);
   // (Lior's own Meta check, 10, left the protocol in v12: it is late for nobody.)
   assert.ok(!at.some((r) => r.key.includes(':p10@')));
   // Since 5.11.2026 (section 100): nothing sent to Ofir or Lior; Lior's screen lists both.
   none(at, 'late');
   for (const proc of ['p07', 'p08']) { // Ilai's and Ofir's own
-    const r = pick(onScreen(w, IL(2026, 10, 6, 14, 16)), 'late', 'lior').find((x) => x.key.includes(`:${proc}@`));
+    const r = pick(onScreen(w, lateAt), 'late', 'lior').find((x) => x.key.includes(`:${proc}@`));
     assert.ok(r, `${proc} late: lior's screen`);
     assert.equal(r.overdue, true);
   }
   none(at, 'late', 'board');
-  const scr = onScreen(w, IL(2026, 10, 6, 14, 16));
+  const scr = onScreen(w, lateAt);
   assert.match(pick(scr, 'late', 'lior').find((r) => r.key.includes(':p08@')).title, /באיחור: .* · 8 · הכנת Highlights · עמית/);
   // Editing late: on Lior's screen, naming the editor; nothing sent to Ofir or Lior (5.11.2026).
   const w2 = world();
@@ -773,8 +791,10 @@ test('lateness (3.10.2026; since 5.11.2026 on Lior screen only): every late item
   importTo(w2, e, 'post');
   for (const k of [...itemsOf('p22'), ...itemsOf('p22a')]) delete w2.checks[e.id][k];
   mark(w2, e, 'p22a.assigned', IL(2026, 10, 18, 10));
-  none(due(w2, IL(2026, 10, 22, 9, 16)), 'late');
-  assert.match(pick(onScreen(w2, IL(2026, 10, 22, 9, 16)), 'late', 'lior').find((r) => r.key.includes(':p22@')).title, /אנה/);
+  // (Section 162: editing is late only 14 business days after the shoot, Wednesday 4.11.)
+  assert.ok(!pick(onScreen(w2, IL(2026, 10, 22, 9, 16)), 'late', 'lior').some((r) => r.key.includes(':p22@')));
+  none(due(w2, IL(2026, 11, 5, 9, 16)), 'late');
+  assert.match(pick(onScreen(w2, IL(2026, 11, 5, 9, 16)), 'late', 'lior').find((r) => r.key.includes(':p22@')).title, /אנה/);
 });
 
 test('"לדחות עד…": what came due meanwhile waits for that moment, as one step', () => {
@@ -916,7 +936,8 @@ test('"אין מי שייצא לאפיון" rings for Lior; Ilai\'s late graphic
   assert.equal(r.body, 'מחר 10:00, הרצל 1');
   none(due(w, IL(2026, 10, 5, 10)), 'exception', 'list');
   marks(w, c, itemsOf('p04'), IL(2026, 10, 6, 10));
-  assert.ok(pick(onScreen(w, IL(2026, 10, 6, 12, 16)), 'late', 'lior').some((r2) => r2.key.includes(':p07@')));
+  // (Late after the end of the next business day, section 162.)
+  assert.ok(pick(onScreen(w, IL(2026, 10, 8, 9, 16)), 'late', 'lior').some((r2) => r2.key.includes(':p07@')));
 });
 
 // Found live (6.10.2026): "בעוד שעה אפיון" went out 1 minute before the meeting, and

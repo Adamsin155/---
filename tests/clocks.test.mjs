@@ -36,8 +36,9 @@ test('new deal at 17:58 on Thursday: one office clock of 5 minutes (the meeting 
   assert.deepEqual(brief(deals('irit', '2026-10-24T12:00:00+03:00')).map((x) => x[3]), ['running']); // Saturday
   const sunday = clockTime(now1[0], at('2026-10-25T09:02:00+02:00'));
   assert.deepEqual([sunday.remaining, sunday.paused], [6e4, false]);
-  // Ran out at 09:03: red in the bar until the end of Sunday, gone on Monday (it is in "overdue").
-  assert.deepEqual(brief(deals('irit', '2026-10-25T09:03:00+02:00')).map((x) => x[3]), ['expired']);
+  // Ran out at 09:03: "היעד עבר" in the bar until the end of Sunday (not red: late only from the
+  // business-day deadline, section 162), gone on Monday.
+  assert.deepEqual(brief(deals('irit', '2026-10-25T09:03:00+02:00')).map((x) => x[3]), ['passed']);
   assert.equal(deals('irit', '2026-10-25T23:30:00+02:00').length, 1);
   assert.equal(deals('irit', '2026-10-26T08:00:00+02:00').length, 0);
   // Whose: Irit's alone; Lior and Ilai none. The owner sees it with its people.
@@ -130,8 +131,8 @@ test('deadlines within the hour join the bar; end-of-day deadlines and waits do 
   assert.deepEqual([iso(p04.deadline), p04.state, p04.remaining, p04.office, p04.people, p04.what], [iso(at('2026-10-05T12:00:00+03:00')), 'running', 55 * 6e4, false, ['ofir'], 'ביצוע פגישת אפיון']); // v16: 4 is Ofir's only (CHAR_PAIR)
   assert.ok(list.every((x) => x.people.includes('ofir')));
   assert.equal(soon('ilai', '2026-10-05T11:05:00+03:00').length, 0);
-  // Ran out at 12:00: an hour in the bar, then only in "overdue".
-  assert.equal(soon('ofir', '2026-10-05T12:30:00+03:00').find((x) => x.proc.id === 'p04')?.state, 'expired');
+  // Ran out at 12:00: an hour in the bar as "היעד עבר" (late only from the business-day deadline, section 162).
+  assert.equal(soon('ofir', '2026-10-05T12:30:00+03:00').find((x) => x.proc.id === 'p04')?.state, 'passed');
   assert.equal(soon('ofir', '2026-10-05T13:01:00+03:00').filter((x) => x.proc.id === 'p04').length, 0);
   // Waiting on the client stops it.
   assert.equal(soon('ofir', '2026-10-05T11:05:00+03:00', { ...early, [WAIT({ id: 'p04' })]: { state: 'done', at: '2026-10-05T10:30:00+03:00', note: '{}' } }).filter((x) => x.proc.id === 'p04').length, 0);
@@ -158,7 +159,7 @@ test('most urgent first across clients: ran out, then least time left', () => {
   const list = clocksFor('irit', [deal, older, mid], { b: sent }, { now: at('2026-10-05T12:01:00+03:00') }).filter((x) => x.kind === 'deal');
   // (v13: no answer clocks and no contract or group clocks: only the meeting dates.)
   assert.deepEqual(list.map((x) => [x.kind, x.proc.id, x.state, x.remaining]), [
-    ['deal', 'p03', 'expired', -6 * 6e4], // ran out at 11:55
+    ['deal', 'p03', 'passed', -6 * 6e4], // ran out at 11:55 (not late yet: section 162)
     ['deal', 'p03', 'running', 3 * 6e4], // 3 minutes left
   ]);
 });

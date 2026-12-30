@@ -90,7 +90,7 @@ test('the reminders of the accesses go to Ofir; none of them to Ilai', () => {
   assert.deepEqual(steps('access'), [['now', 'anna'], ['ofir30', 'anna'], ['lior', 'lior']]);
   assert.deepEqual(steps('accessForm'), [['irit', 'irit'], ['ofir', 'anna'], ['lior', 'lior']]);
   assert.deepEqual(steps('accessClosed'), [['irit', 'irit'], ['ofir', 'anna']]);
-  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body(i), 'עברו 30 דקות מקבלת הגישות ואנה עוד לא סימנה שבדקה.');
+  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body(i), 'עבר היעד לבדיקת הגישות ואנה עוד לא סימנה שבדקה.');
 });
 
 test('the vault\'s statuses say how far the check is; since v14 they close nothing (6 is one mark with the pages and Metricool)', () => {

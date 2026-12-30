@@ -82,6 +82,8 @@ export function morningTitle(person, { items = [], today = [], now = new Date() 
   return parts.length ? `הבוקר שלך: ${parts.join(', ')}` : 'תקציר בוקר';
 }
 
-// Whether the late ladder's ring at `lateAt` is already the morning's news: the work became late at the
-// change of day (its deadline was a day before), so the 08:30 message of that day listed it.
-export const toldInMorning = (x, cfg = MORNING) => !!cfg.foldsNag && x.kind !== undefined && !!x.dueAt && !!x.lateAt && dayKeyIL(x.dueAt) < dayKeyIL(x.lateAt);
+// Whether a "באיחור" ring at `now` is already the morning's news: late counts from the day after the
+// deadline's day (section 162), so on any later day the 08:30 message of that day listed it.
+// (Without `now`: whether it became late at the change of day, from its own lateAt.)
+export const toldInMorning = (x, now = null, cfg = MORNING) => !!cfg.foldsNag && x.kind !== undefined && !!x.dueAt
+  && dayKeyIL(x.dueAt) < dayKeyIL(now || x.lateAt || x.dueAt);

@@ -102,5 +102,8 @@ test('the 09:00 ring is the morning\'s news when the work became late overnight;
   assert.equal(toldInMorning({ kind: 'proc', dueAt: IL(2026, 12, 29, 18), lateAt: IL(2026, 12, 30, 9, 15) }), true);
   assert.equal(toldInMorning({ kind: 'task', dueAt: IL(2026, 12, 29, 23, 59), lateAt: IL(2026, 12, 30, 9, 15) }), true);
   assert.equal(toldInMorning({ kind: 'proc', dueAt: IL(2026, 12, 30, 12), lateAt: IL(2026, 12, 30, 12, 15) }), false);
-  assert.equal(toldInMorning({ kind: 'proc', dueAt: IL(2026, 12, 29, 18), lateAt: IL(2026, 12, 30, 9, 15) }, { ...MORNING, foldsNag: false }), false);
+  assert.equal(toldInMorning({ kind: 'proc', dueAt: IL(2026, 12, 29, 18), lateAt: IL(2026, 12, 30, 9, 15) }, null, { ...MORNING, foldsNag: false }), false);
+  // Section 162: late from the day after the deadline's day, so a ring on a later day was this morning's news.
+  assert.equal(toldInMorning({ kind: 'proc', dueAt: IL(2026, 12, 29, 14), lateAt: IL(2026, 12, 29, 14, 15) }, IL(2026, 12, 30, 9)), true);
+  assert.equal(toldInMorning({ kind: 'proc', dueAt: IL(2026, 12, 30, 9), lateAt: IL(2026, 12, 30, 9, 15) }, IL(2026, 12, 30, 9, 20)), false);
 });

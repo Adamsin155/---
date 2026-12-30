@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { freshDatabase, migrationSql } from './pg.mjs';
 
 const MIGRATION = '20261221100000_content_months.sql';
-const PEOPLE = { owner: null, irit: 'irit', nadia: 'nadia' };
+const KINDS = '20270103120000_content_months_kinds.sql'; // videos and graphics apart (30.12.2026)
+const PEOPLE = { owner: null, irit: 'irit', stav: 'stav' }; // Stav (sales) sees no client's Gantt; Nadia does since 8.12
 let db;
 const users = {};
 const ids = {};
@@ -56,6 +57,7 @@ before(async () => {
     ids[k] = rows[0].id;
   }
   await db.exec(migrationSql(MIGRATION));
+  await db.exec(migrationSql(KINDS));
   // Client a: October 2 videos went up; November: one content split per network (counts once),
   // two posts to Instagram at the same minute (two), a scheduled graphic, a failed post, a story,
   // and a planned row from Drive with no Metricool post (none of the last three count).
@@ -102,10 +104,48 @@ test('one client only', async () => {
 test('from a page: the office counts; someone who sees no client\'s Gantt gets nothing; not anonymous', async () => {
   const office = await call('irit', "select * from public.content_months('2026-10', '2026-12')");
   assert.equal(office.rows.filter((r) => r.client_id === ids.a).length, 3);
-  assert.deepEqual((await call('nadia', "select * from public.content_months('2026-10', '2026-12')")).rows, []);
+  assert.deepEqual((await call('stav', "select * from public.content_months('2026-10', '2026-12')")).rows, []);
   const anon = await db.transaction(async (tx) => {
     await tx.query('set local role anon');
     try { await tx.query("select * from public.content_months('2026-10', '2026-12')"); return null; } catch (e) { return e.message; }
+  });
+  assert.match(anon, /permission denied/);
+});
+
+// ── Videos and graphics apart (30.12.2026; 20270103120000_content_months_kinds.sql) ──
+test('the kinds file only adds and runs again', async () => {
+  const sql = readFileSync(new URL(`../../supabase/migrations/${KINDS}`, import.meta.url), 'utf8');
+  assert.equal(sql.match(/\bdelete\b|\btruncate\b|drop table|drop function/gi), null);
+  await db.exec(migrationSql(KINDS));
+});
+
+test('apart: the same count per kind (the monthly photographer\'s is a video); the sums are the old function\'s', async () => {
+  const { rows } = await service("select * from public.content_months_kinds('2026-10', '2026-12')");
+  const a = rows.filter((r) => r.client_id === ids.a).map((r) => [r.month, r.kind, r.posted, r.planned]);
+  assert.deepEqual(a, [
+    ['2026-10', 'video', 2, 2],
+    ['2026-11', 'graphic', 0, 1],
+    ['2026-11', 'video', 3, 3],
+    ['2026-12', 'video', 0, 1],
+  ]);
+  assert.ok(rows.filter((r) => r.client_id === ids.a).every((r) => r.first_month === '2026-09'));
+  const b = rows.filter((r) => r.client_id === ids.b).map((r) => [r.first_month, r.month, r.kind]);
+  assert.deepEqual(b, [['2026-08', null, null]]);
+  const old = (await service("select * from public.content_months('2026-10', '2026-12')")).rows.filter((r) => r.client_id === ids.a);
+  for (const o of old) {
+    const k = rows.filter((r) => r.client_id === ids.a && r.month === o.month);
+    assert.equal(k.reduce((t, r) => t + r.planned, 0), o.planned, `planned of ${o.month}`);
+    assert.equal(k.reduce((t, r) => t + r.posted, 0), o.posted, `posted of ${o.month}`);
+  }
+});
+
+test('apart: the same rights (the office counts, Stav nothing, not anonymous)', async () => {
+  const office = await call('irit', "select * from public.content_months_kinds('2026-10', '2026-12')");
+  assert.equal(office.rows.filter((r) => r.client_id === ids.a).length, 4);
+  assert.deepEqual((await call('stav', "select * from public.content_months_kinds('2026-10', '2026-12')")).rows, []);
+  const anon = await db.transaction(async (tx) => {
+    await tx.query('set local role anon');
+    try { await tx.query("select * from public.content_months_kinds('2026-10', '2026-12')"); return null; } catch (e) { return e.message; }
   });
   assert.match(anon, /permission denied/);
 });

@@ -255,7 +255,7 @@ test('outside the hours nothing goes on WhatsApp; the 08:30 digest does; a faile
   const s2 = await runTick({ db: db.at(morning), push, wa, now: morning });
   const digest = sent.find((m) => m.template.name === 'astrateg_digest');
   assert.ok(digest, JSON.stringify(sent.map((m) => m.template.name)));
-  assert.equal(digest.template.components[0].parameters[0].text, 'הבוקר שלך: 2 להיום'); // v16: the morning message says its numbers
+  assert.equal(digest.template.components[0].parameters[0].text, 'תקציר בוקר'); // v16: its numbers when there are; the deal's steps are not "today" (section 162)
   assert.doesNotMatch(digest.template.components[0].parameters[1].text, /\n/);
   assert.equal(s2.waFailed, 1);
   assert.deepEqual([rows[0].status, rows[0].error], ['failed', 'graph 400 #132000']);

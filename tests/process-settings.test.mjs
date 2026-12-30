@@ -134,3 +134,26 @@ test('the screen: a tab of owner.html for the managers, its own styles, plain He
   assert.match(ui, /החזרה לברירת המחדל/);
   assert.doesNotMatch(ui, /—/, 'a normal hyphen, not a long dash');
 });
+
+// The management table reads the settings (section 166): a step's target moves its domain's target,
+// a changed name and owner show on the step; with no rows, the table's own defaults.
+test('the table applies the settings: target_days moves the domain target, label and owner show; no rows, no change', async () => {
+  const { clientRow, labelsOf, domainDays, domainOf } = await import('../app/process-table.js');
+  const NOW = new Date('2026-10-20T10:00:00+03:00');
+  const c = { id: 'c0000000-0000-4000-8000-000000000001', name: 'לקוח בדוי', deal_at: '2026-10-19T09:00:00+03:00', status: 'active', deliverables: {}, rounds: [], links: {} };
+  const withRows = (rows) => (id, def) => settingsFor(id, def, rows);
+  const base = clientRow(c, { checks: {} }, NOW).domains.find((d) => d.key === 'char');
+  assert.equal(clientRow(c, { checks: {} }, NOW, { settings: withRows([]) }).domains.find((d) => d.key === 'char').target, base.target);
+  const rows = [{ step: 'char.done', target_days: 8, label: 'אפיון הסתיים', owner: 'anna', updated_at: '2026-12-30T10:00:00Z' }];
+  const r = clientRow(c, { checks: {} }, NOW, { settings: withRows(rows) });
+  const ch = r.domains.find((d) => d.key === 'char');
+  assert.ok(ch.target > base.target, `${ch.target} > ${base.target}`);
+  assert.equal(r.steps['char.done'].label, 'אפיון הסתיים');
+  assert.equal(r.steps['char.done'].owner, 'אנה');
+  assert.equal(r.steps['char.access'].owner, undefined); // not changed: the table's own owner
+  // The domain judged by one step (editing: "נשלח ללקוח") takes that step's target only.
+  const custom = labelsOf(withRows([{ step: 'edit.edited', target_days: 30 }]));
+  assert.equal(domainDays(domainOf('edit'), custom), 14);
+  assert.equal(domainDays(domainOf('edit'), labelsOf(withRows([{ step: 'edit.sent', target_days: 20 }]))), 20);
+  assert.equal(domainDays(domainOf('char'), labelsOf(null)), 3);
+});

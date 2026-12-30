@@ -212,13 +212,18 @@ test('a finished characterization moves the parallel deadlines to its real end',
   const checks = done(p4keys, '2026-10-01T11:00:00+03:00');
   const s = clientState(c, checks, at('2026-10-01T11:30:00+03:00'));
   const p7 = s.states.find((x) => x.proc.id === 'p07');
-  assert.equal(iso(p7.dueAt), iso(at('2026-10-01T13:00:00+03:00')));
+  assert.equal(iso(p7.goalAt), iso(at('2026-10-01T13:00:00+03:00')));
+  // Late only by the domain's target (section 162): הקמה, 4 business days from the deal (Wednesday 7.10, 18:00).
+  assert.equal(iso(p7.dueAt), iso(at('2026-10-07T18:00:00+03:00')));
   assert.equal(p7.ready, true);
 });
 
 test('status: overdue only for unfinished work past its due date', () => {
   const c = { ...base };
-  const late = clientState(c, {}, at('2026-10-01T10:00:00+03:00'));
+  // Section 162: 10 minutes for the contract is late only from the end of the next business day (Sunday 4.10).
+  assert.equal(clientState(c, {}, at('2026-10-01T10:00:00+03:00')).states.find((x) => x.proc.id === 'p01').status, 'open');
+  assert.equal(clientState(c, {}, at('2026-10-04T19:00:00+03:00')).states.find((x) => x.proc.id === 'p01').status, 'today');
+  const late = clientState(c, {}, at('2026-10-05T10:00:00+03:00'));
   assert.equal(late.states.find((x) => x.proc.id === 'p01').status, 'overdue');
   const p1 = PROCESSES.find((p) => p.id === 'p01').items.map((i) => i.key);
   const fin = clientState(c, done(p1, '2026-10-01T11:00:00+03:00'), at('2026-10-01T12:00:00+03:00'));
@@ -301,10 +306,12 @@ test('an extra shoot round repeats the shoot processes with their own keys and d
   const s = clientState(c, {}, at('2027-03-02T10:00:00+02:00'));
   const sa = clientState(c, { 'r2.p22a.assigned': { state: 'done', at: '2027-03-10T15:00:00+02:00' } }, at('2027-03-11T10:00:00+02:00'));
   const r2p22 = sa.states.find((x) => x.proc.id === 'r2-p22');
-  assert.equal(day(r2p22.dueAt), '2027-03-14'); // 2 business days from the round's own assignment
+  assert.equal(day(r2p22.goalAt), '2027-03-14'); // 2 business days from the round's own assignment
+  assert.equal(day(r2p22.dueAt), '2027-03-30'); // late: 14 business days from the round's shoot day (section 162)
   assert.equal(sa.states.find((x) => x.proc.id === 'p22').dueAt, null); // round 1 is not assigned yet
   const r2p12 = s.states.find((x) => x.proc.id === 'r2-p12');
-  assert.equal(day(r2p12.dueAt), '2027-03-03'); // 2 business days from the round start (decision 14)
+  assert.equal(day(r2p12.goalAt), '2027-03-03'); // 2 business days from the round start (decision 14)
+  assert.equal(day(r2p12.dueAt), '2027-03-10'); // late: 7 business days from the round start (section 162)
   // Round 1 progress is unaffected by round 2 checks and vice versa.
   const checks = { 'r2.p12.link': { state: 'done', at: '2027-03-01T10:00:00+02:00' } };
   const s2 = clientState(c, checks, at('2027-03-02T10:00:00+02:00'));
@@ -316,10 +323,12 @@ test('waiting on the client is shown apart from our own delays', () => {
   const c = { ...base, id: 'c' };
   const p1 = applicableProcesses(c).find((p) => p.id === 'p01');
   const checks = { [WAIT(p1)]: { state: 'done', note: 'הלקוח לא חתם עדיין', at: '2026-10-01T09:10:00+03:00' } };
-  const s = clientState(c, checks, at('2026-10-01T12:00:00+03:00'));
+  const s = clientState(c, checks, at('2026-10-05T12:00:00+03:00'));
   const x = s.states.find((y) => y.proc.id === 'p01');
   assert.equal(x.status, 'client');
   assert.equal(x.late, true);
+  assert.equal(x.stuck, true); // "תקוע", counted apart (section 162)
+  assert.equal(s.stuck, 1);
   assert.equal(s.overdue, 1); // process 3 (no meeting date) is late on us; process 1 is not (v13: 2 left)
   assert.equal(s.waitingOnClient, 1);
   assert.equal(bucketOf('client', x.dueAt), 'client');
@@ -365,7 +374,8 @@ test('performance report: on-time rate and median time per process and person', 
   const p1 = PROCESSES.find((p) => p.id === 'p01').items.map((i) => i.key);
   const a = { ...base, id: 'a', deal_at: '2026-10-01T09:00:00+03:00' };
   const b = { ...base, id: 'b', deal_at: '2026-10-01T10:00:00+03:00' };
-  const checks = { a: done(p1, '2026-10-01T09:03:00+03:00'), b: done(p1, '2026-10-01T11:00:00+03:00') };
+  // (b: after its deadline, the end of the next business day, Sunday 4.10: section 162.)
+  const checks = { a: done(p1, '2026-10-01T09:03:00+03:00'), b: done(p1, '2026-10-05T09:00:00+03:00') };
   const r = performanceReport([a, b], checks, { days: 30, now: at('2026-10-05T10:00:00+03:00') });
   const p = r.processes.find((x) => x.key === 'p01');
   assert.deepEqual([p.done, p.onTime, p.late], [2, 1, 1]);
@@ -401,7 +411,9 @@ test('process 6 starts when access arrives, not when all brand materials are in'
   const checks = { 'p05.access': { state: 'done', at: '2026-10-20T11:00:00+03:00' } };
   const s = clientState(c, checks, at('2026-10-27T10:00:00+02:00'));
   const p6 = s.states.find((x) => x.proc.id === 'p06');
-  assert.equal(p6.dueAt.toISOString(), at('2026-10-20T11:30:00+03:00').toISOString());
+  assert.equal(p6.goalAt.toISOString(), at('2026-10-20T11:30:00+03:00').toISOString());
+  // Late from the end of the next business day (its domain's target, 3 days from the deal, is long past).
+  assert.equal(p6.dueAt.toISOString(), at('2026-10-21T18:00:00+03:00').toISOString());
   assert.equal(p6.status, 'overdue');
 });
 

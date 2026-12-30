@@ -2229,7 +2229,7 @@ function clockTick() {
   const ranOut = [];
   for (const c of clocks) {
     const { state } = clockTime(c, now);
-    if (state === 'expired' && clockSeen.get(c.id) === 'running') ranOut.push(c);
+    if ((state === 'expired' || state === 'passed') && clockSeen.get(c.id) === 'running') ranOut.push(c);
     seen.set(c.id, state);
   }
   clockSeen = seen;

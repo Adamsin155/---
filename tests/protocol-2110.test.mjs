@@ -129,8 +129,8 @@ test("2. version 11: 'כל הרשתות חוברו ל־Metricool' is Ofir's, rig
   // v14 (Ofir: "לאחד"): Metricool is part of 6's one mark, p06.ok.
   assert.ok(open('anna').includes('p06.ok')); // v16: Anna's
   assert.ok(!open('ilai').includes('p06.ok'));
-  // Its deadline is 6's: 30 minutes from the accesses.
-  assert.equal(hhmm(st.states.find((s) => s.proc.id === 'p06').dueAt), '5.10 13:00');
+  // Its deadline is 6's: 30 minutes from the accesses (the goal; late by section 162's deadline).
+  assert.equal(hhmm(st.states.find((s) => s.proc.id === 'p06').goalAt), '5.10 13:00');
   // Who may write it: the office (Ofir among them); Ilai no more.
   assert.equal(mayWrite({ person: 'ofir', client: c, key: 'p06.ok' }), true);
   assert.equal(mayWrite({ person: 'ilai', client: c, key: 'p06.metricool' }), false);

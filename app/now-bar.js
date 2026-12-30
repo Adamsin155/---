@@ -11,7 +11,6 @@
 import { h, fill, formatWhen, lateBy, peopleChips } from './protocol-ui.js';
 import { clockTime, clockDigits } from './clocks.js';
 import { clientLabel } from './protocol-logic.js';
-import { PEOPLE, FAST_LADDER } from './protocol.js';
 import { MEETING_WORDS } from './fast-ladder.js';
 
 export const clockDomId = (id) => String(id).replace(/[^\w-]/g, '_');
@@ -60,15 +59,16 @@ export function ranOutText(row) {
   }
   return { title: `נגמר הזמן: ${clientLabel(row.client)}`, body: `${rowWhat(row, { state: 'expired' })} (${rowRef(row)}).` };
 }
-const managerName = () => PEOPLE[FAST_LADDER.manager]?.name || '';
 // The fast ladder's three phases (app/fast-ladder.js): the label, and the digits or the words under it.
 // While Ofir is in a characterization meeting the count waits (protocol v10): the row says so,
 // and the digits are what he will have when the meeting ends.
-const fastLabel = (t, now) => (t.meeting ? (t.phase === 'late' ? `באיחור · ${MEETING_WORDS}` : MEETING_WORDS)
-  : t.phase === 'run' ? (t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו') : t.phase === 'late' ? 'באיחור · עוד' : 'באיחור');
-const fastLeft = (t) => (t.phase === 'run' ? clockDigits(t.remaining) : t.phase === 'late' ? clockDigits(t.more) : `${managerName()} עודכן`);
-const stateLabel = (t, now) => (t.phase ? fastLabel(t, now) : t.state === 'expired' ? 'נגמר לפני' : t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו');
-const leftText = (row, t, now) => (t.phase ? fastLeft(t) : t.state === 'expired' ? lateBy(row.deadline, now) : clockDigits(t.remaining));
+// Past the minutes: "היעד עבר" until the business-day deadline, "באיחור" only after it (docs/ops.md, section 162).
+const pastWord = (t) => (t.late ? 'באיחור' : 'היעד עבר');
+const fastLabel = (t, now) => (t.meeting ? (t.phase === 'late' ? `${pastWord(t)} · ${MEETING_WORDS}` : MEETING_WORDS)
+  : t.phase === 'run' ? (t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו') : pastWord(t));
+const fastLeft = (t) => (t.phase === 'run' ? clockDigits(t.remaining) : '');
+const stateLabel = (t, now) => (t.phase ? fastLabel(t, now) : t.state === 'expired' ? 'נגמר לפני' : t.state === 'passed' ? 'היעד עבר' : t.paused ? `עצור עד ${formatWhen(t.resumeAt, now)}` : 'נשארו');
+const leftText = (row, t, now) => (t.phase ? fastLeft(t) : t.state === 'expired' ? lateBy(row.deadline, now) : t.state === 'passed' ? '' : clockDigits(t.remaining));
 // The one action of a fast row: Ofir's screen, opened on this very check or assignment.
 function fastAct(row) {
   const sid = clockDomId(row.id);

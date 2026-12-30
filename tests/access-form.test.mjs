@@ -374,8 +374,11 @@ test('the client filled the form: Irit hears quietly; Ofir\'s "קיבלת גיש
   assert.equal(ofir.title, 'קיבלת גישות: קפה דנה · דנה');
   assert.match(ofir.body, /יעד היום 10:30/);
   assert.deepEqual(of(now, 'broken'), ['now@lior:ring']);
-  // 30 office minutes later and not checked: Lior, by the existing rule; and Ofir himself, at his own deadline (protocol v10).
-  assert.deepEqual(of(due(w, IL(2026, 10, 12, 10, 31)), 'access'), ['lior@lior:ring', 'now@anna:ring', 'ofir30@anna:ring']);
+  // 30 office minutes later and not checked: nothing yet (the goal passed; section 162). After the
+  // business-day deadline (the characterization's 3 business days from the deal, Wednesday 14.10), the
+  // next morning: Lior, by the existing rule; and Ofir himself (protocol v10).
+  assert.deepEqual(of(due(w, IL(2026, 10, 12, 10, 31)), 'access'), ['now@anna:ring']);
+  assert.deepEqual(of(due(w, IL(2026, 10, 15, 9)), 'access'), ['lior@lior:ring', 'now@anna:ring', 'ofir30@anna:ring']);
   // Each once.
   assert.deepEqual(due(w, IL(2026, 10, 12, 10, 40), now.map((r) => ({ key: r.key }))).filter((r) => r.rule === 'accessForm'), []);
   // Nothing of the reminders holds a secret or the link.

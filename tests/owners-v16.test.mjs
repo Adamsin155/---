@@ -122,7 +122,7 @@ test('the reminders follow: the access check, the campaign, the approved videos'
   assert.equal(to('access', 'now', { client: c, checker: pagesOwnerOf(c) }), 'nadia');
   assert.equal(to('approved', 'lior', { client: c, ctx: c }), 'nadia');
   assert.equal(to('campaign', 'next', { client: c, ctx: c }), 'nadia');
-  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'nadia' }), 'עברו 30 דקות מקבלת הגישות ונדיה עוד לא סימנה שבדקה.');
+  assert.equal(RULES.find((r) => r.id === 'access').steps.find((s) => s.id === 'lior').body({ checker: 'nadia' }), 'עבר היעד לבדיקת הגישות ונדיה עוד לא סימנה שבדקה.');
 });
 
 test('the automatic hand-off: the shoot day set (11) tells the scripts\' writer (12), once per day set, in the morning message', () => {

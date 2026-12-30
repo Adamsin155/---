@@ -107,7 +107,8 @@ test('5ב opens for Irit when the characterization ends, with 30 office minutes;
   assert.ok(mine(w, c, 'irit', noon).includes('p05b.sent'));
   for (const p of ['lior', 'ofir', 'ilai']) assert.ok(!mine(w, c, p, noon).includes('p05b.sent'), p);
   const s = proc(w, c, 'p05b', noon);
-  assert.deepEqual([hhmm(s.startAt), hhmm(s.dueAt), s.status], ['5.10 12:00', '5.10 12:30', 'today']);
+  // Its 30 minutes are the goal; late only after the characterization's 3 business days (section 162).
+  assert.deepEqual([hhmm(s.startAt), hhmm(s.goalAt), hhmm(s.dueAt), s.status], ['5.10 12:00', '5.10 12:30', '7.10 18:00', 'open']);
   // 7א left the protocol in v13 (the status link stays in the client card): never on her list, not even after Ofir approved.
   mark(w, c, 'p07.made', IL(2026, 10, 5, 13, 24));
   marks(w, c, PROCESSES.find((p) => p.id === 'p07').items.filter((i) => i.key.startsWith('p07.r.') || i.key === 'p07.ofir').map((i) => i.key), IL(2026, 10, 5, 13, 30));
@@ -129,17 +130,21 @@ test('each new step rings Irit when it opens, and from its deadline it is on the
   // Once only: the same step is not sent again.
   const log = open.map((r) => ({ key: r.key }));
   assert.deepEqual(of(due(w, IL(2026, 10, 5, 12, 5), log), 'clientLink'), []);
-  // Past the deadline and the grace (12:30 + 15 office minutes): "באיחור" to Irit; no copy to Ofir and Lior since 5.11.2026 (section 100).
-  const late = due(w, IL(2026, 10, 5, 12, 45)).filter((r) => / 5ב · /.test(r.title));
-  assert.deepEqual(late.filter((r) => r.rule === 'lateOwn').map((r) => `${r.step}@${r.person}:${r.level}`), ['own@irit:ring']);
+  // Past its goal (12:30 + 15 office minutes) nothing yet: late only after the characterization's 3
+  // business days (Wednesday 7.10, section 162).
+  assert.deepEqual(due(w, IL(2026, 10, 5, 12, 45)).filter((r) => / 5ב · /.test(r.title) && /^late/.test(r.rule)), []);
+  // Past that deadline and the grace: "באיחור" to Irit; no copy to Ofir and Lior since 5.11.2026 (section 100).
+  const late = due(w, IL(2026, 10, 8, 9, 15)).filter((r) => / 5ב · /.test(r.title));
+  // (v16, section 166: it became late overnight, so the 08:30 morning message told her; no 09:15 ring.)
+  assert.deepEqual(late.filter((r) => r.rule === 'lateOwn').map((r) => `${r.step}@${r.person}:${r.level}`), []);
   assert.deepEqual(late.filter((r) => r.rule === 'late').map((r) => r.person).sort(), []);
-  // And the reminder of the next day, until it is marked (v16: the 09:00 nag is in the 08:30 morning message; 14:00 stays).
-  assert.equal(due(w, IL(2026, 10, 6, 9, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit').length, 0);
-  const nine = due(w, IL(2026, 10, 6, 14, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit');
+  // And the reminder every working day, until it is marked (v16: the 09:00 nag is in the 08:30 morning message; 14:00 stays).
+  assert.equal(due(w, IL(2026, 10, 11, 9, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit').length, 0);
+  const nine = due(w, IL(2026, 10, 11, 14, 0)).filter((r) => r.rule === 'lateNag' && r.person === 'irit');
   assert.equal(nine.length, 1);
   assert.match(`${nine[0].title} ${nine[0].body}`, /5ב · קישור ללקוח למילוי פרטי הכניסה לרשתות/);
-  mark(w, c, 'p05b.sent', IL(2026, 10, 6, 14, 30));
-  assert.ok(!due(w, IL(2026, 10, 7, 14, 0)).some((r) => /5ב/.test(`${r.title} ${r.body}`)));
+  mark(w, c, 'p05b.sent', IL(2026, 10, 6, 9, 30));
+  assert.ok(!due(w, IL(2026, 10, 12, 14, 0)).some((r) => /5ב/.test(`${r.title} ${r.body}`)));
   // The status link (7א) left the protocol in v13: no ring when Ofir approved the graphics, and never late.
   mark(w, c, 'p07.made', IL(2026, 10, 6, 9, 55));
   assert.deepEqual(of(due(w, IL(2026, 10, 6, 9, 56)), 'clientLink'), [], 'not while they are with Ofir');
@@ -250,7 +255,7 @@ test('the review of the 9 graphics is on nobody\'s list before they arrive; then
   const p7 = () => PROCESSES.find((p) => p.id === 'p07');
   assert.deepEqual(stagesOf(p7().due), [{ key: 'p07.made', fast: 'review', qa: 'p07' }, { key: 'p07.ofir', minutes: 120, office: true }]);
   // Until Ilai delivers: the making's own deadline, and it is Ilai's alone.
-  assert.equal(hhmm(proc(w, c, 'p07', IL(2026, 10, 5, 13)).dueAt), '5.10 14:00');
+  assert.equal(hhmm(proc(w, c, 'p07', IL(2026, 10, 5, 13)).goalAt), '5.10 14:00');
   assert.deepEqual(mine(w, c, 'irit', IL(2026, 10, 5, 13)).filter((k) => k.startsWith('p07.')), []);
   assert.deepEqual(mine(w, c, 'lior', IL(2026, 10, 5, 13)).filter((k) => k.startsWith('p07.')), []);
   assert.deepEqual(mine(w, c, 'ofir', IL(2026, 10, 5, 13)).filter((k) => k.startsWith('p07.')), []);
@@ -258,24 +263,26 @@ test('the review of the 9 graphics is on nobody\'s list before they arrive; then
   // He delivers a day late, at 09:45 on Tuesday: Ofir's seven checks open, due at 09:55, not "late 21 hours".
   mark(w, c, 'p07.made', IL(2026, 10, 6, 9, 45));
   const s = proc(w, c, 'p07', IL(2026, 10, 6, 9, 50));
-  assert.deepEqual([hhmm(s.dueAt), s.status], ['6.10 09:55', 'today']);
+  // (`goalAt`: the ladder's own ten minutes; late only by the business-day deadline, section 162.)
+  assert.deepEqual([hhmm(s.goalAt), hhmm(s.dueAt), s.status], ['6.10 09:55', '8.10 18:00', 'open']);
   assert.equal(mine(w, c, 'ofir', IL(2026, 10, 6, 9, 50)).filter((k) => k.startsWith('p07.r.')).length, 7);
   assert.deepEqual(mine(w, c, 'irit', IL(2026, 10, 6, 9, 50)).filter((k) => k.startsWith('p07.')), [], 'Irit is not part of the check');
   assert.deepEqual(mine(w, c, 'lior', IL(2026, 10, 6, 9, 50)).filter((k) => k.startsWith('p07.')), [], 'nor Lior');
-  assert.equal(proc(w, c, 'p07', IL(2026, 10, 6, 9, 56)).status, 'overdue');
+  assert.equal(proc(w, c, 'p07', IL(2026, 10, 6, 9, 56)).status, 'open');
+  assert.equal(proc(w, c, 'p07', IL(2026, 10, 9, 9)).status, 'overdue');
   // His approval hands it to Irit: her sending is due two office hours later, and only now is it on her list.
   marks(w, c, p7().items.filter((i) => i.key.startsWith('p07.r.') || i.key === 'p07.ofir').map((i) => i.key), IL(2026, 10, 6, 10));
-  assert.equal(hhmm(proc(w, c, 'p07', IL(2026, 10, 6, 10, 1)).dueAt), '6.10 12:00');
+  assert.equal(hhmm(proc(w, c, 'p07', IL(2026, 10, 6, 10, 1)).goalAt), '6.10 12:00');
   assert.deepEqual(mine(w, c, 'irit', IL(2026, 10, 6, 10, 1)).filter((k) => k.startsWith('p07.')), ['p07.sent']);
   assert.deepEqual(mine(w, c, 'ofir', IL(2026, 10, 6, 10, 1)).filter((k) => k.startsWith('p07.')), []);
   // The ladder's own window, not the office's hours: delivered at 17:55, his ten minutes end at 18:05 the same evening.
   const eve = afterMeeting();
   mark(eve.w, eve.c, 'p07.made', IL(2026, 10, 5, 17, 55));
-  assert.equal(hhmm(proc(eve.w, eve.c, 'p07', IL(2026, 10, 5, 17, 56)).dueAt), '5.10 18:05');
+  assert.equal(hhmm(proc(eve.w, eve.c, 'p07', IL(2026, 10, 5, 17, 56)).goalAt), '5.10 18:05');
   // A client that started before version 8 is on the same ten minutes: the fast ladder is one for everybody.
   const old = afterMeeting(world(), { protocol_version: 7 });
   mark(old.w, old.c, 'p07.made', IL(2026, 10, 5, 12, 30));
-  assert.equal(hhmm(proc(old.w, old.c, 'p07', IL(2026, 10, 5, 12, 31)).dueAt), '5.10 12:40');
+  assert.equal(hhmm(proc(old.w, old.c, 'p07', IL(2026, 10, 5, 12, 31)).goalAt), '5.10 12:40');
 });
 
 test('the rest of the graphics (23): Ilai by the business day, then Ofir\'s ten minutes from the hand-over (version 9), then Irit\'s business day from his approval', () => {
@@ -283,15 +290,15 @@ test('the rest of the graphics (23): Ilai by the business day, then Ofir\'s ten 
   const p23 = PROCESSES.find((p) => p.id === 'p23');
   assert.deepEqual(stagesOf(p23.due), [{ key: 'p23.made', fast: 'review', qa: 'p23' }, { key: 'p23.ofir', businessDays: 1 }]);
   // Made: by the close of the business day after the shoot (Wednesday 14.10, 18:00).
-  assert.equal(hhmm(proc(w, c, 'p23', IL(2026, 10, 13, 12)).dueAt), '14.10 18:00');
+  assert.equal(hhmm(proc(w, c, 'p23', IL(2026, 10, 13, 12)).goalAt), '14.10 18:00');
   assert.deepEqual(mine(w, c, 'ofir', IL(2026, 10, 13, 12)).filter((k) => k.startsWith('p23.')), [], 'nothing to check before it is uploaded');
   // Handed to Ofir at 16:30 on Wednesday: his ten minutes end at 16:40.
   mark(w, c, 'p23.made', IL(2026, 10, 14, 16, 30));
-  assert.equal(hhmm(proc(w, c, 'p23', IL(2026, 10, 14, 16, 31)).dueAt), '14.10 16:40');
+  assert.equal(hhmm(proc(w, c, 'p23', IL(2026, 10, 14, 16, 31)).goalAt), '14.10 16:40');
   assert.equal(mine(w, c, 'ofir', IL(2026, 10, 14, 16, 31)).filter((k) => k.startsWith('p23.q.')).length, 7);
   // He approves on Thursday at 10:00: Irit sends by the close of the next business day (Sunday 18.10).
   for (const i of p23.items.filter((x) => x.key.startsWith('p23.q.') || x.key === 'p23.ofir')) mark(w, c, i.key, IL(2026, 10, 15, 10));
-  assert.equal(hhmm(proc(w, c, 'p23', IL(2026, 10, 15, 10, 1)).dueAt), '18.10 18:00');
+  assert.equal(hhmm(proc(w, c, 'p23', IL(2026, 10, 15, 10, 1)).goalAt), '18.10 18:00');
   assert.deepEqual(mine(w, c, 'irit', IL(2026, 10, 15, 10, 1)).filter((k) => k.startsWith('p23.')), ['p23.sent']);
   // The quality control of the videos (25) already had its own hour from the hand-over (24): unchanged.
   const p25 = PROCESSES.find((p) => p.id === 'p25');
@@ -304,18 +311,21 @@ test('"the end of a business day" is 18:00 everywhere (13:00 on erev chag): the 
   assert.equal(hhmm(addBusinessDays(IL(2026, 9, 17, 10), 1)), '20.9 13:00'); // erev Yom Kippur
   assert.equal(hhmm(endOfBusinessDay(IL(2026, 10, 6, 9))), '6.10 18:00');
   assert.deepEqual([isDayEnd(IL(2026, 10, 6, 18)), isDayEnd(IL(2026, 10, 6, 23, 59)), isDayEnd(IL(2026, 10, 6, 17, 59)), isDayEnd(IL(2026, 9, 20, 13))], [true, true, false, true]);
-  // 11: due the close of the business day after the group; late at 18:01, not at midnight.
+  // 11: its goal is the close of the business day after the group; late only after the domain's 10
+  // business days from the deal (section 162), from the day after that deadline.
   const w = world();
-  const c = client(w, {});
+  const c = client(w, { deal_at: IL(2026, 10, 4, 9).toISOString() });
   for (const id of ['p01', 'p02', 'p03']) marks(w, c, itemsOf(id), IL(2026, 10, 4, 9, 3));
-  assert.equal(hhmm(proc(w, c, 'p11', IL(2026, 10, 4, 10)).dueAt), '5.10 18:00');
-  assert.deepEqual([proc(w, c, 'p11', IL(2026, 10, 5, 17, 59)).status, proc(w, c, 'p11', IL(2026, 10, 5, 18, 1)).status], ['today', 'overdue']);
+  assert.equal(hhmm(proc(w, c, 'p11', IL(2026, 10, 4, 10)).goalAt), '5.10 18:00');
+  assert.equal(hhmm(proc(w, c, 'p11', IL(2026, 10, 4, 10)).dueAt), '18.10 18:00');
+  assert.deepEqual([proc(w, c, 'p11', IL(2026, 10, 5, 18, 1)).status, proc(w, c, 'p11', IL(2026, 10, 18, 17, 59)).status, proc(w, c, 'p11', IL(2026, 10, 19, 9)).status], ['open', 'today', 'overdue']);
   // The editing: two business days from the assignment (protocol v11), at 18:00 (what the editor's page says).
   const e = client(w, { editor: 'nadia', shoot_at: IL(2026, 10, 13, 10).toISOString(), char_at: IL(2026, 10, 5, 10).toISOString() });
   importTo(w, e, 'post');
   for (const k of itemsOf('p22a')) mark(w, e, k, IL(2026, 10, 18, 10));
   for (const k of [...itemsOf('p22'), ...itemsOf('p24')]) delete w.checks[e.id][k];
-  assert.equal(hhmm(proc(w, e, 'p22', IL(2026, 10, 18, 11)).dueAt), '20.10 18:00');
+  assert.equal(hhmm(proc(w, e, 'p22', IL(2026, 10, 18, 11)).goalAt), '20.10 18:00');
+  assert.equal(hhmm(proc(w, e, 'p22', IL(2026, 10, 18, 11)).dueAt), '2.11 18:00'); // 14 business days from the shoot
   // A shoot day still ends with the day (23:59): it is not an office day.
   assert.equal(PROCESSES.find((p) => p.id === 'p18').due.at, '23:59');
   assert.equal(PROCESSES.find((p) => p.id === 'p34').due.at, '18:00');
@@ -389,10 +399,11 @@ test('process 11 cannot be closed without a shoot date: it stays on Irit\'s list
   // Even with the line forced in: no date, no closed shoot day.
   mark(w, c, 'p11.date', IL(2026, 10, 4, 12));
   assert.equal(proc(w, c, 'p11', IL(2026, 10, 4, 13)).complete, false);
-  // Past its deadline it is late, held by Irit, and on the ladder.
-  const late = lateOf(w, IL(2026, 10, 6, 10)).find((x) => x.num === '11');
+  // Past its deadline (10 business days from the signature, Sunday 18.10, section 162) it is late, held by Irit, and on the ladder.
+  assert.equal(lateOf(w, IL(2026, 10, 6, 10)).find((x) => x.num === '11'), undefined);
+  const late = lateOf(w, IL(2026, 10, 19, 10)).find((x) => x.num === '11');
   assert.deepEqual([late.holders, late.gap], [['irit'], false]);
-  assert.ok(due(w, IL(2026, 10, 6, 14, 0)).some((r) => r.rule === 'lateNag' && r.person === 'irit' && /11 · קביעת יום צילום/.test(`${r.title} ${r.body}`)));
+  assert.ok(due(w, IL(2026, 10, 19, 14, 0)).some((r) => r.rule === 'lateNag' && r.person === 'irit' && /11 · קביעת יום צילום/.test(`${r.title} ${r.body}`)));
   // The date is set: closed.
   const dated = { ...c, shoot_at: IL(2026, 10, 20, 10).toISOString() };
   assert.equal(clientState(dated, w.checks[c.id], IL(2026, 10, 6, 10)).states.find((x) => x.proc.id === 'p11').complete, true);
