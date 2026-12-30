@@ -14,7 +14,7 @@
   <!-- The app's frame (the menu, the name) in the first paint, as it was last drawn in this tab (docs/ops.md, section 60). -->
   <script src="app/shell-gate.js"></script>
   <link rel="stylesheet" href="app/styles/login.css">
-  <title>מה דורש אותי · astrateg</title>
+  <title>טבלת ניהול · astrateg</title>
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="app/assets/logo-mark.png">
@@ -76,8 +76,8 @@
         <div class="page-head">
           <div>
             <div class="kicker latin">OWNER VIEW</div>
-            <h1 id="ow-title">מה דורש אותי</h1>
-            <p id="ow-sub">רק מה שחרג, עם שם אחד וסיבה אחת. הכול מחושב ממה שהצוות מסמן.</p>
+            <h1 id="ow-title">טבלת ניהול</h1>
+            <p id="ow-sub">כל הלקוחות וכל השלבים במסך אחד. לוחצים על משבצת כדי לסמן או לראות פרטים.</p>
           </div>
           <div class="head-actions">
             <button type="button" class="btn btn-sm btn-ghost" id="btn-refresh">רענון</button>
@@ -91,8 +91,8 @@
         <section class="land-ctl" id="landing" aria-labelledby="landing-h" tabindex="-1" hidden></section>
 
         <div class="tabs tabs-scroll" role="tablist" aria-label="תצוגה" id="ow-tabs">
-          <button type="button" role="tab" class="tab" id="tab-now" aria-controls="view-now">מה דורש אותי</button>
-          <button type="button" role="tab" class="tab" id="tab-all" aria-controls="view-all">כל הלקוחות במבט</button>
+          <button type="button" role="tab" class="tab" id="tab-now" aria-controls="view-now" hidden>מה דורש אותי</button>
+          <button type="button" role="tab" class="tab" id="tab-all" aria-controls="view-all" hidden>כל הלקוחות במבט</button>
           <button type="button" role="tab" class="tab" id="tab-eod" aria-controls="view-eod" hidden>סיכום היום</button>
           <button type="button" role="tab" class="tab" id="tab-work" aria-controls="view-work" hidden>עבודה לפי עובד</button>
           <button type="button" role="tab" class="tab" id="tab-process" aria-controls="view-process" hidden>טבלת ניהול</button>

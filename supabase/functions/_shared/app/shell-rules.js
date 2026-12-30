@@ -14,15 +14,15 @@ import { PEOPLE, isSales, isMakeup, isBookkeeper, seesShootDaysOnly } from './pr
 import { isOwnerView, canManageTeam } from './team-rules.js';
 import { canAsk } from './ask-logic.js';
 import {
-  isManager, hasProfiles, canSeeTable, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL, isClientDesk,
+  isManager, hasProfiles, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL, isClientDesk,
 } from './manager-rules.js';
+import { hasMyTable, cachedSettingRows } from './process-mine.js';
 
 const known = (v) => !!v && !v.error;
 const officeOf = (v) => known(v) && v.scope === 'office';
-// As canSendMessages (messages-logic.js), canSeeInsights (insights.js), canSeeAllClients (health.js).
+// As canSendMessages (messages-logic.js), canSeeInsights (insights.js).
 const sendsMessages = (v) => known(v) && ((!v.me && v.scope === 'office') || ['irit', 'lior', 'ofir', 'nadia', 'anna'].includes(v.me));
 const seesInsights = (v) => known(v) && ((!v.me && v.scope === 'office') || ['lior', 'irit', 'ofir', 'nadia', 'anna'].includes(v.me));
-const seesAllClients = (v) => canSeeTable(v);
 // As canSeePayments (payments-logic.js): the owners and Ofir.
 const seesPayments = (v) => isOwnerView(v) || (known(v) && v.me === 'ofir');
 // The calendar page ("יומן", calendar.html; 15.10.2026): everyone with client work, not the
@@ -89,6 +89,11 @@ export const DESK_MENU = [
   { id: 'calendar', href: 'calendar.html', label: 'יומן' },
 ];
 const ASK_ITEM = { id: 'ask', href: 'ask.html', label: 'שאלו את המערכת', short: 'שאלו' };
+// "הטבלה שלי" (the owner, 30.12.2026; docs/ops.md, section 167): the management table cut to this
+// person's domains, for everyone who owns at least one step (the step settings, app/process-mine.js;
+// the copy last read on this device, else the defaults).
+export const MY_TABLE_ITEM = { id: 'mytable', href: 'my-table.html', label: 'הטבלה שלי', short: 'הטבלה' };
+const myTable = (viewer) => (hasMyTable(viewer, cachedSettingRows()) ? [MY_TABLE_ITEM] : []);
 // Every screen this person may open, in the menu's order. The owners, Irit, Ofir and
 // Lior see this list in two parts, one profile at a time: profileMenu below.
 export function menuOf(viewer) {
@@ -96,7 +101,7 @@ export function menuOf(viewer) {
   // The field sales: their deals, and "שאלו את המערכת" (everyone on the staff since 29.10.2026).
   // "יומן" for those in SALES_CALENDAR (22.11.2026): only which days are taken by shoot days.
   if (known(viewer) && isSales(me)) {
-    return [{ id: 'deal', href: 'deal.html', label: 'עסקה חדשה' },
+    return [{ id: 'deal', href: 'deal.html', label: 'עסקה חדשה' }, ...myTable(viewer),
       ...(seesShootDaysOnly(me) ? [{ id: 'calendar', href: 'calendar.html', label: 'יומן' }] : []), ASK_ITEM];
   }
   // Natali's makeup artist (15.11.2026; docs/ops.md, section 133): her one screen, and nothing else.
@@ -104,15 +109,16 @@ export function menuOf(viewer) {
   // The bookkeeper (16.11.2026; docs/ops.md, section 137): her one screen, and nothing else.
   if (known(viewer) && isBookkeeper(me)) return [BOOKKEEPER_ITEM];
   // Omer, the clients' desk (9.12.2026; docs/ops.md, section 161): his own short menu, and nothing else.
-  if (isClientDesk(viewer)) return [...DESK_MENU];
+  if (isClientDesk(viewer)) return [...DESK_MENU, ...myTable(viewer)];
   const list = [{ id: 'mine', href: MODES.mine.href, label: MODES.mine.label }];
   if (!known(viewer)) return list; // not identified: nothing is assumed
   const office = officeOf(viewer);
   if (isManager(viewer)) {
     list.push({ id: 'manager', href: MODES.manager.href, label: MODES.manager.label }); // the owner, Irit, Ofir: behind the button
-  } else if (seesAllClients(viewer)) {
-    list.push({ id: 'overview', href: 'owner.html#all', label: 'כל הלקוחות במבט', short: 'במבט' }); // Lior: screen 2 and the table
   }
+  // "כל הלקוחות במבט" (owner.html#all, Lior's until he became a manager) left the menu on 30.12.2026:
+  // the screen's tab is hidden; "הטבלה שלי" instead, for whoever owns a step.
+  list.push(...myTable(viewer));
   list.push({ id: 'clients', href: 'clients.html#clients', label: office || listsAllClients(me) ? 'לקוחות' : 'הלקוחות שלי' });
   // The content Gantt of every client (gantt.html without a client), 6.10.2026: Ilai, whose
   // it is, always has a way in, also with no open work; the owner, Irit, Lior and Ofir read.
@@ -203,18 +209,18 @@ export function afterSignIn(viewer, { pathname = '', hash = '', search = '', ent
 // top of every screen. The clients list is in both (a client is looked up from either).
 export const PERSONAL = {
   owner: ['mine', 'clients', 'quote', 'quotes'],                 // their tasks and approvals, a client, a contract
-  lior: ['mine', 'clients', 'decisions', 'messages', 'shoot', 'calendar'], // his decisions, the clients' messages, the shoot day, the calendar
-  ofir: ['mine', 'clients', 'qa', 'calendar'],                   // his queue and his meetings (the owner, 15.10.2026); the pass is Irit's since 26.10.2026
+  lior: ['mine', 'mytable', 'clients', 'decisions', 'messages', 'shoot', 'calendar'], // his decisions, the clients' messages, the shoot day, the calendar
+  ofir: ['mine', 'mytable', 'clients', 'qa', 'calendar'],                   // his queue and his meetings (the owner, 15.10.2026); the pass is Irit's since 26.10.2026
   // Irit: her tasks, a client, her pass over the clients (26.10.2026), her part before a
   // shoot day and the clients' requests, the daily messages to clients, the calendar she
   // invites from (15.10.2026), and building and following a contract.
   // "בקרה ושיוך" since 3.11.2026 (the owner).
   // "מעקב לקוחות" since 9.11.2026 (the owner: it is for her).
-  irit: ['mine', 'clients', 'tracking', 'qa', 'pass', 'prep', 'calendar', 'quote', 'quotes'],
+  irit: ['mine', 'mytable', 'clients', 'tracking', 'qa', 'pass', 'prep', 'calendar', 'quote', 'quotes'],
   // Nadia and Anna (managers since 8.12.2026): their own editing stays their personal profile,
   // as before; every manager screen is behind "מבט מנהל".
-  nadia: ['mine', 'clients', 'editor', 'calendar', 'ask'],
-  anna: ['mine', 'clients', 'editor', 'calendar', 'ask'],
+  nadia: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],
+  anna: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],
 };
 const IN_BOTH = ['clients'];
 // Screens a person may open that are not in their menu (the page review of Ofir, Lior and
@@ -299,14 +305,16 @@ const homeOf = (viewer) => {
 // "שאלו את המערכת" (29.10.2026) never pushes a screen out of the bar: a menu of four with it
 // all fits (Ilai, the field sales); a role whose own four screens filled the bar (the editors,
 // Eli) keeps them, with the bot alone under "עוד"; in a longer menu it ranks last, as before.
+// "הטבלה שלי" (30.12.2026) is as quiet: it never pushes a screen out of anyone's bar.
+const QUIET = ['ask', 'mytable'];
 export function barOf(items, viewer) {
-  const rest = items.filter((it) => it.id !== 'ask');
+  const rest = items.filter((it) => !QUIET.includes(it.id));
   if (items.length > 4 && rest.length < items.length && rest.length >= 2 && rest.length <= 4) {
-    return { bar: rest, more: items.filter((it) => it.id === 'ask') };
+    return { bar: rest, more: items.filter((it) => QUIET.includes(it.id)) };
   }
   if (items.length < 2) return { bar: [], more: [] };
   if (items.length <= 4) return { bar: items, more: [] };
-  const first = ['mine', 'manager', 'overview', homeOf(viewer), 'clients', BAR_NEXT[viewer?.me]].filter(Boolean);
+  const first = ['mine', 'manager', homeOf(viewer), 'clients', BAR_NEXT[viewer?.me]].filter(Boolean);
   const rank = (it) => { const i = first.indexOf(it.id); return i < 0 ? first.length : i; };
   const picked = new Set([...items].sort((a, b) => rank(a) - rank(b)).slice(0, 3).map((it) => it.id));
   return { bar: items.filter((it) => picked.has(it.id)), more: items.filter((it) => !picked.has(it.id)) };
@@ -332,7 +340,8 @@ export const GROUP_FROM = 9;
 export function groupsOf(items, viewer) {
   const key = known(viewer) ? (viewer.me || (viewer.scope === 'office' ? 'owner' : null)) : null;
   const daily = DAILY[key];
-  if (!daily || items.length <= GROUP_FROM) return { daily: items, rest: [] };
+  // "הטבלה שלי" (30.12.2026) does not make a menu long: nobody's menu changed its shape for it.
+  if (!daily || items.filter((it) => it.id !== 'mytable').length <= GROUP_FROM) return { daily: items, rest: [] };
   return { daily: items.filter((it) => daily.includes(it.id)), rest: items.filter((it) => !daily.includes(it.id)) };
 }
 
