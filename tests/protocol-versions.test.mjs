@@ -44,10 +44,11 @@ test('the history covers the protocol: one entry per version up to PROTOCOL_VERS
 });
 
 test('the database stamps the same current version (the latest migration that sets it)', () => {
-  const dir = new URL('../supabase/migrations/', import.meta.url);
+  // With what runs when the new system opens to all (supabase/at-switch/; docs/ops.md, section 167).
   let last = null;
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
-    const m = /function private\.protocol_version_current\(\)[^$]*\$\$\s*select\s+(\d+)\s*\$\$/i.exec(readFileSync(new URL(f, dir), 'utf8'));
+  const files = ['migrations', 'at-switch'].flatMap((d) => { const dir = new URL(`../supabase/${d}/`, import.meta.url); return readdirSync(dir).filter((x) => x.endsWith('.sql')).map((f) => ({ f, url: new URL(f, dir), sw: d === 'at-switch' })); });
+  for (const { url } of files.sort((a, b) => (a.f === b.f ? Number(a.sw) - Number(b.sw) : a.f < b.f ? -1 : 1))) {
+    const m = /function private\.protocol_version_current\(\)[^$]*\$\$\s*select\s+(\d+)\s*\$\$/i.exec(readFileSync(url, 'utf8'));
     if (m) last = Number(m[1]);
   }
   assert.equal(last, PROTOCOL_VERSION, 'raise private.protocol_version_current() in a migration');

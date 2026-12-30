@@ -36,8 +36,12 @@ test('the version: 16, with its history entry; the database\'s current version t
   assert.equal(v16.date, '2026-12-30');
   assert.ok(v16.changes.length >= 3);
   assert.doesNotMatch(v16.changes.join(' '), /—/, 'a normal hyphen, not a long dash');
+  // The version and the writers wait for the switch (docs/ops.md, section 167); the table is safe now.
+  const sw = src('supabase/at-switch/20270103110000_protocol_v16.sql');
+  assert.match(sw, /protocol_version_current\(\)[\s\S]*select 16/);
+  assert.doesNotMatch(sw.replace(/--[^\n]*/g, ''), /\b(drop|delete|truncate)\b/i);
   const sql = src('supabase/migrations/20270103110000_owners_v16.sql');
-  assert.match(sql, /protocol_version_current\(\)[\s\S]*select 16/);
+  assert.doesNotMatch(sql, /protocol_version_current|protocol_writers/);
   assert.match(sql, /create table if not exists public\.process_settings/);
   assert.match(sql, /enable row level security/);
   // Written, not run; nothing removed.

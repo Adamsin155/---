@@ -180,12 +180,15 @@ export function sqlBlock(rows = writerRows()) {
   ].join('\n');
 }
 
-// The block in the latest migration that has one.
+// The block in the latest migration that has one. supabase/at-switch/ holds what runs when the new
+// system opens to all (docs/ops.md, section 167): app/protocol.js is that system, so its block counts too.
 const MIGRATIONS = fileURLToPath(new URL('../supabase/migrations/', import.meta.url));
+const AT_SWITCH = fileURLToPath(new URL('../supabase/at-switch/', import.meta.url));
 export function latestBlock() {
-  const files = readdirSync(MIGRATIONS).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort().reverse();
-  for (const f of files) {
-    const sql = readFileSync(`${MIGRATIONS}${f}`, 'utf8');
+  const list = (dir) => { try { return readdirSync(dir).filter((f) => /^\d{14}_.+\.sql$/.test(f)).map((f) => ({ f, path: `${dir}${f}` })); } catch { return []; } };
+  const files = [...list(MIGRATIONS), ...list(AT_SWITCH)].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.path.includes('at-switch') ? 1 : -1)).reverse();
+  for (const { f, path } of files) {
+    const sql = readFileSync(path, 'utf8');
     const a = sql.indexOf(BEGIN);
     if (a < 0) continue;
     const b = sql.indexOf(END, a);
