@@ -208,3 +208,14 @@ thead .pt-client { background: var(--ds-ground); z-index: 2; }
 .pt-world .pt-sub { margin: 0; font-size: 13px; }
 .pt-readonly { background: var(--ds-soft); color: var(--ds-ink-2); border-radius: var(--ds-r-sm); padding: 10px 12px; font-weight: 600; }
 @media (max-width: 700px) { .pt-world select { flex: 1; min-width: 0; } .pt-stats.is-two { max-width: none; } }
+
+/* Moving the table (docs/ops.md, section 170): a computer drags it with the mouse, Shift+wheel goes
+   sideways; the table is as high as the screen, its header row and client column stay. */
+.pt-wrap { overscroll-behavior-x: contain; }
+@media (min-width: 701px) {
+  .pt-wrap.is-fit { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto; cursor: grab; }
+  .pt-wrap.is-fit .pt-table thead { position: sticky; top: 0; z-index: 3; }
+  .pt-wrap.is-fit .pt-table thead th { box-shadow: inset 0 -1px 0 var(--ds-line); }
+  .pt-wrap.is-dragging, .pt-wrap.is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+  .pt-wrap.is-fit .pt-cell, .pt-wrap.is-fit .pt-cn, .pt-wrap.is-fit .pt-link { cursor: pointer; }
+}

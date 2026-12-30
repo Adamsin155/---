@@ -51,6 +51,8 @@ function world() {
 const SIZES = [
   { name: 'chromium-1366', engine: chromium, opts: { viewport: { width: 1366, height: 900 } }, phone: false },
   { name: 'webkit-iphone13', engine: webkit, opts: { ...devices['iPhone 13'] }, phone: true },
+  // Only the moving of the table (docs/ops.md, section 170): WebKit on a computer.
+  { name: 'webkit-1366', engine: webkit, opts: { viewport: { width: 1366, height: 900 } }, phone: false, scrollOnly: true },
 ].filter((s) => !ONLY || ONLY.includes(s.name));
 
 const errors = [];
@@ -95,6 +97,88 @@ async function open(browser, size, person, db, hash = 'owner.html#process') {
 }
 const shot = async (page, name, full = true) => { if (OUT) await page.screenshot({ path: `${OUT}${name}.png`, fullPage: full }); };
 
+// The table moves with the mouse, never flashes, never jumps (the owner, 30.12.2026).
+async function scrollSteps(page, size, db) {
+  const wrap = page.locator('.pt-list > .pt-wrap');
+  const left = () => wrap.evaluate((w) => w.scrollLeft);
+  await step(`${size.name}: press-and-drag with the mouse moves the table sideways`, async () => {
+    await wrap.evaluate((w) => { w.scrollLeft = 0; window.scrollBy({ top: w.getBoundingClientRect().top - 8, behavior: 'instant' }); });
+    const b = await wrap.boundingBox();
+    const y = b.y + 120;
+    await page.mouse.move(b.x + 900, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i += 1) await page.mouse.move(b.x + 900 + i * 50, y);
+    assert.equal(await wrap.evaluate((w) => w.classList.contains('is-dragging')), true);
+    await page.mouse.up();
+    const l = await left();
+    // RTL: the table's start is on the right, scrollLeft goes negative to the left.
+    assert.ok(Math.abs(l + 500) < 30, `scrollLeft ${l}`);
+    assert.equal(await page.locator('dialog.pt-dlg[open]').count(), 0, 'the drag opened no panel');
+    assert.equal(await page.evaluate(() => String(getSelection())), '');
+    await shot(page, `drag--${size.name}`, false);
+    // And back.
+    await page.mouse.move(b.x + 600, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i += 1) await page.mouse.move(b.x + 600 - i * 50, y);
+    await page.mouse.up();
+    assert.ok(Math.abs((await left()) + 200) < 30, `scrollLeft ${await left()}`);
+  });
+  await step(`${size.name}: a click without a drag still opens a cell's panel`, async () => {
+    await page.locator('.pt-table tbody tr:first-child td:nth-child(12) .pt-cell').click();
+    await page.waitForSelector('dialog.pt-dlg[open] .pt-states');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.pt-dlg').open);
+  });
+  await step(`${size.name}: Shift+wheel scrolls sideways, the header row and client column stay`, async () => {
+    await wrap.evaluate((w) => { w.scrollLeft = 0; });
+    const b = await wrap.boundingBox();
+    await page.mouse.move(b.x + 700, b.y + 200);
+    await page.keyboard.down('Shift');
+    await page.mouse.wheel(0, 300);
+    await page.keyboard.up('Shift');
+    await page.waitForTimeout(300);
+    assert.ok((await left()) < -100, `scrollLeft ${await left()}`);
+    // The sideways scrollbar is on the screen once the table is.
+    assert.ok(b.y + b.height <= 900 + 1, `bottom ${b.y + b.height} top ${b.y} scrollY ${await page.evaluate(() => `${scrollY}/${document.documentElement.scrollHeight}`)}`);
+    await wrap.evaluate((w) => { w.scrollTop = 400; });
+    const head = await page.locator('.pt-table thead tr:first-child th').first().boundingBox();
+    assert.ok(Math.abs(head.y - b.y) < 4, `head ${head.y} vs ${b.y}`);
+    const cl = await page.locator('.pt-table tbody tr:first-child .pt-client').boundingBox();
+    assert.ok(Math.abs(cl.x + cl.width - (b.x + b.width)) < 4);
+    await shot(page, `sticky--${size.name}`, false);
+    await wrap.evaluate((w) => { w.scrollTop = 0; });
+  });
+  await step(`${size.name}: the refresh with the same data touches nothing; one new mark changes one cell`, async () => {
+    await wrap.evaluate((w) => { w.scrollLeft = -700; window.__pt = { table: w.querySelector('.pt-table'), changed: [] };
+      window.__ptObs = new MutationObserver((ms) => { for (const m of ms) window.__pt.changed.push(m.target.nodeType === 1 ? m.target : m.target.parentElement); });
+      window.__ptObs.observe(w, { subtree: true, childList: true, attributes: true, characterData: true }); });
+    const yBefore = await page.evaluate(() => window.scrollY);
+    await page.clock.runFor(31000);
+    await page.waitForTimeout(1200);
+    const same = await page.evaluate(() => ({ same: document.querySelector('.pt-list > .pt-wrap .pt-table') === window.__pt.table, n: window.__pt.changed.length }));
+    assert.deepEqual(same, { same: true, n: 0 }, await page.evaluate(() => window.__pt.changed.map((n) => `${n.tagName}.${n.className}`).join(' | ')));
+    assert.equal(await left(), -700);
+    assert.equal(await page.evaluate(() => window.scrollY), yBefore);
+    // One mark in the database: the next round changes that cell only.
+    const r1 = await page.locator('.pt-table tbody tr:first-child').getAttribute('data-k');
+    db.process_marks.push({ id: 77, client_id: r1, step: 'scripts.ok', state: 'work', done_on: null, note: 'בדיקת תא אחד', link: null, source: 'manual', by_email: emailOf('irit'), at: '2026-10-20T07:00:00Z' });
+    await page.clock.runFor(31000);
+    await page.waitForTimeout(1200);
+    const res = await page.evaluate(() => {
+      const cells = new Set(window.__pt.changed.map((n) => n.closest('td, th')).filter(Boolean));
+      window.__ptObs.disconnect();
+      return { same: document.querySelector('.pt-list > .pt-wrap .pt-table') === window.__pt.table, n: window.__pt.changed.length, cells: [...cells].map((c) => c.textContent.trim().slice(0, 30)), outside: window.__pt.changed.filter((n) => !n.closest('td, th')).length, what: window.__pt.changed.filter((n) => !n.closest('td, th')).map((n) => `${n.tagName}.${n.className}`).join('|') };
+    });
+    assert.equal(res.same, true);
+    assert.ok(res.n > 0, 'nothing changed');
+    assert.equal(res.outside, 0, res.what);
+    assert.equal(res.cells.length, 1, res.cells.join(' | '));
+    assert.match(res.cells[0], /ידני/);
+    assert.equal(await left(), -700);
+    await wrap.evaluate((w) => { w.scrollLeft = 0; });
+  });
+}
+
 for (const size of SIZES) {
   const browser = await size.engine.launch();
   try {
@@ -115,6 +199,8 @@ for (const size of SIZES) {
       assert.doesNotMatch(body, /₪|agorot|815,?375/);
     });
     await shot(page, `process--${size.name}`);
+    if (!size.phone) await scrollSteps(page, size, db);
+    if (size.scrollOnly) { await ctx.close(); continue; }
     if (!size.phone) {
       await step('desktop: every step is a column, the client column stays on the right', async () => {
         assert.equal(await page.locator('.pt-table thead tr:nth-child(2) th').count(), 30);
