@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl" data-boot>
+<html lang="he" dir="rtl" data-boot data-band>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,7 +14,7 @@
   <!-- The app's frame (the menu, the name) in the first paint, as it was last drawn in this tab (docs/ops.md, section 60). -->
   <script src="app/shell-gate.js"></script>
   <link rel="stylesheet" href="app/styles/login.css">
-  <title>הטבלה שלי · astrateg</title>
+  <title>ניהול תהליכים · astrateg</title>
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="app/assets/logo-mark.png">
@@ -36,23 +36,33 @@
   <link rel="stylesheet" href="app/styles/process-table.css">
   <link rel="stylesheet" href="app/styles/kit.css">
   <link rel="stylesheet" href="app/styles/shell.css">
+  <link rel="stylesheet" href="app/styles/deal.css">
+  <link rel="stylesheet" href="app/styles/staff-tasks.css">
+  <link rel="stylesheet" href="app/styles/pt-band.css">
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="clients.html" aria-label="astrateg · הטבלה שלי">
-      <img class="brand-logo" src="app/assets/logo.png" alt="" width="403" height="280">
-      <span class="brand-sep" aria-hidden="true"></span>
-      <span class="brand-product">הטבלה שלי</span>
-    </a>
-    <nav aria-label="ניווט ראשי">
-      <a class="navlink" href="clients.html#mine">המשימות שלי</a>
-      <a class="navlink" href="my-table.html" aria-current="page">הטבלה שלי</a>
-      <span class="session"><span class="dot" id="session-dot"></span><span class="who" id="session-who">לא מחובר</span></span>
-      <button type="button" class="btn btn-sm btn-ghost" id="btn-logout" hidden>התנתקות</button>
-    </nav>
+<body class="ptb">
+  <!-- "ניהול תהליכים" (docs/ops.md, section 173): Ofir's layout, one full-width page and no side menu.
+       The band: the title, "העולם של", the person's tools ("גאנט תוכן", "עוד", צפייה בתור, התנתקות) and the tabs. -->
+  <header class="ptb-head" id="ptb-head">
+    <div class="ptb-row">
+      <h1 class="ptb-title" id="my-h1">ניהול תהליכים</h1>
+      <div class="ptb-side">
+        <div class="ptb-world" id="ptb-world"></div>
+        <div class="ptb-acts session" id="ptb-acts">
+          <a class="ptb-btn" id="ptb-gantt" href="gantt.html" hidden>גאנט תוכן</a>
+          <div class="ptb-more-wrap">
+            <button type="button" class="ptb-btn" id="ptb-more" aria-expanded="false" aria-controls="ptb-more-list" hidden>עוד</button>
+            <nav class="ptb-more-list" id="ptb-more-list" aria-label="עוד עמודים" hidden></nav>
+          </div>
+          <span class="ptb-who" hidden><span class="dot" id="session-dot"></span><span class="who" id="session-who">לא מחובר</span></span>
+          <button type="button" class="ptb-btn ptb-out" id="btn-logout" hidden>התנתקות</button>
+        </div>
+      </div>
+    </div>
+    <div class="ptb-tabs" id="ptb-tabs"></div>
   </header>
 
-  <main class="list-shell" id="main">
+  <main class="ptb-main" id="main">
     <section class="block" id="login-block" hidden aria-labelledby="lg-h">
       <form class="login" id="login-form" novalidate>
         <h2 id="lg-h">ברוכים השבים</h2>
@@ -66,22 +76,22 @@
     </section>
 
     <div id="app" class="pr-app of-app" hidden>
-      <!-- "הטבלה שלי" (docs/ops.md, section 169): the management table cut to this person's domains (app/my-table.js). -->
       <div id="mt-page" hidden>
-        <div class="page-head">
-          <div>
-            <div class="kicker latin">MY TABLE</div>
-            <h1 id="my-h1">הטבלה שלי</h1>
-            <p id="my-sub">כל הלקוחות, רק בתחומים שלך. לוחצים על משבצת כדי לסמן שלב שלך.</p>
-          </div>
+        <!-- What used to wait on "המשימות שלי" and has no cell in the table: a task given to this person (בוצע),
+             an exceptional contract to approve, a deal to prepare a contract for. Each shows only when it has something. -->
+        <div class="ptb-inbox" id="ptb-inbox">
+          <div class="ptb-inbox-bar" id="ptb-inbox-bar" hidden></div>
+          <div class="ptb-fold" id="fold-staff-tasks-card" hidden><section id="staff-tasks-card" hidden></section></div>
+          <div class="ptb-fold" id="fold-deals-card" hidden><section class="deals-card" id="deals-card" aria-labelledby="deals-h" hidden></section></div>
+          <div class="ptb-fold" id="fold-approvals-card" hidden><section id="approvals-card" hidden></section></div>
         </div>
-        <section class="block ow-view pt-view" id="view-mine" aria-labelledby="my-h1"></section>
+        <section class="pt-view ptb-view" id="view-mine" aria-labelledby="my-h1"></section>
       </div>
 
       <section class="block ow-noaccess" id="no-access" hidden aria-labelledby="na-h">
         <h2 id="na-h">אין לך שלבים בטבלה</h2>
-        <p>הטבלה שלי מראה את השלבים שאת/ה אחראי/ת עליהם. מי אחראי על כל שלב נקבע אצל המנהלים, ב״הגדרות שלבים״.</p>
-        <a class="btn" href="clients.html#mine">מעבר להמשימות שלי</a>
+        <p>מי אחראי על כל שלב נקבע אצל המנהלים, ב״הגדרות שלבים״.</p>
+        <a class="btn" href="clients.html#mine" id="na-home">מעבר לעמוד הבית</a>
       </section>
     </div>
 

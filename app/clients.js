@@ -49,7 +49,7 @@ import { landingNow, officeLinks } from './office-ui.js';
 import { hasProfiles, modeOf, isClientDesk } from './manager-rules.js';
 import { ownersV17 } from './new-system.js';
 import { doesWork, roleV17 } from './owners-v17.js';
-import { profileOf, managerTabs, opensClients, writesChar, listsAllClients } from './shell-rules.js';
+import { profileOf, managerTabs, opensClients, writesChar, listsAllClients, landsOnTable, isMineHash, TABLE_HOME } from './shell-rules.js';
 // The signed contract's file in "לקוח חדש" (27.10.2026); the upload itself (app/files-ui.js) loads only when one is chosen.
 import { CONTRACT_KIND, CONTRACT_LABEL, MANUAL_CONTRACT_NOTE, contractFileProblem } from './contract-file.js';
 import { folderItemOf, jobStage, workText, waitingText } from './qa-logic.js';
@@ -3726,6 +3726,9 @@ mountSession(async (staff) => {
   // when the tab opens here without a view, once per tab; "המשימות שלי" stays #mine.
   // Sales (Stav) have no client work: always their own page.
   // v17 (the new system; app/owners-v17.js): Stav owns 1, 3, 34 and 35, so her "המשימות שלי" opens here.
+  // "ניהול תהליכים" (the new system; docs/ops.md, section 173): "המשימות שלי" has no entry for whoever starts on
+  // the table; its address (a notification, an old link, "חזרה") opens the table, where a given task waits too.
+  if (landsOnTable(viewer) && isMineHash(location.hash)) { location.replace(TABLE_HOME); return KEEP_BOOT; }
   if (landingOf(me) && !(ownersV17() && isSales(me))) { location.replace(landingOf(me)); return KEEP_BOOT; }
   const first = landingNow({ me, viewer, arrived: ARRIVED_WITH || location.hash });
   if (first) { location.replace(first); return KEEP_BOOT; }

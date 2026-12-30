@@ -21,7 +21,7 @@ import { mountNoteBanner } from './staff-notes-ui.js';
 import { PEOPLE, scopeOf, isSilent, oneScreenOf } from './protocol.js';
 import { setMode, modeOf } from './manager-rules.js';
 import {
-  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf,
+  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf, moreOf, bandGantt,
 } from './shell-rules.js';
 
 const WIDE = '(min-width: 1024px)';
@@ -336,6 +336,9 @@ function hideRepeats(items) {
 // Mounts the shell for a signed-in member of staff. The frame (the room for the menu)
 // is there at once, so the page does not jump when the answer about who it is arrives.
 export async function mountShell(email) {
+  // "ניהול תהליכים" (my-table.html, <html data-band>; docs/ops.md, section 173): Ofir's full-width page has no
+  // side menu and no bottom bar. Its band holds "עוד" (every other page of the person's menu) instead.
+  if (document.documentElement.hasAttribute('data-band')) { await mountBandShell(email); return; }
   // The frame may be there already, as it was last drawn for this person in this tab
   // (app/shell-gate.js put it into the first paint): it is taken over, and drawn again
   // from the server's answer.
@@ -359,6 +362,34 @@ export async function mountShell(email) {
   remember(viewer, email);
   // "צפייה בתור" for the owner in the new system (app/view-as-ui.js; nothing for anyone else).
   import('./view-as-ui.js').then((m) => m.mountViewAs()).catch(() => {});
+}
+
+async function mountBandShell(email) {
+  startFeel();
+  whenShown(() => enterPage());
+  const viewer = await viewerFor(email);
+  const one = viewer && !viewer.error ? oneScreenOf(viewer.me) : null;
+  if (one) { location.replace(one); return; }
+  buildBand(viewer);
+  mountNoteBanner(viewer);
+  remember(viewer, email);
+  import('./view-as-ui.js').then((m) => m.mountViewAs()).catch(() => {});
+}
+// The band's tools: "גאנט תוכן" for whoever has it in the menu (the owner: Ilai must see it at once), and
+// "עוד": the list of every other page (shell-rules.js moreOf), opened under the button.
+function buildBand(viewer) {
+  const gantt = document.getElementById('ptb-gantt');
+  if (gantt) gantt.hidden = !bandGantt(viewer);
+  const btn = document.getElementById('ptb-more');
+  const list = document.getElementById('ptb-more-list');
+  if (!btn || !list) return;
+  const items = moreOf(viewer);
+  list.replaceChildren(...items.map((it) => h('a', { class: 'ptb-more-a', href: it.href, 'data-menu': it.id }, it.label)));
+  btn.hidden = !items.length;
+  const setOpen = (open) => { list.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  btn.addEventListener('click', () => { const open = list.hidden; setOpen(open); if (open) list.querySelector('a')?.focus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { setOpen(false); btn.focus(); } });
+  document.addEventListener('click', (e) => { if (!list.hidden && !btn.contains(e.target) && !list.contains(e.target)) setOpen(false); });
 }
 
 // The frame of the next page: kept for this tab under the account's id, so that

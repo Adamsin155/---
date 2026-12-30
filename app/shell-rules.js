@@ -16,7 +16,7 @@ import {
   isManager, hasProfiles, canSeeShootTable, canSeeQuoteList, canBuildQuote, managerHome, MODES, BACK_LABEL, isClientDesk,
 } from './manager-rules.js';
 import { hasMyTable, cachedSettingRows } from './process-mine.js';
-import { ownersV17 } from './new-system.js';
+import { ownersV17, isNewSystem } from './new-system.js';
 
 const known = (v) => !!v && !v.error;
 const officeOf = (v) => known(v) && v.scope === 'office';
@@ -98,9 +98,27 @@ const myTable = (viewer) => (hasMyTable(viewer, cachedSettingRows()) ? [MY_TABLE
 // protocol items, so "המשימות שלי" is in their menu too (Omer starts on it; Stav keeps starting on her deals).
 const MINE_ITEM = () => ({ id: 'mine', href: MODES.mine.href, label: MODES.mine.label });
 const mineV17 = () => (ownersV17() ? [MINE_ITEM()] : []);
+// ── "ניהול תהליכים" (the owner, 30.12.2026; docs/ops.md, section 173) ──
+// In the new system every member of staff in Ofir's table (and the owners and the managers) starts on the
+// management table of their own world (my-table.html), and "המשימות שלי" has no entry: the table is the
+// menu's first item instead. Eli is not in Ofir's table and keeps his page; so do whoever owns no step
+// (the other editors, Nirel, Shiel, Amos, the makeup artist, the bookkeeper).
+export const TABLE_HOME = 'my-table.html';
+export const TABLE_ITEM = { id: 'mytable', href: TABLE_HOME, label: 'ניהול תהליכים', short: 'טבלה' };
+export const landsOnTable = (viewer) => isNewSystem() && known(viewer) && viewer.me !== 'eli'
+  && (isManager(viewer) || hasMyTable(viewer, cachedSettingRows()));
 // Every screen this person may open, in the menu's order. The owners, Irit, Ofir and
 // Lior see this list in two parts, one profile at a time: profileMenu below.
 export function menuOf(viewer) {
+  const list = menuBase(viewer);
+  return landsOnTable(viewer) ? unique([TABLE_ITEM, ...list.filter((it) => it.id !== 'mine' && it.id !== 'mytable')]) : list;
+}
+// "עוד" in the band of "ניהול תהליכים": every other page of the person's menu today (both profiles), never
+// "המשימות שלי" or the table itself; pass.html left the menu before (section 171).
+export const moreOf = (viewer) => menuOf(viewer).filter(shownIn(viewer)).filter((it) => it.id !== 'mytable' && it.id !== 'mine' && it.href !== 'pass.html');
+// The band's own "גאנט תוכן" button (the owner, 30.12.2026: Ilai must see it at once): whoever has it in the menu.
+export const bandGantt = (viewer) => moreOf(viewer).find((it) => it.id === 'gantt') || null;
+function menuBase(viewer) {
   const me = viewer?.me || null;
   // The field sales: their deals, and "שאלו את המערכת" (everyone on the staff since 29.10.2026).
   // "יומן" for those in SALES_CALENDAR (22.11.2026): only which days are taken by shoot days.
@@ -113,7 +131,7 @@ export function menuOf(viewer) {
   // The bookkeeper (16.11.2026; docs/ops.md, section 137): her one screen, and nothing else.
   if (known(viewer) && isBookkeeper(me)) return [BOOKKEEPER_ITEM];
   // Omer, the clients' desk (9.12.2026; docs/ops.md, section 161): his own short menu, and nothing else.
-  if (isClientDesk(viewer)) return [...mineV17(), ...DESK_MENU, ...myTable(viewer)];
+  if (isClientDesk(viewer)) return [...mineV17(), ...DESK_MENU.filter((it) => it.id !== 'quote' || canBuildQuote(viewer)), ...myTable(viewer)];
   const list = [{ id: 'mine', href: MODES.mine.href, label: MODES.mine.label }];
   if (!known(viewer)) return list; // not identified: nothing is assumed
   const office = officeOf(viewer);
@@ -177,7 +195,8 @@ function unique(list) {
 
 // The way back from a page that is not this person's ("אין לך גישה לעמוד הזה"): their own
 // first screen. The field sales have one screen, their deals; everyone else their tasks.
-export const homeLink = (viewer) => (known(viewer) && isSales(viewer.me)
+export const homeLink = (viewer) => (landsOnTable(viewer) ? { href: TABLE_HOME, label: 'מעבר לניהול תהליכים' }
+  : known(viewer) && isSales(viewer.me)
   ? { href: 'deal.html', label: 'מעבר לעסקה חדשה' }
   : known(viewer) && isMakeup(viewer.me) ? { href: 'makeup.html', label: 'מעבר לימים שלי עם נטלי' }
   : known(viewer) && isBookkeeper(viewer.me) ? { href: 'bookkeeper.html', label: 'מעבר ללקוחות לחשבוניות' }
@@ -226,7 +245,7 @@ export const PERSONAL = {
   nadia: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],
   anna: ['mine', 'mytable', 'clients', 'editor', 'calendar', 'ask'],
 };
-const IN_BOTH = ['clients'];
+const IN_BOTH = ['clients', 'mytable']; // "ניהול תהליכים" (section 173): the way home from either profile
 // Screens a person may open that are not in their menu (the page review of Ofir, Lior and
 // Ilai, approved by the owner on 20.10.2026): another person's work, or a repeat of what
 // another screen of theirs already holds. Nothing is closed: the pages open by their
@@ -259,12 +278,13 @@ export function profileMenu(viewer, profile) {
   const items = menuOf(viewer).filter(shownIn(viewer));
   const mine = PERSONAL[profileKey(viewer)];
   if (!mine) return items;
-  if (profile !== 'manager') return items.filter((it) => mine.includes(it.id));
+  if (profile !== 'manager') return items.filter((it) => mine.includes(it.id) || IN_BOTH.includes(it.id));
   return items.filter((it) => !mine.includes(it.id) || IN_BOTH.includes(it.id));
 }
 // The button at the top of every screen: { to, label, href }, or null without profiles.
 export function profileSwitch(viewer, profile) {
   if (!hasProfiles(viewer)) return null;
+  if (profile === 'manager' && landsOnTable(viewer)) return { to: 'mine', label: 'חזרה לטבלה', href: TABLE_HOME };
   return profile === 'manager'
     ? { to: 'mine', label: BACK_LABEL, href: MODES.mine.href }
     : { to: 'manager', label: MODES.manager.label, href: managerHome(viewer) };
@@ -310,15 +330,18 @@ const homeOf = (viewer) => {
 // all fits (Ilai, the field sales); a role whose own four screens filled the bar (the editors,
 // Eli) keeps them, with the bot alone under "עוד"; in a longer menu it ranks last, as before.
 // "הטבלה שלי" (30.12.2026) is as quiet: it never pushes a screen out of anyone's bar.
-const QUIET = ['ask', 'mytable'];
+const QUIET_ALL = ['ask', 'mytable'];
 export function barOf(items, viewer) {
+  // "ניהול תהליכים" is the home of whoever lands on it (section 173): first in the bar, never quiet.
+  const home = landsOnTable(viewer);
+  const QUIET = home ? ['ask'] : QUIET_ALL;
   const rest = items.filter((it) => !QUIET.includes(it.id));
   if (items.length > 4 && rest.length < items.length && rest.length >= 2 && rest.length <= 4) {
     return { bar: rest, more: items.filter((it) => QUIET.includes(it.id)) };
   }
   if (items.length < 2) return { bar: [], more: [] };
   if (items.length <= 4) return { bar: items, more: [] };
-  const first = ['mine', 'manager', homeOf(viewer), 'clients', BAR_NEXT[viewer?.me]].filter(Boolean);
+  const first = [...(home ? ['mytable'] : []), 'mine', 'manager', homeOf(viewer), 'clients', BAR_NEXT[viewer?.me]].filter(Boolean);
   const rank = (it) => { const i = first.indexOf(it.id); return i < 0 ? first.length : i; };
   const picked = new Set([...items].sort((a, b) => rank(a) - rank(b)).slice(0, 3).map((it) => it.id));
   return { bar: items.filter((it) => picked.has(it.id)), more: items.filter((it) => !picked.has(it.id)) };
@@ -346,7 +369,8 @@ export function groupsOf(items, viewer) {
   const daily = DAILY[key];
   // "הטבלה שלי" (30.12.2026) does not make a menu long: nobody's menu changed its shape for it.
   if (!daily || items.filter((it) => it.id !== 'mytable').length <= GROUP_FROM) return { daily: items, rest: [] };
-  return { daily: items.filter((it) => daily.includes(it.id)), rest: items.filter((it) => !daily.includes(it.id)) };
+  const day = (it) => daily.includes(it.id) || it.id === 'mytable';
+  return { daily: items.filter(day), rest: items.filter((it) => !day(it)) };
 }
 
 // "המשימות שלי" on clients.html: no hash, #mine, and its "באיחור" tab (#late; docs/ops.md, section 50).

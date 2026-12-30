@@ -8,6 +8,7 @@
 // is_manager(), can_archive_clients(), manager_client_finance()). No DOM here, so
 // node can test it (tests/manager.test.mjs).
 import { isOwnerView } from './team-rules.js';
+import { isNewSystem } from './new-system.js';
 
 // Irit, Ofir and Lior (the owner's decision of 4.11.2026; docs/ops.md, section 96): what the
 // owners have and what any staff member can do, except security and the payments app. One list,
@@ -76,11 +77,17 @@ export const canSeeDeals = (v) => isOwnerView(v) || (known(v) && DEAL_VIEWERS.in
 // (public.is_office(): these and Ilai); Ilai builds no contracts, so the screens leave him
 // out, and so the editors, Nirel, Eli and the field sales, whom the server refuses anyway.
 export const QUOTE_BUILDERS = ['irit', 'lior', 'ofir', 'amit', 'nadia', 'anna', 'omer'];   // and the owner; Amit since 22.11.2026
-export const canBuildQuote = (v) => isOwnerView(v) || (known(v) && QUOTE_BUILDERS.includes(v.me));
+// The new system (the owner, 30.12.2026; docs/ops.md, section 173): only the owners, Irit, Ofir and Lior create
+// contracts. Amit, Omer, Anna and Nadia no longer get the builder there. A screen rule only: create-quote, the
+// connector's create_contract and the database still answer them until the switch.
+export const QUOTE_BUILDERS_V17 = ['irit', 'ofir', 'lior'];
+export const quoteBuilders = () => (isNewSystem() ? QUOTE_BUILDERS_V17 : QUOTE_BUILDERS);
+export const canBuildQuote = (v) => isOwnerView(v) || (known(v) && quoteBuilders().includes(v.me));
 // "שינויים להצעה הזו" and a price typed in "חוזה מותאם אישית": the managers, and Amit since
 // 22.11.2026 (she builds contracts as Irit). In the database: public.can_edit_quotes(), which create-quote asks.
 export const QUOTE_EDITORS_EXTRA = ['amit', 'omer'];
-export const canEditQuote = (v) => isManager(v) || (known(v) && QUOTE_EDITORS_EXTRA.includes(v.me));
+// The new system: editing a contract is creating one (the owner, 30.12.2026): the owners, Irit, Ofir and Lior.
+export const canEditQuote = (v) => (isNewSystem() ? isOwnerView(v) || (known(v) && QUOTE_BUILDERS_V17.includes(v.me)) : isManager(v) || (known(v) && QUOTE_EDITORS_EXTRA.includes(v.me)));
 // "החלטות" (decisions.html) and "בקרה ושיוך" (qa.html): Lior's and Ofir's screens, and the
 // owners'. Irit is of the office and the database would take her writes, but neither
 // screen is her work (8.10.2026). Nobody else's side of them changed.

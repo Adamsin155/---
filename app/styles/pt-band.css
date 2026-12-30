@@ -1,0 +1,168 @@
+/* "ניהול תהליכים" (my-table.html; app/my-table.js; docs/ops.md, section 173): Ofir's layout one-to-one, in the
+   app's own colours and fonts (tokens.css): a navy band with the title, "העולם של", the person's tools and the
+   tabs inside it; under it one white full-width page: the numbers, the WhatsApp line, the search row, the big
+   table. A domain's tab: its title, its target, the protocol and "אחראים", then its table. A phone: the same
+   band with the tabs scrolling, the numbers one under the other, a card per client.
+   Only this page loads this file (scoped to body.ptb), so owner.html#process keeps its look. */
+html body.ptb { background: var(--ds-surface); color: var(--ds-ink); font-family: var(--ds-font-b); margin: 0; padding: 0; }
+html body.ptb > main.ptb-main { max-width: none; margin: 0; width: auto; border-radius: 0; }
+body.ptb .toast { z-index: 60; }
+
+/* ── The band ── */
+.ptb-head { background: var(--ds-navy-grad); color: var(--ds-on-navy); padding: 16px 20px 0; }
+.ptb-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.ptb-title { font-family: var(--ds-font-h); font-size: 24px; font-weight: 400; margin: 0; color: var(--ds-on-navy); letter-spacing: 0; }
+.ptb-side { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ptb-world { display: flex; }
+.ptb-world:empty { display: none; }
+.ptb-head .pt-world { display: flex; gap: 8px; align-items: center; margin: 0; padding: 0; background: none; color: var(--ds-on-navy); }
+.ptb-head .pt-world label, .ptb-head .pt-world > span { color: var(--ds-on-navy); font-weight: 500; font-size: 15px; }
+.ptb-head .pt-world select { background: var(--ds-surface); color: var(--ds-ink); border: 0; border-radius: var(--ds-r-sm); padding: 8px 10px; min-width: 120px; min-height: 38px; font: inherit; }
+.ptb-head .pt-world-name { background: var(--ds-surface); color: var(--ds-ink); border-radius: var(--ds-r-sm); padding: 8px 14px; font-weight: 600; min-width: 96px; }
+.ptb-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ptb-btn { display: inline-flex; align-items: center; min-height: 38px; padding: 7px 13px; border-radius: var(--ds-r-sm); border: 1px solid color-mix(in srgb, var(--ds-on-navy) 38%, transparent); background: transparent; color: var(--ds-on-navy); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ptb-btn:hover { background: color-mix(in srgb, var(--ds-on-navy) 12%, transparent); }
+.ptb-btn:focus-visible, .ptb-tabs .pt-tab:focus-visible { outline: 2px solid var(--ds-hot); outline-offset: 2px; }
+.ptb-btn[aria-expanded="true"] { background: var(--ds-surface); color: var(--ds-ink); }
+#ptb-gantt { background: var(--ds-surface); color: var(--ds-navy-text); border-color: var(--ds-surface); font-weight: 700; }
+.ptb-who { display: none !important; }
+.ptb-more-wrap { position: relative; }
+.ptb-more-list { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 40; width: 260px; max-height: min(70vh, 560px); overflow-y: auto; background: var(--ds-surface); color: var(--ds-ink); border-radius: var(--ds-r-item); box-shadow: var(--ds-shadow-pop); padding: 6px; display: grid; gap: 2px; }
+.ptb-more-list[hidden] { display: none; }
+.ptb-more-a { display: block; padding: 10px 12px; border-radius: var(--ds-r-sm); color: var(--ds-ink); text-decoration: none; font-weight: 500; }
+.ptb-more-a:hover, .ptb-more-a:focus-visible { background: var(--ds-ground); outline: none; }
+
+/* The tabs, inside the band (Ofir: white tab for the one open, light text for the rest). */
+.ptb-tabs { margin-top: 14px; }
+.ptb-tabs:empty { display: none; }
+.ptb-tabs .pt-tabs { display: flex; gap: 2px; overflow-x: auto; margin: 0; padding: 0; scrollbar-width: none; }
+.ptb-tabs .pt-tab { flex: none; border-radius: var(--ds-r-sm) var(--ds-r-sm) 0 0; padding: 10px 13px; min-height: 42px; background: transparent; color: color-mix(in srgb, var(--ds-on-navy) 80%, transparent); font-weight: 500; font-size: 15px; }
+.ptb-tabs .pt-tab:hover { color: var(--ds-on-navy); background: color-mix(in srgb, var(--ds-on-navy) 8%, transparent); }
+.ptb-tabs .pt-tab[aria-selected="true"] { background: var(--ds-surface); color: var(--ds-ink); font-weight: 700; }
+
+/* ── The page under it ── */
+.ptb-main { padding: 16px 20px 50px; max-width: none; margin: 0; }
+.ptb-main #app { display: block; }
+.ptb-main #app[hidden] { display: none; }
+.ptb-main .login { margin: 30px auto; }
+.ptb-inbox { display: grid; gap: 10px; }
+.ptb-inbox > section:not([hidden]) { margin-bottom: 14px; }
+.ptb .va-band ~ .ptb-head { padding-top: 12px; }
+
+/* The numbers: one row (Ofir's .kp), big figure and its words beside it. No colour (no lateness). */
+.ptb .pt-kp { display: flex; flex-wrap: wrap; gap: 8px 34px; align-items: center; margin-bottom: 16px; }
+.ptb .pt-kp-i { display: flex; gap: 9px; align-items: center; text-align: right; max-width: 270px; background: none; border: 0; padding: 0; font: inherit; color: var(--ds-ink); }
+.ptb .pt-kp-i b { font-family: var(--ds-font-h); font-size: 32px; font-weight: 400; line-height: 1; color: var(--ds-ink); }
+.ptb .pt-kp-i span { color: var(--ds-muted); font-size: 14px; line-height: 1.25; }
+.ptb button.pt-kp-i { cursor: pointer; }
+.ptb button.pt-kp-i span { text-decoration: underline; text-underline-offset: 3px; }
+.ptb button.pt-kp-i[aria-pressed="true"] span { color: var(--ds-navy-text); font-weight: 700; }
+.ptb .pt-make-btn { margin-inline-start: auto; }
+
+/* The WhatsApp line (Ofir's #wa): a bordered button and its words. */
+.ptb .pt-wa { background: none; padding: 0; margin: 0 0 12px; }
+.ptb .pt-wa-head { justify-content: flex-start; }
+.ptb .pt-wa-head h2 { font-size: 15px; font-weight: 700; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-r-sm); padding: 8px 13px; }
+.ptb .pt-wa-list li { background: var(--ds-ground); }
+
+/* The search row (Ofir's #bar). */
+.ptb .pt-bar-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.ptb .pt-q { flex: 0 1 190px; max-width: 190px; min-height: 40px; border-radius: var(--ds-r-sm); }
+.ptb .pt-chips { gap: 6px; }
+.ptb .pt-tools .chip { min-height: 40px; border-radius: var(--ds-r-sm); border: 1px solid var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-ink); padding: 8px 12px; font-weight: 500; }
+.ptb .pt-tools .chip[aria-pressed="true"] { background: var(--ds-navy); color: var(--ds-on-navy); border-color: var(--ds-navy); }
+.ptb .pt-sel { min-height: 40px; border-radius: var(--ds-r-sm); min-width: 150px; width: auto; }
+#pt-sort { min-width: 190px; }
+.ptb .pt-full { margin-inline-start: auto; }
+.ptb .pt-new { display: inline-flex; gap: 6px; align-items: center; color: var(--ds-ink-2); font-size: 14px; }
+.ptb .pt-new-from { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.ptb .pt-count { display: none; }
+
+/* ── The big table (Ofir's .big): a sticky client column with a navy edge, the דגשים column, the domains
+   with a navy line between them, every step a full coloured cell. ── */
+.ptb .pt-wrap { border-radius: var(--ds-r-sm); border: 1px solid var(--ds-line); }
+.ptb .pt-wrap.is-fit { max-height: calc(100vh - 40px); }
+.ptb .pt-table th, .ptb .pt-table td { padding: 0; border-bottom: 1px solid var(--ds-line-strong); }
+.ptb .pt-table thead th { background: var(--ds-ground); color: var(--ds-ink); font-weight: 600; font-size: 13px; padding: 7px 5px; border-bottom: 1px solid var(--ds-line); line-height: 1.2; }
+.ptb .pt-table thead tr:first-child th { font-family: var(--ds-font-b); font-size: 14px; color: var(--ds-ink); font-weight: 700; }
+.ptb .pt-table .grp { border-inline-start: 2px solid var(--ds-navy); }
+.ptb .pt-table td + td:not(.grp), .ptb .pt-table thead tr + tr th:not(.grp) { border-inline-start: 1px solid var(--ds-line); }
+.ptb .pt-table:not(.pt-domain):not(.pt-quotes) tbody td { min-width: 92px; }
+.ptb .pt-client { min-width: 158px; max-width: 158px; width: 158px; padding: 6px 10px !important; border-inline-end: 2px solid var(--ds-navy); box-shadow: none; vertical-align: top; }
+.ptb thead .pt-client { vertical-align: middle; font-size: 14px; }
+.ptb .pt-cn { font-size: 15px; font-weight: 700; color: var(--ds-ink); line-height: 1.2; }
+.ptb .pt-cn:hover { color: var(--ds-hot-text); text-decoration: none; }
+.ptb .pt-tags { display: block; margin-top: 3px; }
+.ptb .pt-tag { display: table; border-radius: 4px; padding: 1px 7px; font-size: 12.5px; margin: 3px 0; background: var(--ds-soft); color: var(--ds-ink-2); }
+.ptb .pt-tag.is-year { background: var(--ds-soft); color: var(--ds-navy-text); }
+.ptb .pt-dates { font-size: 12px; color: var(--ds-muted); }
+.ptb .pt-dates span { display: block; }
+.ptb .pt-hl-h { min-width: 250px; text-align: right !important; }
+.ptb .pt-hl { min-width: 250px; max-width: 250px; padding: 6px 10px !important; font-size: 13.5px; line-height: 1.35; color: var(--ds-ink); vertical-align: top; }
+.ptb .pt-hl.is-empty { background: transparent; }
+
+.ptb .pt-table tbody .pt-cell { border-radius: 0; min-height: 72px; height: 100%; min-width: 0; width: 100%; padding: 4px 6px; font-size: 15px; font-weight: 600; background: transparent; color: var(--ds-muted); }
+.ptb .pt-table tbody td { height: 72px; }
+.ptb .pt-table tbody .pt-cell:hover { outline: 2px solid var(--ds-hot); outline-offset: -2px; }
+.ptb .pt-table tbody .pt-cell.is-ok { background: var(--ds-ok-soft); color: var(--ds-ok); }
+.ptb .pt-table tbody .pt-cell.is-part { background: var(--ds-amber-soft); color: var(--ds-amber); }
+.ptb .pt-table tbody .pt-cell.is-open { font-weight: 500; }
+.ptb .pt-table tbody .pt-cell.is-na { color: var(--ds-hatch); font-weight: 400; }
+.ptb .pt-table tbody .pt-cell.is-unk { border: 0; color: var(--ds-muted); font-size: 12.5px; font-weight: 400; }
+.ptb .pt-table tbody .pt-cell .pt-sub { font-size: 12px; font-weight: 400; }
+.ptb .pt-table tbody .pt-cnt { color: var(--ds-ink); font-weight: 500; }
+.ptb .pt-cnt-n b { font-family: var(--ds-font-b); font-size: 15px; font-weight: 700; }
+.ptb .pt-bar { height: 6px; border-radius: 3px; background: var(--ds-soft); }
+.ptb .pt-bar i { background: var(--ds-ok); }
+
+/* A domain's tab (Ofir's .ah and .area): the head, then the table. */
+.ptb .pt-ah { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.ptb .pt-ah h2 { font-family: var(--ds-font-h); font-size: 22px; font-weight: 400; margin: 0; color: var(--ds-ink); }
+.ptb .pt-ah-sub { margin: 3px 0 0; color: var(--ds-muted); }
+.ptb .pt-how { margin-top: 8px; font-size: 14px; }
+.ptb .pt-how summary { cursor: pointer; color: var(--ds-hot-text); font-weight: 500; }
+.ptb .pt-how ol { margin: 6px 0 0; padding-inline-start: 20px; max-width: 80ch; }
+.ptb .pt-how li { margin-bottom: 4px; }
+.ptb .pt-how-p { color: var(--ds-ink-2); }
+.ptb .pt-owners { display: grid; gap: 3px; min-width: min(300px, 88vw); }
+.ptb .pt-owners-l { color: var(--ds-muted); font-size: 14px; }
+.ptb .pt-owners-v { border: 1px solid var(--ds-line-strong); border-radius: var(--ds-r-sm); padding: 8px 10px; min-height: 40px; background: var(--ds-surface); }
+.ptb .pt-owners-go { font-size: 13px; color: var(--ds-navy-text); }
+.ptb .pt-domain thead th { font-size: 13px; min-width: 84px; }
+.ptb .pt-domain td { text-align: center; vertical-align: middle; }
+.ptb .pt-domain .pt-when { padding: 0 10px !important; font-size: 14px; }
+.ptb .pt-domain .pt-where { color: var(--ds-muted); }
+.ptb .pt-domain .pt-stepc { min-width: 110px; }
+.ptb .pt-domain .pt-cell { min-height: 46px; }
+.ptb .pt-domain tbody td { height: 46px; }
+.ptb .pt-domain .pt-hl { min-width: 160px; }
+
+.ptb .pt-legend { color: var(--ds-muted); font-size: 13px; }
+.ptb .pt-legend i { width: 24px; height: 22px; border-radius: 0; border: 1px solid var(--ds-line); }
+
+/* ── A phone (Ofir's @media 640): the band stays, the tabs scroll, the numbers one under the other. ── */
+@media (max-width: 700px) {
+  .ptb-head, .ptb-main { padding-inline: 12px; }
+  .ptb-row { align-items: center; gap: 10px; }
+  .ptb-title { font-size: 22px; }
+  .ptb-side { display: contents; }
+  .ptb-acts { gap: 6px; order: 3; flex-basis: 100%; }
+  .ptb-head .pt-world select, .ptb-head .pt-world-name { min-width: 96px; }
+  .ptb-btn { min-height: 40px; padding: 6px 10px; font-size: 13.5px; }
+  .ptb .pt-kp { flex-direction: column; align-items: stretch; gap: 10px; }
+  .ptb .pt-kp-i { max-width: none; }
+  .ptb .pt-kp-i b { font-size: 26px; min-width: 64px; }
+  .ptb .pt-make-btn { margin-inline-start: 0; align-self: flex-start; }
+  .ptb .pt-q { flex-basis: 100%; max-width: none; }
+  .ptb .pt-full { margin-inline-start: 0; }
+  .ptb input, .ptb select, .ptb textarea { font-size: 16px; }
+  .ptb .pt-owners { width: 100%; }
+}
+
+/* What used to wait on "המשימות שלי" (a task given to the person, a deal for a contract, an approval): one quiet
+   line of buttons, each opening its card under it. */
+.ptb-inbox-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ptb-inbox-bar[hidden], .ptb-fold[hidden] { display: none; }
+.ptb .ptb-inbox-b { min-height: 38px; border-radius: var(--ds-r-sm); border: 1px solid var(--ds-line-strong); background: var(--ds-surface); color: var(--ds-ink); padding: 7px 12px; font-weight: 500; }
+.ptb .ptb-inbox-b[aria-expanded="true"] { background: var(--ds-ground); border-color: var(--ds-navy); font-weight: 700; }
+.ptb-fold { margin-bottom: 14px; }
