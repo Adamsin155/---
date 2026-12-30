@@ -20,6 +20,11 @@ import { clientState } from '../app/protocol-logic.js';
 import { computeReminders } from '../app/reminder-engine.js';
 import { RULES } from '../app/reminder-rules.js';
 import { dateIL } from '../app/tz.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const TOK = 'Ab3_'.repeat(10) + 'xY-';
@@ -355,7 +360,7 @@ test('the two rules are declared once each, as data', () => {
 });
 
 // The accesses are Ofir's since 28.10.2026 (the owner; process 6 was Ilai's).
-test('the client filled the form: Irit hears quietly; Ofir\'s "קיבלת גישות" and his 30 office minutes start from the submission', () => {
+test('the client filled the form: Irit hears quietly; Ofir\'s "קיבלת גישות" and his 30 office minutes start from the submission', { skip: LATE_SKIP }, () => {
   const at = IL(2026, 10, 12, 10, 0); // Monday
   const filled = { ...link, submitted_at: at.toISOString(), summary: SUMMARY };
   // The submission marked 5's "access received" (and "in the vault"), as the database does.

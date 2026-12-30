@@ -24,6 +24,7 @@ import {
 import { PROTOCOL_HISTORY, itemSince } from '../app/protocol-versions.js';
 import { fastCases, ladderAt, ladderWords, reviewUrl, FAST_NOW_WORDS } from '../app/fast-ladder.js';
 import { SHOW_LATE } from '../app/late-off.js';
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
 import { lateItems, heldLate } from '../app/late-chain.js';
 import { daySummary } from '../app/day-summary.js';
 import { QA_KINDS, qaState, returnKey, fixedKey, returnNote, QA_MARK, describeOfficeMark } from '../app/office-marks.js';
@@ -196,7 +197,14 @@ test('the first 9 graphics, approved in time: one ring to Ofir, no lateness ring
   assert.equal(hhmm(proc(w, c, 'p07', IL(2026, 10, 6, 10, 8)).dueAt), '6.10 12:07');
 });
 
-test('the first 9 graphics, ignored: a ring at T0, lateness at 10 minutes, Lior at 15, then Ofir every 10 minutes, 3 times at most; nobody else, and no other ladder', () => {
+test('lateness hidden (app/late-off.js, 30.12.2026): the 9 graphics still ring Ofir at T0; no late ring, no Lior, no repeats', { skip: SHOW_LATE && 'lateness is shown' }, () => {
+  const { w, c } = afterMeeting();
+  mark(w, c, 'p07.made', IL(2026, 10, 6, 10, 0));
+  const rows = walk(w, IL(2026, 10, 6, 10, 0), IL(2026, 10, 6, 11, 0), []).filter((r) => r.rule === 'fast');
+  assert.deepEqual(rows.map((r) => `${r.at} ${r.step}@${r.person}:${r.level}`), ['6.10 10:00 now@ofir:ring']);
+});
+
+test('the first 9 graphics, ignored: a ring at T0, lateness at 10 minutes, Lior at 15, then Ofir every 10 minutes, 3 times at most; nobody else, and no other ladder', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   mark(w, c, 'p07.made', IL(2026, 10, 6, 10, 0));
   const log = [];
@@ -233,7 +241,7 @@ test('the first 9 graphics, ignored: a ring at T0, lateness at 10 minutes, Lior 
   assert.deepEqual(fastOf(due(w, IL(2026, 10, 7, 9, 25))), []);
 });
 
-test('the rest of the graphics (23) are on the same ladder; returned for fixes it stops, and Ilai\'s hand-over after the fix opens a fresh 10 minutes', () => {
+test('the rest of the graphics (23) are on the same ladder; returned for fixes it stops, and Ilai\'s hand-over after the fix opens a fresh 10 minutes', { skip: LATE_SKIP }, () => {
   const { w, c } = shot();
   closeDay(w, c, IL(2026, 10, 15, 17));
   for (const k of ['p22a.drive', 'p22a.load', 'p22a.assigned', 'p22a.irit']) mark(w, c, k, IL(2026, 10, 15, 17, 5));
@@ -316,7 +324,7 @@ test('the editor\'s assignment has no clock: no ladder, never late; the editing 
   assert.ok(due(w, IL(2026, 10, 15, 17, 50)).some((r) => r.rule === 'editing' && r.step === 'assigned' && r.person === 'anna'));
 });
 
-test('a T0 at 20:55: one ring that evening, nothing after 21:00, at night or on the weekend; the count goes on the next working morning', () => {
+test('a T0 at 20:55: one ring that evening, nothing after 21:00, at night or on the weekend; the count goes on the next working morning', { skip: LATE_SKIP }, () => {
   // The graphics: handed over on Monday 12.10 at 20:55.
   const g = afterMeeting();
   mark(g.w, g.c, 'p07.made', IL(2026, 10, 12, 20, 55));
@@ -338,7 +346,7 @@ test('a T0 at 20:55: one ring that evening, nothing after 21:00, at night or on 
 });
 
 // ── 4. Instead of the ladder of a late item ─────────────────────────────────
-test('it counts as Ofir\'s lateness from T0 + 10 (the "באיחור" tab and the owners\' 19:00 table), and no other ladder rings for it', () => {
+test('it counts as Ofir\'s lateness from T0 + 10 (the "באיחור" tab and the owners\' 19:00 table), and no other ladder rings for it', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   mark(w, c, 'p07.made', IL(2026, 10, 6, 10, 0));
   const b = shot(w);
@@ -365,7 +373,7 @@ test('it counts as Ofir\'s lateness from T0 + 10 (the "באיחור" tab and the
 });
 
 // ── 5. The sending hours, and Lior on a shoot day ───────────────────────────
-test('the general 19:00 end of the sending hours does not hold these rings; after 21:00 there is no step at all', () => {
+test('the general 19:00 end of the sending hours does not hold these rings; after 21:00 there is no step at all', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   mark(w, c, 'p07.made', IL(2026, 10, 15, 19, 30)); // after the sending hours of every other rule
   const at = (now) => planDelivery({ reminders: due(w, now).filter((r) => r.clientId === c.id), now, liorShoot: buildEnv({ ...w, now }).liorShoot });
@@ -386,7 +394,7 @@ test('the general 19:00 end of the sending hours does not hold these rings; afte
   assert.deepEqual(fastOf(due(e.w, IL(2027, 4, 21, 15, 0))), []);
 });
 
-test('Lior on a shoot day: "אופיר באיחור" goes to the owners at that moment; Lior hears after the shoot only if it is still open', () => {
+test('Lior on a shoot day: "אופיר באיחור" goes to the owners at that moment; Lior hears after the shoot only if it is still open', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   // Another client is being shot today (Tuesday 6.10), and Lior turned the quiet mode on: he is on the shoot.
   // (Until v12 Eli's "הגעתי" was enough; since Lior's shoot day left the protocol, only his own start is.)
@@ -481,7 +489,7 @@ test('a client activated out of landing with a check or an assignment already wa
 });
 
 // ── 7. The clients that were already there ──────────────────────────────────
-test('existing clients, case by case: what was sent or fully checked is not reopened; a check under way passes to Ofir with a fresh clock; the owners do not depend on the version', () => {
+test('existing clients, case by case: what was sent or fully checked is not reopened; a check under way passes to Ofir with a fresh clock; the owners do not depend on the version', { skip: LATE_SKIP }, () => {
   const at = IL(2026, 10, 11, 10, 0); // the migration runs on Sunday 11.10 at 10:00
   const now = IL(2026, 10, 11, 10, 1);
   const base = (name, v = 8) => { const { w, c } = afterMeeting(world(), { name, protocol_version: v }); return { w, c }; };

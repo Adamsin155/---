@@ -23,6 +23,8 @@ import { waPlan } from '../app/wa-logic.js';
 import { runTick } from '../supabase/functions/reminders/tick.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { EMPTY_DAY } from '../app/day-summary.js';
+// Lateness hidden (30.12.2026): an empty end-of-day summary is not sent (app/late-off.js).
+import { SHOW_LATE } from '../app/late-off.js';
 
 const IL = (y, m, d, h = 0, mi = 0, s = 0) => dateIL(y, m, d, h, mi, s);
 const MIN = 6e4;
@@ -292,7 +294,7 @@ test('it goes to the phone at 19:30 whatever went out before (there is no daily 
   // Its ring, once in the log, is in nobody's digest: the owners' end-of-day message has nothing to report.
   const rung = planDelivery({ reminders: ours(at18), now: IL(2026, 10, 6, 19, 0) }).map((r, i) => ({ ...r, id: i + 1, created_at: IL(2026, 10, 6, 19, 0).toISOString() }));
   const digests = planDigests({ env, log: rung, active: new Set(at18.map((r) => r.key)) });
-  assert.deepEqual(digests.map((d) => [d.person, d.lines]), [['owner', [EMPTY_DAY]]]);
+  assert.deepEqual(digests.map((d) => [d.person, d.lines]), SHOW_LATE ? [['owner', [EMPTY_DAY]]] : []);
   const morningEnv = buildEnv({ ...old, now: IL(2026, 10, 7, 8, 30) });
   const morning = planDigests({ env: morningEnv, log: rung, active: new Set() });
   assert.deepEqual(morning.filter((d) => d.key && d.person === 'nadia'), []);
@@ -400,7 +402,7 @@ test('a ring at 19:40 goes out by push; someone with no phone connected still ge
   const now = IL(2026, 10, 6, 19, 40);
   const stats = await runTick({ db: db.at(now), push, now });
   // (The second "no device" is the owners' end-of-day message, which goes out in this hour.)
-  assert.deepEqual([stats.pushed, stats.noDevice, stats.queued], [1, 2, 0]);
+  assert.deepEqual([stats.pushed, stats.noDevice, stats.queued], [1, SHOW_LATE ? 2 : 1, 0]);
   assert.equal(sent.length, 1);
   const rows = () => db.log.filter((r) => OURS.has(r.rule)).map((r) => [r.person, r.channel, r.status, r.reason]).sort();
   assert.deepEqual(rows(), [['eli', 'app', 'sent', 'no_device'], ['nadia', 'push', 'sent', null]]);

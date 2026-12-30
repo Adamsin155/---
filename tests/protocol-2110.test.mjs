@@ -15,6 +15,11 @@ import { mayWrite } from '../scripts/protocol-writers.mjs';
 import { importKeys } from '../app/client-open.js';
 import { inboxRows } from '../app/push-logic.js';
 import { dateIL, partsIL } from '../app/tz.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi, 0);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -51,7 +56,7 @@ function walk(w, from, to, log = []) {
   return rows;
 }
 
-test('1. "ממתין ללקוח" rings whoever marked it every hour inside the working hours, until the wait is cleared', () => {
+test('1. "ממתין ללקוח" rings whoever marked it every hour inside the working hours, until the wait is cleared', { skip: WAIT_SKIP }, () => {
   assert.equal(WAIT_NAG_EVERY, 60);
   assert.ok(RULES.some((r) => r.id === WAIT_NAG));
   const w = world();
@@ -81,7 +86,7 @@ test('1. "ממתין ללקוח" rings whoever marked it every hour inside the w
   assert.ok([...tue, ...wed, ...sun].every((r) => r.person === 'ilai'));
 });
 
-test('1. who: the employee who marked the wait; the owner\'s mark goes to the process\'s owners; landing and a missed slot are never rung', () => {
+test('1. who: the employee who marked the wait; the owner\'s mark goes to the process\'s owners; landing and a missed slot are never rung', { skip: WAIT_SKIP }, () => {
   const w = world();
   const a = afterMeeting(w, { name: 'אלפא' });
   mark(w, a, 'p07.wait', IL(2026, 10, 6, 10), waitNote('חומרים'), 'irit@x');

@@ -13,6 +13,11 @@ import { PROCESSES } from '../app/protocol.js';
 import { dateIL } from '../app/tz.js';
 import { pushPayload } from '../app/reminder-engine.js';
 import { encryptPayload, b64uEncode, MAX_PAYLOAD } from '../supabase/functions/reminders/webpush.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const KEY = 'B' + 'A'.repeat(86);
@@ -137,7 +142,7 @@ test('two overlapping ticks send a step once', async () => {
   assert.equal(db.log.filter((r) => r.key === 'deal:c1:deal:now@irit').length, 1);
 });
 
-test('first run on old data: nothing late is sent, it is recorded as stale', async () => {
+test('first run on old data: nothing late is sent, it is recorded as stale', { skip: LATE_SKIP }, async () => {
   const db = fakeDb({ clients: [deal(IL(2026, 9, 1, 10))], subs: [{ email: 'irit@x', endpoint: 'https://push.test/phone' }, { email: 'lior@x', endpoint: 'https://push.test/lior' }] });
   const { push, sent } = fakePush();
   const now = IL(2026, 10, 5, 10);
@@ -434,7 +439,7 @@ test('a burst in a tick: six rings for Irit in one minute are one push that list
   assert.deepEqual(sent.map((s) => s.payload.title), ['6 הודעות חדשות', '6 הודעות חדשות']);
 });
 
-test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own late item is one batch, sent once by overlapping ticks', async () => {
+test('lateness in a tick (since 5.11.2026): no note to the managers; Ofir own late item is one batch, sent once by overlapping ticks', { skip: LATE_SKIP }, async () => {
   // The characterization ended at 12:00: Ilai's graphics (7), Ofir's Highlights (8) and
   // Lior's part (10) are due two office hours later, and nobody did them.
   const c = { ...deal(IL(2026, 9, 1, 10), 'מאחר'), char_at: IL(2026, 10, 6, 10).toISOString() };

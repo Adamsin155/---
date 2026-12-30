@@ -34,6 +34,11 @@ import { PERSONS, OFFICE_PERSONS as FN_OFFICE } from '../supabase/functions/staf
 import { importKeys } from '../app/client-open.js';
 import { IMPORT_NOTE, CHAR_ENDED } from '../app/protocol-logic.js';
 import { dateIL } from '../app/tz.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const STAFF = ['irit', 'lior', 'ofir', 'ilai', 'shiel', 'nadia'].map((p) => ({ email: `${p}@x`, person: p })).concat([{ email: 'owner@x', person: null }]);
@@ -135,7 +140,7 @@ test('after his meeting the work goes on to Ofir: the access to check and the Hi
   assert.deepEqual(at.filter((r) => r.person === 'shiel'), []);
 });
 
-test('no digest, no table row: the morning digest and the owners\' 19:00 table leave him out', () => {
+test('no digest, no table row: the morning digest and the owners\' 19:00 table leave him out', { skip: LATE_SKIP }, () => {
   const w = world(shiels, IL(2026, 11, 2, 10)); // a week before: his meeting is long late
   const now = IL(2026, 11, 9, 8, 30);
   const env = buildEnv({ ...w, now, staff: STAFF.map((s) => s) });

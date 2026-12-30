@@ -29,6 +29,11 @@ import {
   verifySignature, verifyChallenge, timingSafeEqual, parseEvents, handleEvents,
 } from '../supabase/functions/whatsapp-webhook/webhook.js';
 import { dateIL } from '../app/tz.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const TASK = '0b6f3a52-6d8c-4a7e-9d0e-3f1c2b4a5d6e';
@@ -76,7 +81,7 @@ test('a variable is one clean line (no line breaks, tabs or runs of spaces), cli
   assert.equal(pagePath('prep.html?id=c1#requests'), 'prep.html?id=c1');
 });
 
-test('which template a reminder takes', () => {
+test('which template a reminder takes', { skip: LATE_SKIP }, () => {
   const t = (key, rule, extra = {}, task = null) => templateFor({ key, rule, person: 'irit', ...extra }, task);
   assert.equal(t('digest:morning:irit:2026-10-05', 'digest'), 'digest');
   assert.equal(templateFor({ key: 'digest:owner18:owner:2026-10-08', rule: 'digest', person: 'owner' }), 'owner_digest');

@@ -28,6 +28,11 @@ import { autoReasonOf, AUTO_DRIVE_NOTE } from '../app/auto-assign.js';
 import { editorLoad, suggestEditor, SUGGESTED_TAG, awaitingEditor } from '../app/qa-logic.js';
 import { fastCases } from '../app/fast-ladder.js';
 import { stationChange, stationChangeText, suggestFor, templatesByKey, messageText } from '../app/messages-logic.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -162,7 +167,7 @@ test('the deal signed: Stav hears quietly, "<עסק> חתם 🎉", once', () => 
 });
 
 // ── 4. Lateness ───────────────────────────
-test('the owners\' end of the day (19:00) replaced the 18:00 summary: everything late, by person, from the first hour; one message', () => {
+test('the owners\' end of the day (19:00) replaced the 18:00 summary: everything late, by person, from the first hour; one message', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'אלפא', char_at: IL(2026, 10, 5, 10).toISOString() });
   importTo(w, c, 'char');
@@ -310,7 +315,7 @@ test('the shoot day closed: no ring on the spot (Ofir hears at 12:00); once he a
 });
 
 // ── 7. Approved graphics: Ilai, 30 minutes ──
-test('graphics approved (the status page or Irit): Ilai rings at once with 30 office minutes; late, Ofir and Lior', () => {
+test('graphics approved (the status page or Irit): Ilai rings at once with 30 office minutes; late, Ofir and Lior', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'גרפיקה', char_at: IL(2026, 10, 5, 10).toISOString() });
   importTo(w, c, 'char');
@@ -374,7 +379,7 @@ test('the client moved to the next station: the ready text for Irit (quiet) and 
 });
 
 // ── The live run of 6.10.2026: "late" in the minute a handoff landed ──
-test('"מיד" gets 15 office minutes before it is late anywhere; Ofir and Lior hear 15 more after; the minute clocks are as they were', () => {
+test('"מיד" gets 15 office minutes before it is late anywhere; Ofir and Lior hear 15 more after; the minute clocks are as they were', { skip: LATE_SKIP }, () => {
   assert.deepEqual([IMMEDIATE_MINUTES, LATE_GRACE_MINUTES], [15, 15]);
   // Exactly the processes whose deadline is the event that starts them.
   // (5 starts with the meeting and is due at its end: it has the meeting's two hours, not zero.)
@@ -449,7 +454,7 @@ test('the shoot day closed and the editor assigned by Ofir: 22א is whole; while
 
 // Found live (6.10.2026): lists, clocks, the Thursday summary and reminder titles named
 // a client by the contact only; two clients with the same contact could not be told apart.
-test('a client is named by the business first, then the contact: in reminder titles, the summaries and the WhatsApp variables', () => {
+test('a client is named by the business first, then the contact: in reminder titles, the summaries and the WhatsApp variables', { skip: LATE_SKIP }, () => {
   assert.equal(clientLabel({ name: 'דנה', business: 'קפה דנה' }), 'קפה דנה · דנה');
   assert.equal(clientLabel({ name: 'דנה', business: null }), 'דנה');
   assert.equal(clientLabel({ name: 'קפה דנה', business: ' קפה דנה ' }), 'קפה דנה');

@@ -18,6 +18,11 @@ import { RULES, LATE_BATCH_MINUTES, SEND_HOURS, BURST_MAX } from '../app/reminde
 import { importKeys } from '../app/client-open.js';
 import { IMPORT_NOTE } from '../app/protocol-logic.js';
 import { dateIL } from '../app/tz.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const STAFF = [
@@ -435,7 +440,7 @@ test('Lior\'s lists at 12:00 and 16:00 carry his queued escalations; none while 
   assert.deepEqual(at16.map((x) => x.kind), ['list']);
 });
 
-test('the owner: the end-of-day message at 19:00 (the day\'s numbers, then the board), the weekly report on Thursday, the week ahead on Sunday 08:30', () => {
+test('the owner: the end-of-day message at 19:00 (the day\'s numbers, then the board), the weekly report on Thursday, the week ahead on Sunday 08:30', { skip: LATE_SKIP }, () => {
   const board = row({ person: 'owner', level: 'board', channel: 'app', status: 'sent', rule: 'weekly', key: 'b1', client_id: 'c1', created_at: IL(2026, 10, 8, 18).toISOString(), title: 'שיחה שבועית הוחמצה: אלפא' });
   const rings = [row({ person: 'irit', sent_at: IL(2026, 10, 6, 10).toISOString() }), row({ person: 'irit', sent_at: IL(2026, 10, 7, 10).toISOString() })];
   const thu = planDigests({ env: envAt(IL(2026, 10, 8, 19), office()), log: [board, ...rings], active: new Set(['b1']) });
@@ -555,7 +560,7 @@ test('erev chag: the office closes at 13:00, and so do the rings and Lior\'s 16:
   assert.equal(planDigests({ env: envAt(IL(2027, 4, 20, 16), office()), log, active: new Set(['l1']) })[0].key, 'digest:list16:lior:2027-04-20');
 });
 
-test('the weekly report comes on the last business day of the week when Thursday is a holiday', () => {
+test('the weekly report comes on the last business day of the week when Thursday is a holiday', { skip: LATE_SKIP }, () => {
   // Thursday 22.4.2027 is Pesach: the report is in Wednesday's end-of-day message (erev chag: at 13:00).
   const wed = planDigests({ env: envAt(IL(2027, 4, 21, 13), office()), log: [], active: new Set() }).find((d) => d.person === 'owner');
   assert.equal(wed.title, 'סיכום היום ודוח שבועי');

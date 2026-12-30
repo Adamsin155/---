@@ -18,6 +18,11 @@ import { dayText } from '../app/messages-logic.js';
 import { renewalDay } from '../app/protocol-logic.js';
 import { importKeys } from '../app/client-open.js';
 import { IMPORT_NOTE, clientState } from '../app/protocol-logic.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const marks = (obj) => Object.fromEntries(Object.entries(obj).map(([k, at]) => [k, { s: 'done', at: at ? at.toISOString() : null }]));
@@ -173,7 +178,7 @@ test('rules: both are in the matrix, with their own ids', () => {
   assert.ok(RULES.some((r) => r.id === 'clientFix') && RULES.some((r) => r.id === 'clientScore'));
 });
 
-test('a fix request rings whoever fixes and Irit, once; the ordinary task rule leaves it alone; late: Lior\'s list and the ladder of a late item', () => {
+test('a fix request rings whoever fixes and Irit, once; the ordinary task rule leaves it alone; late: Lior\'s list and the ladder of a late item', { skip: LATE_SKIP }, () => {
   const w = world();
   w.tasks.push(task({ source: 'client_fix', title: 'תיקון לבקשת הלקוח: 9 הגרפיקות הראשונות · סבב 1', brief: { item: 'graphics9', item_key: 'p07.approved', problem: 'הלוגו קטן מדי', round: 1 } }));
   const now = IL(2026, 10, 13, 10, 1);
@@ -224,7 +229,7 @@ test('the videos\' notes with no editor on that shoot: Ofir\'s task rings him (c
   assert.deepEqual(of(computeReminders({ ...w, now: IL(2026, 10, 13, 10, 1) }), 'clientFix'), ['irit@irit:ring']);
 });
 
-test('a low score: Lior rings once to call; 2 or less rings the owner too; not called a day after the due day: the owner\'s screen', () => {
+test('a low score: Lior rings once to call; 2 or less rings the owner too; not called a day after the due day: the owner\'s screen', { skip: LATE_SKIP }, () => {
   const w = world();
   w.tasks.push(task({ id: 't3', owner: 'lior', source: 'survey', title: 'להתקשר ללקוח: ציון 3 מתוך 5', due_on: '2026-10-14', brief: { kind: 'shoot', score: 3, owner_alert: false } }));
   w.tasks.push(task({ id: 't2', owner: 'lior', source: 'survey', title: 'להתקשר ללקוח: ציון 2 מתוך 5', due_on: '2026-10-14', brief: { kind: 'delivery', score: 2, owner_alert: true } }));

@@ -9,6 +9,11 @@ import {
 } from '../app/protocol-logic.js';
 import { dayKeyIL as day, weekdayIL } from '../app/tz.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -215,7 +220,7 @@ test('a finished characterization moves the parallel deadlines to its real end',
   assert.equal(p7.ready, true);
 });
 
-test('status: overdue only for unfinished work past its due date', () => {
+test('status: overdue only for unfinished work past its due date', { skip: LATE_SKIP }, () => {
   const c = { ...base };
   const late = clientState(c, {}, at('2026-10-01T10:00:00+03:00'));
   assert.equal(late.states.find((x) => x.proc.id === 'p01').status, 'overdue');
@@ -249,7 +254,7 @@ test('open items per person follow owners and readiness', () => {
   assert.ok(!openItemsFor('ofir', c, {}, s, now).some((x) => x.item.key === 'p04.address'));
 });
 
-test('renewal talk opens at the 60-day mark and is late 14 days after it (protocol v10)', () => {
+test('renewal talk opens at the 60-day mark and is late 14 days after it (protocol v10)', { skip: LATE_SKIP }, () => {
   const c = { ...base, contract_end: '2026-12-31' };
   const p34 = (now) => clientState(c, {}, at(now)).states.find((x) => x.proc.id === 'p34');
   // 60 days before the end is Sunday 1.11; until v10 that same evening was the deadline.
@@ -310,7 +315,7 @@ test('an extra shoot round repeats the shoot processes with their own keys and d
   assert.equal(s2.states.find((x) => x.proc.id === 'r2-p12').resolved, 1);
 });
 
-test('waiting on the client is shown apart from our own delays', () => {
+test('waiting on the client is shown apart from our own delays', { skip: LATE_SKIP }, () => {
   const c = { ...base, id: 'c' };
   const p1 = applicableProcesses(c).find((p) => p.id === 'p01');
   const checks = { [WAIT(p1)]: { state: 'done', note: 'הלקוח לא חתם עדיין', at: '2026-10-01T09:10:00+03:00' } };
@@ -394,7 +399,7 @@ test('bulk marking never marks a confirmation by the client or others', async ()
   assert.ok(!bulkEligible(p13, 'lior', c, {}, now).some((i) => i.key === 'p13.approved'));
 });
 
-test('process 6 starts when access arrives, not when all brand materials are in', () => {
+test('process 6 starts when access arrives, not when all brand materials are in', { skip: LATE_SKIP }, () => {
   const c = { ...base };
   const checks = { 'p05.access': { state: 'done', at: '2026-10-20T11:00:00+03:00' } };
   const s = clientState(c, checks, at('2026-10-27T10:00:00+02:00'));

@@ -16,6 +16,11 @@ import {
   partsIL, dateIL, dayKeyIL, addDaysIL, weekdayIL, startOfDayIL, daysBetweenIL, inputValueIL, fromInputIL,
 } from '../app/tz.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -125,7 +130,7 @@ test('erev chag: a business day until 13:00; Chol HaMoed is a normal day', () =>
   assert.equal(iso(addWorkingMinutes(at('2026-05-21T11:30:00+03:00'), 120)), iso(at('2026-05-24T09:30:00+03:00')));
 });
 
-test('waiting on the client stops the clock and moves the deadline on', () => {
+test('waiting on the client stops the clock and moves the deadline on', { skip: LATE_SKIP }, () => {
   const c = { ...base, id: 'w' }; // deal Thursday 1.10.2026 09:00: process 1 (the contract, 10 minutes) is due at 09:10
   const p1 = applicableProcesses(c).find((p) => p.id === 'p01');
   // Office minutes of a wait: the night and the weekend do not count.
@@ -164,7 +169,7 @@ test('waiting on the client stops the clock and moves the deadline on', () => {
   assert.deepEqual(readWaited(null), { min: 0, ext: 0 });
 });
 
-test('a wait that began before the deadline stops the clock; one after it gives nothing back', () => {
+test('a wait that began before the deadline stops the clock; one after it gives nothing back', { skip: LATE_SKIP }, () => {
   const c = { ...base, id: 'w' }; // process 1 is due Thursday 1.10.2026 09:10
   const p1 = applicableProcesses(c).find((p) => p.id === 'p01');
   const wait = (since) => ({ [WAIT(p1)]: { state: 'done', note: waitNote('לא עונה', null), at: since } });

@@ -14,6 +14,11 @@ import { IMPORT_NOTE } from '../app/protocol-logic.js';
 import { dateIL, partsIL, endOfDayIL } from '../app/tz.js';
 import { returnNote, returnKey, fixedKey, fixedItemKey } from '../app/office-marks.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -527,7 +532,7 @@ test('a report sent to Lior or to Ofir rings that person; nobody gets a 3-hour "
 });
 
 
-test('QA return (the office\'s rule, one per event): the editor at once on their page; the QA clock stops; fixed starts a new one; the owner from round 2', () => {
+test('QA return (the office\'s rule, one per event): the editor at once on their page; the QA clock stops; fixed starts a new one; the owner from round 2', { skip: LATE_SKIP }, () => {
   const w = world();
   w.cs['p22a.assigned'] = done(IL(2026, 10, 18, 10));
   w.cs['p24.notify'] = done(IL(2026, 10, 20, 11));
@@ -557,7 +562,7 @@ test('QA return (the office\'s rule, one per event): the editor at once on their
   one(due(w, IL(2026, 10, 20, 15)), 'qa', 'now');
 });
 
-test('client notes ring the editor; the final versions (p27.final) reach Ilai quietly, once; Lior\'s list at the end of that business day', () => {
+test('client notes ring the editor; the final versions (p27.final) reach Ilai quietly, once; Lior\'s list at the end of that business day', { skip: LATE_SKIP }, () => {
   const w = world();
   w.cs['p22a.assigned'] = done(IL(2026, 10, 18, 10));
   w.cs['p25.approved'] = done(IL(2026, 10, 20, 12));

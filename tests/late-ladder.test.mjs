@@ -23,6 +23,11 @@ import { isOwnerView } from '../app/team-rules.js';
 import { runTick } from '../supabase/functions/reminders/tick.js';
 import { dateIL, partsIL } from '../app/tz.js';
 import { clocksFor, fixAnswered } from '../app/clocks.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const hhmm = (d) => { const p = partsIL(d); return `${p.day}.${p.month} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`; };
@@ -68,7 +73,7 @@ function onlyGraphicsLate(o = {}) {
 }
 
 // ── 1. Who holds, who waits ─────────────────────────────────────────────────
-test('who holds a late item and who waits for it come from the protocol: its items, its hand-offs and the clocks that start from it', () => {
+test('who holds a late item and who waits for it come from the protocol: its items, its hand-offs and the clocks that start from it', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   const now = IL(2026, 10, 5, 15);
   const by = (num) => lateOf(w, now).find((x) => x.num === num);
@@ -123,7 +128,7 @@ test('who holds a late item and who waits for it come from the protocol: its ite
   assert.ok(CLIENT_TURN.has('p07.approved') && CLIENT_TURN.has('p27.approved') && CLIENT_TURN.has('p13.approved'));
 });
 
-test('the editing: the editor holds 22 and 24, and Ofir (quality control) waits for the hand-over', () => {
+test('the editing: the editor holds 22 and 24, and Ofir (quality control) waits for the hand-over', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { editor: 'nadia', shoot_at: IL(2026, 10, 15, 11).toISOString() });
   importTo(w, c, 'post');
@@ -139,7 +144,7 @@ test('the editing: the editor holds 22 and 24, and Ofir (quality control) waits 
 });
 
 // ── 2. The ladder ───────────────────────────────────────────────────────────
-test('the ladder of a late item: "באיחור" when the deadline passes, the one who waits told once, 09:00 and 14:00 every working day, the managers after one business day, the owners after two', () => {
+test('the ladder of a late item: "באיחור" when the deadline passes, the one who waits told once, 09:00 and 14:00 every working day, the managers after one business day, the owners after two', { skip: LATE_SKIP }, () => {
   const { w, c } = onlyGraphicsLate();
   const log = [];
   const at = (now) => { const got = due(w, now, log); log.push(...got.map((r) => ({ key: r.key }))); return got; };
@@ -192,7 +197,7 @@ test('the ladder of a late item: "באיחור" when the deadline passes, the on
   for (const id of ['lateOwn', 'lateNag']) assert.ok(RULES.some((r) => r.id === id), id);
 });
 
-test('an ordinary task (a decision\'s task too) that stays open past its due day follows the same ladder; whoever opened it is the one who waits', () => {
+test('an ordinary task (a decision\'s task too) that stays open past its due day follows the same ladder; whoever opened it is the one who waits', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'מאפייה' });
   importTo(w, c, 'ongoing');
@@ -275,7 +280,7 @@ const fiveLateEach = (dueOn) => {
   return w;
 };
 
-test('several things that became late at the same moment are ONE ring with the list, not one per item', async () => {
+test('several things that became late at the same moment are ONE ring with the list, not one per item', { skip: LATE_SKIP }, async () => {
   const w = fiveLateEach('2026-10-05'); // due Monday: late from Tuesday 09:15
   const db = fakeDb(w);
   const { push, sent } = phones();
@@ -297,7 +302,7 @@ test('several things that became late at the same moment are ONE ring with the l
   assert.equal(LATE_BATCH_MINUTES, 30);
 });
 
-test('the volume of a day: with 5 late items each, a person gets the two daily reminders and one "became late" ring, never a message per item', async () => {
+test('the volume of a day: with 5 late items each, a person gets the two daily reminders and one "became late" ring, never a message per item', { skip: LATE_SKIP }, async () => {
   // Day 1 (Tuesday 6.10): the day they become late. Day 2: a full day of lateness. Day 3: the owners' day.
   const w = fiveLateEach('2026-10-05');
   const db = fakeDb(w);
@@ -332,7 +337,7 @@ test('the volume of a day: with 5 late items each, a person gets the two daily r
   assert.equal(d2.find((s) => s.to === 'irit' && s.at.endsWith('09:00')).body.split('\n').length, 6);
 });
 
-test('a deploy on old data: what has been late for days sends no "became late" ring and no manager ring; each late person gets the one grouped reminder', async () => {
+test('a deploy on old data: what has been late for days sends no "became late" ring and no manager ring; each late person gets the one grouped reminder', { skip: LATE_SKIP }, async () => {
   const w = fiveLateEach('2026-09-24'); // late for more than a week
   const db = fakeDb(w);
   const { push, sent } = phones();
@@ -345,7 +350,7 @@ test('a deploy on old data: what has been late for days sends no "became late" r
 });
 
 // ── 4. What is left out ─────────────────────────────────────────────────────
-test('not for a client in landing, not while "ממתין ללקוח" or a pause, not on the weekend; erev chag has the 09:00 only; a snooze holds it', () => {
+test('not for a client in landing, not while "ממתין ללקוח" or a pause, not on the weekend; erev chag has the 09:00 only; a snooze holds it', { skip: LATE_SKIP }, () => {
   const ladder = (w, now) => due(w, now).filter((r) => r.rule === 'lateOwn' || r.rule === 'lateNag').map((r) => `${r.rule}.${r.step}@${r.person}`);
   const tue = IL(2026, 10, 6, 14, 0);
   const base = onlyGraphicsLate();
@@ -385,7 +390,7 @@ test('not for a client in landing, not while "ממתין ללקוח" or a pause,
   assert.deepEqual([held.status, held.reason], ['queued', 'shoot_mode']);
 });
 
-test('the client\'s fixes (27) are not the editor\'s before the client answered, even when the videos were never marked sent (Nirel, 8.11.2026)', () => {
+test('the client\'s fixes (27) are not the editor\'s before the client answered, even when the videos were never marked sent (Nirel, 8.11.2026)', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'מוסך', editor: 'nirel', shoot_type: 'natali', shoot_at: IL(2026, 10, 8, 11).toISOString() });
   importTo(w, c, 'ongoing');
@@ -402,7 +407,7 @@ test('the client\'s fixes (27) are not the editor\'s before the client answered,
   assert.ok(lateOf(w, now).find((x) => x.num === '27').holders.includes('nirel'));
 });
 
-test('the client\'s turn: work that was sent and waits for the client is nobody\'s lateness, also when it is only inherited (report 4.7); a fix request makes it work again', () => {
+test('the client\'s turn: work that was sent and waits for the client is nobody\'s lateness, also when it is only inherited (report 4.7); a fix request makes it work again', { skip: LATE_SKIP }, () => {
   const w = world();
   const c = client(w, { name: 'דקל', editor: 'nadia', shoot_at: IL(2026, 10, 8, 11).toISOString() });
   importTo(w, c, 'ongoing');
@@ -458,7 +463,7 @@ test('the client\'s turn: work that was sent and waits for the client is nobody\
   assert.equal(fixTaskOf(w.tasks, c.id, 'p27.approved'), null);
 });
 
-test('a process whose own ladder rings at its deadline gets no second "באיחור" then, and joins the reminders from the next day; process 3 with no date keeps its own daily ring', () => {
+test('a process whose own ladder rings at its deadline gets no second "באיחור" then, and joins the reminders from the next day; process 3 with no date keeps its own daily ring', { skip: LATE_SKIP }, () => {
   // A new deal on Monday 09:00 with nothing done: the deal's ladder rings Irit at 5, 10 and 30 minutes.
   const w = world();
   const c = client(w, { name: 'פיצה', deal_at: IL(2026, 10, 5, 9).toISOString() });
@@ -476,7 +481,7 @@ test('a process whose own ladder rings at its deadline gets no second "באיח�
 });
 
 // ── 6. The owners' end of the day ───────────────────────────────────────────
-test('the 19:00 table: a row per employee with what is late, what was for today and the longest lateness; the totals; the items worst first', () => {
+test('the 19:00 table: a row per employee with what is late, what was for today and the longest lateness; the totals; the items worst first', { skip: LATE_SKIP }, () => {
   const { w, c } = afterMeeting();
   w.tasks.push({ id: 't1', client_id: c.id, title: 'לשלוח חשבונית', owner: 'irit', due_on: '2026-10-01', created_at: IL(2026, 9, 30, 10).toISOString() });
   w.tasks.push({ id: 't2', client_id: c.id, title: 'להתקשר ללקוח', owner: 'irit', due_on: '2026-10-06', created_at: IL(2026, 10, 5, 10).toISOString() });
@@ -509,7 +514,7 @@ test('the 19:00 table: a row per employee with what is late, what was for today 
   assert.equal(lateWords(IL(2026, 10, 6, 9), IL(2026, 10, 6, 12)), '3 שעות');
 });
 
-test('the 19:00 message: every working day at the end of the sending window, to both owners, also on a day with nothing late; not on the weekend; erev chag at 13:00', async () => {
+test('the 19:00 message: every working day at the end of the sending window, to both owners, also on a day with nothing late; not on the weekend; erev chag at 13:00', { skip: LATE_SKIP }, async () => {
   assert.deepEqual([EOD.at, EOD.erevAt, EOD.url, DIGESTS.owner], ['19:00', '13:00', 'owner.html#eod', '19:00']);
   assert.deepEqual([ownerDigestAt(IL(2026, 10, 6, 12)), ownerDigestAt(IL(2027, 4, 21, 12))], ['19:00', '13:00']);
   const w = world();

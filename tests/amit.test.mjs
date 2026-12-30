@@ -39,6 +39,11 @@ import { OFFICE as METRICOOL_OFFICE, mayCall } from '../supabase/functions/metri
 import { importKeys } from '../app/client-open.js';
 import { dateIL } from '../app/tz.js';
 import { feedEvents } from '../app/calendar-feed.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 
 const IL = (y, m, d, h = 0, mi = 0) => dateIL(y, m, d, h, mi);
 const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -159,7 +164,7 @@ test('her work list: 4 and then 6 of her client; never 6 of Ofir\'s or Shiel\'s'
   assert.ok(open('ofir', shiels, after, t).includes('p06'));
 });
 
-test('17.11.2026: Ofir\'s client: she sees it and either marks; the reminders and the lateness stay Ofir\'s', () => {
+test('17.11.2026: Ofir\'s client: she sees it and either marks; the reminders and the lateness stay Ofir\'s', { skip: LATE_SKIP }, () => {
   // The owner: "the same permission as Ofir in the characterization" (docs/ops.md, section 139).
   assert.deepEqual(CHAR_PAIR, ['ofir', 'amit']);
   const late = world(ofirs, IL(2026, 11, 9, 10)); // a week before: the meeting is long late
@@ -244,7 +249,7 @@ test('after her meeting she is rung: the logins to check and the Highlights\' cl
   assert.ok(late.some((r) => r.rule === 'char' && r.step === 'irit' && r.person === 'irit'));
 });
 
-test('the morning digest and the owners\' 19:00 table have her', () => {
+test('the morning digest and the owners\' 19:00 table have her', { skip: LATE_SKIP }, () => {
   const w = world(amits, IL(2026, 11, 9, 10)); // a week before: her meeting is long late
   const now = IL(2026, 11, 16, 8, 30);
   const env = buildEnv({ ...w, now });

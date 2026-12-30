@@ -28,6 +28,11 @@ import { contractSummary, renewalWindow } from '../app/contract-summary.js';
 import { monthRange, contractEndKey, calendarMonths, generatePlan } from '../app/gantt-logic.js';
 import { dayKeyIL, partsIL } from '../app/tz.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -42,7 +47,7 @@ const base = (over = {}) => ({
 const imported = (station, at = IMPORTED) => Object.fromEntries(importKeys(station).map((k) => [k, { state: 'done', note: IMPORT_NOTE, at, by_email: '' }]));
 const TEAM = Object.keys(PEOPLE).filter((p) => p !== 'editor' && !PEOPLE[p].sales);
 
-test('before landing existed, an imported client was weeks late on the day it arrived', () => {
+test('before landing existed, an imported client was weeks late on the day it arrived', { skip: LATE_SKIP }, () => {
   const c = base();
   const s = clientState(c, imported('shoot'), NOW);
   // (Lior's shoot day left the protocol in v12; Eli's 19ב has no time limit since 27.12: Ilai's graphics are what is late.)
@@ -233,7 +238,7 @@ test('correcting the station marks what is before it as imported, and takes back
   assert.equal(stationPlan(c, checks, 'nowhere'), null);
 });
 
-test('activation: what stayed open is counted from landed_at, and nothing is born late', () => {
+test('activation: what stayed open is counted from landed_at, and nothing is born late', { skip: LATE_SKIP }, () => {
   const landed = '2026-10-20T08:00:00Z';
   const c = base({ landing: false, landed_at: landed, landing_slot: 0 });
   // Lior said the shoot day was done; editing is really still open.
@@ -264,7 +269,7 @@ test('activation: what stayed open is counted from landed_at, and nothing is bor
   assert.equal(clientHealth(c, at, { checks, now: new Date(landed), messages: [], statusNotes: [], tasks: [] }).reasons.filter((r) => ['quiet', 'stuck', 'no-contact', 'late'].includes(r.code)).length, 0);
 });
 
-test('activation never moves the contract: its end, the package year, the renewal and the Gantt read the real dates', () => {
+test('activation never moves the contract: its end, the package year, the renewal and the Gantt read the real dates', { skip: LATE_SKIP }, () => {
   const plain = base();
   const active = base({ landing: false, landed_at: '2026-10-20T08:00:00Z', landed_by: 'owner@x', landing_slot: 3 });
   const quiet = base({ landing: true });
@@ -327,7 +332,7 @@ test('spreading: forty first weekly calls fall four a day over ten working days,
   assert.deepEqual(openMonthItems(null, clients[0], s, checks, {}, new Date(landed)).filter((i) => i.status === 'overdue'), []);
 });
 
-test('a client signed today is untouched by any of this', () => {
+test('a client signed today is untouched by any of this', { skip: LATE_SKIP }, () => {
   const now = new Date('2026-10-20T08:00:00Z');
   const fresh = base({ deal_at: '2026-10-20T07:30:00Z', char_at: null, shoot_at: null, created_at: '2026-10-20T07:30:00Z', quote_id: 'q1' });
   const withCols = { ...fresh, landing: false, landed_at: null, landed_by: null, landing_slot: null };

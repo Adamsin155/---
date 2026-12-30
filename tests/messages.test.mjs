@@ -14,6 +14,11 @@ import {
   materialsOf, thursdayVars, protocolCheckOf,
 } from '../app/messages-logic.js';
 import { ELI_SIMPLE } from '../app/protocol.js';
+import { SHOW_LATE, WAITING_RING } from '../app/late-off.js';
+// Lateness hidden until the business-day rules (the owner, 30.12.2026; app/late-off.js): the tests of
+// lateness itself (and of the hourly "ממתין ללקוח" ring) wait for the switch to be on again.
+const LATE_SKIP = !SHOW_LATE && 'lateness hidden (app/late-off.js)';
+const WAIT_SKIP = !WAITING_RING && 'the hourly "ממתין ללקוח" ring is off (app/late-off.js)';
 // v15: Eli's day (19ב) is only for shoot days from ELI_SIMPLE.from on; these days are in October 2026.
 ELI_SIMPLE.from = '2026-01-01T00:00:00Z';
 
@@ -209,7 +214,7 @@ test('Thursday: the update in three lines from the system\'s data replaces the d
   assert.equal(o['הלאה'], 'השיחה השבועית והמשך התכנים לפי הגאנט');
 });
 
-test('a notice of delay: on the promised date, or a business day before it when the office is behind; never after it', () => {
+test('a notice of delay: on the promised date, or a business day before it when the office is behind; never after it', { skip: LATE_SKIP }, () => {
   // Shot on Tuesday 6.10 and handed to the editor on Wednesday 7.10: the videos
   // are promised closed by Tuesday 13.10 (ה8); editing is due Monday 12.10.
   // (A client from before protocol v11: its editing has 3 business days.)
