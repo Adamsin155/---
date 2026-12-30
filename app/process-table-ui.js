@@ -320,11 +320,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         class: 'input pt-q', id: 'pt-q', type: 'search', placeholder: 'חיפוש לקוח', 'aria-label': 'חיפוש לקוח', autocomplete: 'off', value: q,
         oninput: (e) => { q = e.target.value; drawBody(); },
       }),
-      h('div', { class: 'pt-chips' },
-        // One person's table: only "הכול" and "באיחור" (a simple screen).
-        ...(world ? FILTERS.filter((f) => f.key === 'all' || f.key === 'late') : FILTERS).map(chip),
-        world ? null : h('button', { type: 'button', class: `chip pt-more${moreOn ? ' is-on' : ''}`, id: 'pt-more', 'aria-expanded': String(moreOpen), onclick: () => { moreOpen = !moreOpen; render(); } }, 'עוד סינונים ▾'),
-        tab === 'table' ? h('button', { type: 'button', class: 'chip', id: 'pt-compact', 'aria-pressed': String(compact), onclick: () => { compact = !compact; render(); } }, 'תצוגה מקוצרת') : null),
+      chipsRow(chip, moreOn),
       moreOpen && !world ? h('div', { class: 'pt-chips pt-more-list', 'data-k': 'more' }, ...MORE_FILTERS.map(chip)) : null,
       h('div', { class: 'pt-new', 'data-k': 'new' },
         h('label', { class: 'pt-switch' }, h('input', {
@@ -335,6 +331,17 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
           class: 'input', type: 'date', id: 'pt-new-from', value: newFrom,
           onchange: (e) => { if (!e.target.value) return; newFrom = e.target.value; store.set(NEW_KEY, newFrom); store.set(`${NEW_KEY}:last`, newFrom); render(); },
         })) : null));
+  }
+  // The filter chips. One person's table: only "הכול" and "באיחור" (a simple screen); a lone "הכול"
+  // (no lateness, docs/ops.md, section 162ב) filters nothing, so it is not shown, nor an empty row.
+  function chipsRow(chip, moreOn) {
+    const fs = world ? FILTERS.filter((f) => f.key === 'all' || f.key === 'late') : FILTERS;
+    const kids = [
+      ...(fs.length > 1 ? fs.map(chip) : []),
+      world ? null : h('button', { type: 'button', class: `chip pt-more${moreOn ? ' is-on' : ''}`, id: 'pt-more', 'aria-expanded': String(moreOpen), onclick: () => { moreOpen = !moreOpen; render(); } }, 'עוד סינונים ▾'),
+      tab === 'table' ? h('button', { type: 'button', class: 'chip', id: 'pt-compact', 'aria-pressed': String(compact), onclick: () => { compact = !compact; render(); } }, 'תצוגה מקוצרת') : null,
+    ].filter(Boolean);
+    return kids.length ? h('div', { class: 'pt-chips', 'data-k': 'chips' }, ...kids) : null;
   }
   // Typing in the search redraws only the rows (the field keeps its focus and its caret).
   function drawBody() {

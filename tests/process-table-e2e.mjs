@@ -275,7 +275,12 @@ for (const size of SIZES) {
       assert.equal(await page.locator('#tab-process').isVisible(), true);
       assert.equal(await page.locator('#ow-title').textContent(), 'טבלת ניהול');
       const stats = await page.locator('.pt-stat span').allTextContents();
-      assert.deepEqual(stats, ['לקוחות פעילים', 'באיחור לפי ימי עבודה', 'תקועים, מחכים ללקוח', 'חסרים סרטונים החודש']);
+      // No lateness in the new system (docs/ops.md, section 162ב): two plain tiles, no "באיחור" anywhere, nothing pink.
+      assert.deepEqual(stats, ['לקוחות פעילים', 'חסרים סרטונים החודש']);
+      assert.equal(await page.locator('.pt-stat.is-hot').count(), 0);
+      assert.equal(await page.locator('#pt-f-late').count(), 0);
+      assert.doesNotMatch(await page.locator('#view-process').textContent(), /באיחור/);
+      assert.equal(await page.locator('#view-process .is-late').count(), 0);
       const tabs = await page.locator('.pt-tab').allTextContents();
       assert.ok(tabs[0].startsWith('טבלת ניהול'));
       assert.ok(tabs.some((t) => t.startsWith('10. תלונות לקוח')), tabs.join('|'));
@@ -369,9 +374,10 @@ for (const size of SIZES) {
     });
     await step(`${size.name}: the filters`, async () => {
       const all = await page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr').count();
-      await page.click('#pt-f-late');
-      const late = await page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr').count();
-      assert.ok(late <= all);
+      assert.equal(await page.locator('#pt-f-late').count(), 0, 'no "באיחור" filter');
+      await page.click('#pt-f-noShoot');
+      const some = await page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr').count();
+      assert.ok(some <= all);
       await page.click('#pt-more');
       await page.click('#pt-f-half');
       await page.click('#pt-f-all');
@@ -387,13 +393,13 @@ for (const size of SIZES) {
       await page.waitForFunction(() => !document.querySelector('dialog.pt-dlg').open);
       assert.ok(db.client_complaints.some((c) => c.id === 'cr-1' && c.status === 'check'));
     });
-    await step(`${size.name}: quotes sent, no amounts, pink after 7 days`, async () => {
+    await step(`${size.name}: quotes sent, no amounts, no pink (no lateness)`, async () => {
       await page.click('#pt-tab-quotes');
       await page.waitForSelector('.pt-quotes');
       assert.equal(await page.locator('.pt-quotes tbody tr').count(), 2);
       const text = await page.locator('#view-process').textContent();
       assert.doesNotMatch(text, /₪|8,?153|815375/);
-      assert.equal(await page.locator('.pt-quotes td.is-late').count(), 1);
+      assert.equal(await page.locator('.pt-quotes .is-late').count(), 0);
       assert.match(text, /נפתחה/);
       await shot(page, `process-quotes--${size.name}`);
       await page.click('#pt-tab-table');
@@ -416,16 +422,19 @@ for (const size of SIZES) {
       const before = db.process_marks.length;
       const target = db.clients.find((c) => c.status === 'active' && !c.archived_at && !c.landing) || db.clients[0];
       db.process_marks.push({ id: 99, client_id: target.id, step: 'shoot.confirm', state: 'stuck', done_on: null, note: 'בדיקת רענון', link: null, source: 'manual', by_email: emailOf('irit'), at: '2026-10-20T07:10:00Z' });
-      await page.click('#pt-f-late');
+      if (!(await page.locator('#pt-f-stuck').count())) await page.click('#pt-more');
+      await page.click('#pt-f-stuck');
+      const stuckBefore = await page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr').count();
       await page.clock.runFor(31000);
       await page.waitForTimeout(1500);
-      assert.equal(await page.locator('#pt-f-late').getAttribute('aria-pressed'), 'true');
-      await page.click('#pt-f-all');
-      const snap = await page.evaluate(() => document.querySelector('#view-process').textContent);
-      assert.ok(snap.length > 0);
+      assert.equal(await page.locator('#pt-f-stuck').getAttribute('aria-pressed'), 'true');
       assert.ok(db.process_marks.length === before + 1);
-      const stuckCount = await page.locator('.pt-stat').nth(2).locator('b').textContent();
-      assert.ok(Number(stuckCount) >= 1, stuckCount);
+      // The stuck mark came in: its client is now among "תקועים" (plain words, not pink).
+      const name = target.business || target.name;
+      const rows = page.locator(size.phone ? '.pt-card' : '.pt-table tbody tr', { has: page.locator('.pt-cn', { hasText: name }) });
+      assert.ok(await rows.count() >= 1, `${name} not among the stuck (${stuckBefore} before)`);
+      assert.equal(await page.locator('#view-process .is-late').count(), 0);
+      await page.click('#pt-f-all');
     });
     await ctx.close();
     await toolSteps(browser, size);
@@ -466,6 +475,8 @@ for (const size of SIZES) {
       await o.page.waitForFunction(() => document.querySelector('.pt-tab')?.textContent.startsWith('הטבלה של עילאי'));
       assert.deepEqual(await tabNames(o.page), ['הטבלה של עילאי', '5. הקמה', '9. ניהול שוטף']);
       assert.equal(await o.page.locator('.pt-wa').count(), 0);
+      // A lone "הכול" chip filters nothing: not shown in one person's table.
+      assert.equal(await o.page.locator('#pt-f-all').count(), 0);
       if (!size.phone) assert.equal(await o.page.locator('.pt-table thead tr:nth-child(2) th').count(), 7);
       await o.page.waitForTimeout(1500); // the sign-in's door closes first
       await shot(o.page, `world-ilai--${size.name}`, false);
