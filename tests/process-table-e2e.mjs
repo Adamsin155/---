@@ -14,6 +14,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { NOW, SUPA, emailOf, makeFlowFake, cid } from './late-world.mjs';
 import { lateWorld } from './late-world.mjs';
+import { clientTools } from '../app/pt-tools.js';
+import { scopeOf } from '../app/protocol.js';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8493/';
 const OUT = process.env.SHOTS_OUT ? `${process.env.SHOTS_OUT.replace(/\/+$/, '')}/` : null;
@@ -51,6 +53,8 @@ function world() {
 const SIZES = [
   { name: 'chromium-1366', engine: chromium, opts: { viewport: { width: 1366, height: 900 } }, phone: false },
   { name: 'webkit-iphone13', engine: webkit, opts: { ...devices['iPhone 13'] }, phone: true },
+  // Only the moving of the table (docs/ops.md, section 170): WebKit on a computer.
+  { name: 'webkit-1366', engine: webkit, opts: { viewport: { width: 1366, height: 900 } }, phone: false, scrollOnly: true },
 ].filter((s) => !ONLY || ONLY.includes(s.name));
 
 const errors = [];
@@ -95,6 +99,171 @@ async function open(browser, size, person, db, hash = 'owner.html#process') {
 }
 const shot = async (page, name, full = true) => { if (OUT) await page.screenshot({ path: `${OUT}${name}.png`, fullPage: full }); };
 
+// The table moves with the mouse, never flashes, never jumps (the owner, 30.12.2026).
+async function scrollSteps(page, size, db) {
+  const wrap = page.locator('.pt-list > .pt-wrap');
+  const left = () => wrap.evaluate((w) => w.scrollLeft);
+  await step(`${size.name}: press-and-drag with the mouse moves the table sideways`, async () => {
+    await wrap.evaluate((w) => { w.scrollLeft = 0; window.scrollBy({ top: w.getBoundingClientRect().top - 8, behavior: 'instant' }); });
+    const b = await wrap.boundingBox();
+    const y = b.y + 120;
+    await page.mouse.move(b.x + 900, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i += 1) await page.mouse.move(b.x + 900 + i * 50, y);
+    assert.equal(await wrap.evaluate((w) => w.classList.contains('is-dragging')), true);
+    await page.mouse.up();
+    const l = await left();
+    // RTL: the table's start is on the right, scrollLeft goes negative to the left.
+    assert.ok(Math.abs(l + 500) < 30, `scrollLeft ${l}`);
+    assert.equal(await page.locator('dialog.pt-dlg[open]').count(), 0, 'the drag opened no panel');
+    assert.equal(await page.evaluate(() => String(getSelection())), '');
+    await shot(page, `drag--${size.name}`, false);
+    // And back.
+    await page.mouse.move(b.x + 600, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i += 1) await page.mouse.move(b.x + 600 - i * 50, y);
+    await page.mouse.up();
+    assert.ok(Math.abs((await left()) + 200) < 30, `scrollLeft ${await left()}`);
+  });
+  await step(`${size.name}: a click without a drag still opens a cell's panel`, async () => {
+    await page.locator('.pt-table tbody tr:first-child td:nth-child(12) .pt-cell').click();
+    await page.waitForSelector('dialog.pt-dlg[open] .pt-states');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.pt-dlg').open);
+  });
+  await step(`${size.name}: Shift+wheel scrolls sideways, the header row and client column stay`, async () => {
+    await wrap.evaluate((w) => { w.scrollLeft = 0; });
+    const b = await wrap.boundingBox();
+    await page.mouse.move(b.x + 700, b.y + 200);
+    await page.keyboard.down('Shift');
+    await page.mouse.wheel(0, 300);
+    await page.keyboard.up('Shift');
+    await page.waitForTimeout(300);
+    assert.ok((await left()) < -100, `scrollLeft ${await left()}`);
+    // The sideways scrollbar is on the screen once the table is.
+    assert.ok(b.y + b.height <= 900 + 1, `bottom ${b.y + b.height} top ${b.y} scrollY ${await page.evaluate(() => `${scrollY}/${document.documentElement.scrollHeight}`)}`);
+    await wrap.evaluate((w) => { w.scrollTop = 400; });
+    const head = await page.locator('.pt-table thead tr:first-child th').first().boundingBox();
+    assert.ok(Math.abs(head.y - b.y) < 4, `head ${head.y} vs ${b.y}`);
+    const cl = await page.locator('.pt-table tbody tr:first-child .pt-client').boundingBox();
+    assert.ok(Math.abs(cl.x + cl.width - (b.x + b.width)) < 4);
+    await shot(page, `sticky--${size.name}`, false);
+    await wrap.evaluate((w) => { w.scrollTop = 0; });
+  });
+  await step(`${size.name}: the refresh with the same data touches nothing; one new mark changes one cell`, async () => {
+    await wrap.evaluate((w) => { w.scrollLeft = -700; window.__pt = { table: w.querySelector('.pt-table'), changed: [] };
+      window.__ptObs = new MutationObserver((ms) => { for (const m of ms) window.__pt.changed.push(m.target.nodeType === 1 ? m.target : m.target.parentElement); });
+      window.__ptObs.observe(w, { subtree: true, childList: true, attributes: true, characterData: true }); });
+    const yBefore = await page.evaluate(() => window.scrollY);
+    await page.clock.runFor(31000);
+    await page.waitForTimeout(1200);
+    const same = await page.evaluate(() => ({ same: document.querySelector('.pt-list > .pt-wrap .pt-table') === window.__pt.table, n: window.__pt.changed.length }));
+    assert.deepEqual(same, { same: true, n: 0 }, await page.evaluate(() => window.__pt.changed.map((n) => `${n.tagName}.${n.className}`).join(' | ')));
+    assert.equal(await left(), -700);
+    assert.equal(await page.evaluate(() => window.scrollY), yBefore);
+    // One mark in the database: the next round changes that cell only.
+    const r1 = await page.locator('.pt-table tbody tr:first-child').getAttribute('data-k');
+    db.process_marks.push({ id: 77, client_id: r1, step: 'scripts.ok', state: 'work', done_on: null, note: 'בדיקת תא אחד', link: null, source: 'manual', by_email: emailOf('irit'), at: '2026-10-20T07:00:00Z' });
+    await page.clock.runFor(31000);
+    await page.waitForTimeout(1200);
+    const res = await page.evaluate(() => {
+      const cells = new Set(window.__pt.changed.map((n) => n.closest('td, th')).filter(Boolean));
+      window.__ptObs.disconnect();
+      return { same: document.querySelector('.pt-list > .pt-wrap .pt-table') === window.__pt.table, n: window.__pt.changed.length, cells: [...cells].map((c) => c.textContent.trim().slice(0, 30)), outside: window.__pt.changed.filter((n) => !n.closest('td, th')).length, what: window.__pt.changed.filter((n) => !n.closest('td, th')).map((n) => `${n.tagName}.${n.className}`).join('|') };
+    });
+    assert.equal(res.same, true);
+    assert.ok(res.n > 0, 'nothing changed');
+    assert.equal(res.outside, 0, res.what);
+    assert.equal(res.cells.length, 1, res.cells.join(' | '));
+    assert.match(res.cells[0], /ידני/);
+    assert.equal(await left(), -700);
+    await wrap.evaluate((w) => { w.scrollLeft = 0; });
+  });
+}
+
+// A client's tools from the table (docs/ops.md, section 171): the owner, and Irit, Ofir and Nadia by "צפייה בתור".
+async function toolSteps(browser, size) {
+  const db = world();
+  const o = await open(browser, size, 'owner', db);
+  current = o.page;
+  const page = o.page;
+  const toolsOf = async () => page.locator('dialog.pt-dlg[open] .pt-tool').evaluateAll((a) => a.map((x) => [x.dataset.tool, x.getAttribute('href')]));
+  try {
+    for (const person of ['owner', 'irit', 'ofir', 'nadia']) {
+      await step(`${size.name}: ${person}: the client's name opens the tools this person may open, and each opens`, async () => {
+        if (person !== 'owner') {
+          await page.evaluate(async ({ person, email }) => {
+            const { supabase } = await import(new URL('app/supa.js', location.href).href);
+            const { data } = await supabase.auth.getSession();
+            sessionStorage.setItem('astrateg.viewas', JSON.stringify({ person, email, name: person, uid: data.session.user.id }));
+          }, { person, email: emailOf(person) });
+          await page.reload();
+          await page.waitForSelector('#view-as-band', { timeout: 10000 });
+        }
+        await page.waitForSelector('#view-process .pt-stats', { timeout: 15000 });
+        await page.waitForTimeout(500);
+        const name = page.locator('.pt-cn:visible').first();
+        await name.click();
+        await page.waitForSelector('dialog.pt-dlg.is-pop[open]');
+        const got = await toolsOf();
+        const me = person === 'owner' ? null : person;
+        const viewer = { me, scope: scopeOf(me), error: null };
+        const vault = !!db.staff.find((x) => x.email === emailOf(person))?.vault;
+        const want = clientTools(viewer, 'X', { vault }).map((t) => t.key);
+        assert.deepEqual(got.map(([k]) => k), want, `${got.map(([k]) => k)} vs ${want}`);
+        assert.equal(got.some(([k]) => k === 'contract'), person !== 'nadia', 'no contract without money');
+        assert.ok(['card', 'gantt', 'content', 'char', 'vault'].every((k) => got.some(([x]) => x === k)), got.join('|'));
+        for (const [, href] of got) {
+          const res = await page.request.get(new URL(href.split('#')[0], BASE).href);
+          assert.equal(res.status(), 200, href);
+        }
+        if (person === 'owner' || person === 'nadia') await shot(page, `tools-${person}--${size.name}`, false);
+        await page.keyboard.press('Escape');
+        // A step's panel: "פתיחת טופס איפיון" on "אפיון בוצע".
+        if (!size.phone) {
+          await page.locator('.pt-table tbody tr:first-child td:nth-child(12) .pt-cell').click();
+          await page.waitForSelector('dialog.pt-dlg[open] .pt-tool-go');
+          assert.equal(await page.locator('dialog.pt-dlg[open] .pt-tool-go').getAttribute('data-tool'), 'char');
+          assert.match(await page.locator('dialog.pt-dlg[open] .pt-tool-go').textContent(), /פתיחת טופס איפיון/);
+          if (person === 'owner') await shot(page, `step-tool--${size.name}`, false);
+          await page.keyboard.press('Escape');
+        }
+        // "יצירת חוזה חדש" for whoever builds quotes (all four here).
+        assert.equal(await page.locator('#pt-new-contract').getAttribute('href'), 'index.html');
+      });
+    }
+    await step(`${size.name}: the old tabs and "מעבר על הלקוחות" are gone from the new system`, async () => {
+      await page.evaluate(() => sessionStorage.removeItem('astrateg.viewas'));
+      await page.reload();
+      await page.waitForSelector('#view-process .pt-stats', { timeout: 15000 });
+      for (const t of ['eod', 'work', 'table', 'archive']) assert.equal(await page.locator(`#tab-${t}`).isVisible(), false, t);
+      await page.waitForTimeout(800);
+      assert.equal(await page.locator('a[href="pass.html"]').count(), 0);
+    });
+    await step(`${size.name}: the archive is on the clients list: open, restore`, async () => {
+      const gone = db.clients.find((c) => c.status === 'active');
+      const archived = [{ id: gone.id, label: 'לקוח בארכיון לבדיקה', package_name: 'חבילה', archived_at: '2026-10-01T09:00:00Z', archived_by: emailOf('irit') }];
+      const restored = [];
+      await o.ctx.route(`${SUPA}/rest/v1/rpc/archived_clients`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(archived), headers: { 'access-control-allow-origin': '*' } }));
+      await o.ctx.route(`${SUPA}/rest/v1/rpc/restore_client`, (r) => {
+        if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+        restored.push(JSON.parse(r.request().postData() || '{}').p_client);
+        return r.fulfill({ status: 200, contentType: 'application/json', body: 'null', headers: { 'access-control-allow-origin': '*' } });
+      });
+      await page.goto(`${BASE}clients.html#clients`);
+      await page.waitForSelector('#ar-fold', { timeout: 15000 });
+      await page.locator('#ar-fold summary').click();
+      await page.waitForSelector('.ar-item');
+      assert.equal(await page.locator(`#ar-purge-${gone.id}`).count(), 1, 'the owner purges');
+      await page.locator('#ar-fold').scrollIntoViewIfNeeded();
+      await shot(page, `archive--${size.name}`, false);
+      await page.click(`#ar-restore-${gone.id}`);
+      await page.waitForFunction(() => !document.querySelector('.ar-item'));
+      assert.deepEqual(restored, [gone.id]);
+    });
+  } finally { await o.ctx.close(); }
+}
+
 for (const size of SIZES) {
   const browser = await size.engine.launch();
   try {
@@ -115,6 +284,8 @@ for (const size of SIZES) {
       assert.doesNotMatch(body, /₪|agorot|815,?375/);
     });
     await shot(page, `process--${size.name}`);
+    if (!size.phone) await scrollSteps(page, size, db);
+    if (size.scrollOnly) { await ctx.close(); continue; }
     if (!size.phone) {
       await step('desktop: every step is a column, the client column stays on the right', async () => {
         assert.equal(await page.locator('.pt-table thead tr:nth-child(2) th').count(), 30);
@@ -155,6 +326,7 @@ for (const size of SIZES) {
       });
       await step('desktop: the client map', async () => {
         await page.locator('.pt-table tbody tr:first-child .pt-cn').click();
+        await page.click('dialog.pt-dlg[open] .pt-tool-map');
         await page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
         assert.equal(await page.locator('.pt-map-d').count(), 11);
         await shot(page, `process-map--${size.name}`, false);
@@ -256,6 +428,7 @@ for (const size of SIZES) {
       assert.ok(Number(stuckCount) >= 1, stuckCount);
     });
     await ctx.close();
+    await toolSteps(browser, size);
     // The tab is the owners' and the managers' only.
     for (const [person, sees] of [['irit', true], ['lior', true], ['nadia', true], ['ilai', false]]) {
       await step(`${size.name}: ${person} ${sees ? 'sees' : 'does not see'} the tab`, async () => {
@@ -298,6 +471,7 @@ for (const size of SIZES) {
       await shot(o.page, `world-ilai--${size.name}`, false);
       // A step that is not Ilai's (עיצוב עמודים, Amit's): the owner gets the full panel.
       await o.page.locator('.pt-cn:visible').first().click();
+      await o.page.click('dialog.pt-dlg[open] .pt-tool-map');
       await o.page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
       assert.equal(await o.page.locator('.pt-map-d').count(), 2);
       await o.page.locator('dialog.pt-dlg .pt-map-step', { hasText: 'עיצוב עמודים' }).click();
@@ -326,6 +500,7 @@ for (const size of SIZES) {
       await o.page.waitForTimeout(1500); // the sign-in's door closes first
       await shot(o.page, `mine-ilai--${size.name}`, false);
       await o.page.locator('.pt-cn:visible').first().click();
+      await o.page.click('dialog.pt-dlg[open] .pt-tool-map');
       await o.page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
       await o.page.locator('dialog.pt-dlg .pt-map-step', { hasText: 'עיצוב עמודים' }).click();
       await o.page.waitForSelector('dialog.pt-dlg[open] .pt-readonly');
@@ -335,6 +510,7 @@ for (const size of SIZES) {
       await o.page.keyboard.press('Escape');
       const before = db.process_marks.length;
       await o.page.locator('.pt-cn:visible').first().click();
+      await o.page.click('dialog.pt-dlg[open] .pt-tool-map');
       await o.page.waitForSelector('dialog.pt-dlg[open] .pt-map-list');
       await o.page.locator('dialog.pt-dlg .pt-map-step', { hasText: 'גרפיקות ראשונות' }).click();
       await o.page.waitForSelector('dialog.pt-dlg[open] .pt-states');

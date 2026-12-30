@@ -2,8 +2,12 @@
 // The numbers and the states: app/process-table.js (pure). This module loads the data, draws the
 // table (a computer) or a card per client (a phone), and saves a mark made in a cell
 // (app/process-data.js saveProcessMark). Every ~30 seconds while it is on screen it reads the data
-// again and redraws, keeping the search, the filter, the tab and the scroll. No prices anywhere.
-import { h, fill, who, errorText } from './protocol-ui.js';
+// again; when nothing changed nothing is drawn, and a change patches only what differs (app/pt-dom.js),
+// so the table never flashes and its scroll never jumps. The table pans with a mouse drag and with
+// Shift+wheel (docs/ops.md, section 172). No prices anywhere.
+import { fill, who, errorText } from './protocol-ui.js';
+import { h, patch, dragScroll } from './pt-dom.js';
+import { dataSignature } from './pt-signature.js';
 import { loadClients, loadChecks, loadTasks } from './protocol-data.js';
 import { loadAccessStatus } from './owner-data.js';
 import { loadEditorProgress, loadEditorMonths, loadDriveCounts } from './production-data.js';
@@ -11,7 +15,8 @@ import { loadPostedGraphics } from './gantt-data.js';
 import { loadContentMonths } from './card-metricool.js';
 import { byClient } from './content-month-logic.js';
 import { monthKey } from './edit-count.js';
-import { supabase, quoteLink } from './supa.js';
+import { supabase, quoteLink, currentStaff } from './supa.js';
+import { clientTools, stepTool, mayNewContract, NEW_CONTRACT } from './pt-tools.js';
 import { canSeeQuoteList } from './manager-rules.js';
 import { PEOPLE } from './protocol.js';
 import { domainsOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows } from './process-mine.js';
@@ -71,9 +76,26 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   let error = '';
   let pending = [];       // marks that failed to save: on screen as "לא נשמר", with "לנסות שוב"
   let newFrom = store.get(NEW_KEY) || '';  // "רק לקוחות חדשים": the deal from this day (off when empty)
+  let dataSig = '';       // the fingerprint of the data the table was computed from
+  let rev = 0;            // counts every computing of the table (a load that changed, a save here)
+  let drawn = '';         // what the screen shows now: the data, rev and the screen's choices
+  let dragging = false;
   const dlg = h('dialog', { class: 'pt-dlg', 'aria-labelledby': 'pt-dlg-h' });
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.classList.remove('is-pop'); dlg.removeAttribute('style'); });
+  // The person's vault flag (public.can_use_vault(); in "צפייה בתור" the viewed person's row), for "כספת".
+  let vault = false;
+  loadVault().then((v) => { vault = v; }, () => {});
+  async function loadVault() {
+    const st = await currentStaff().catch(() => null);
+    if (st?.email) {
+      const { data: rows, error: err } = await supabase.from('staff').select('person, vault').eq('email', st.email).limit(1);
+      if (!err && rows?.length) return rows[0].vault === true && rows[0].person !== 'omer';
+    }
+    const { data: ok } = await supabase.rpc('can_use_vault');
+    return ok === true;
+  }
 
   // ── Data ──
   async function load() {
@@ -110,7 +132,9 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         data.contracts = new Map(clients.filter((c) => byQuote.get(c.quote_id)).map((c) => [c.id, byQuote.get(c.quote_id)]));
         heavyAt = Date.now();
       } else data.contracts = keep.contracts || null;
-      compute();
+      // The same rows as last time: the table stays as it is (no computing, no drawing).
+      const sig = dataSignature(data, settingRows, now);
+      if (sig !== dataSig || !table) { dataSig = sig; compute(); }
       error = '';
     })().catch((err) => { error = errorText(err); }).finally(() => { loading = null; });
     return loading;
@@ -134,6 +158,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   }
   function compute() {
     if (!data) return;
+    rev += 1;
     table = processTable({ ...data, pending }, new Date(), { nameOf: who, settings: settingsFn && ((id, def) => settingsFn(id, def, settingRows)) });
   }
 
@@ -152,47 +177,72 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
       onchange: (e) => { world = e.target.value; tab = 'table'; filter = 'all'; moreOpen = false; render(); document.getElementById('pt-world')?.focus({ preventScroll: true }); },
     }, h('option', { value: '' }, 'כולם'), ...people.map((p) => h('option', { value: p.key }, p.name)));
     sel.value = people.some((p) => p.key === world) ? world : '';
-    return h('div', { class: 'pt-world' }, h('label', { for: 'pt-world' }, 'העולם של'), sel,
+    return h('div', { class: 'pt-world', 'data-k': 'world' }, h('label', { for: 'pt-world' }, 'העולם של'), sel,
       world ? h('span', { class: 'pt-sub' }, `רואים בדיוק את מה ש${worldName()} רואה ב"הטבלה שלי"`) : null);
   }
 
   // ── Drawing ──
+  // Draws only when something the screen shows changed, and then patches the page in place.
   function render() {
     if (el.hidden) return;
+    if (world && table && !['table', ...worldDomains()].includes(tab)) tab = 'table';
+    const now = `${dataSig}|${rev}|${JSON.stringify([table ? 1 : 0, error, tab, q, filter, compact, moreOpen, waOpen, world, newFrom, pending.length])}`;
+    if (now === drawn && el.firstChild) return;
+    drawn = now;
     const wrap = el.querySelector('.pt-wrap');
     const keep = { left: wrap?.scrollLeft || 0, top: window.scrollY, focus: document.activeElement?.id || null };
     if (!table) {
-      fill(el, h('p', { class: 'pt-state', role: 'status' }, error || 'טוען…'));
+      patch(el, h('p', { class: 'pt-state', role: 'status', 'data-k': 'state' }, error || 'טוען…'));
       return;
     }
     if (world && !worldDomains().length) {
-      fill(el, worldBox(), h('p', { class: 'pt-empty' }, mine ? 'אין לך שלבים בטבלה. מי אחראי על כל שלב נקבע במסך "הגדרות שלבים".' : `ל${worldName()} אין שלבים בטבלה.`));
+      patch(el, worldBox(), h('p', { class: 'pt-empty', 'data-k': 'none' }, mine ? 'אין לך שלבים בטבלה. מי אחראי על כל שלב נקבע במסך "הגדרות שלבים".' : `ל${worldName()} אין שלבים בטבלה.`));
       return;
     }
-    if (world && !['table', ...worldDomains()].includes(tab)) tab = 'table';
-    fill(el,
+    // Every block has its key, so a box that comes or goes never redraws the table under it.
+    patch(el,
       worldBox(),
       stats(),
       world ? null : waBox(),
       tabsRow(),
       unsavedBox(),
-      error ? h('p', { class: 'pt-err', role: 'alert' }, error) : null,
+      error ? h('p', { class: 'pt-err', role: 'alert', 'data-k': 'err' }, error) : null,
       tab === 'table' ? mainView() : tab === 'complaints' ? complaintsView() : tab === 'quotes' ? quotesView() : domainView(tab));
     const w2 = el.querySelector('.pt-wrap');
-    if (w2) w2.scrollLeft = keep.left;
-    window.scrollTo({ top: keep.top });
-    if (keep.focus) document.getElementById(keep.focus)?.focus({ preventScroll: true });
+    // A new table (another tab): it opens where the last one was. The same table kept its own scroll.
+    if (w2 && w2 !== wrap) { w2.scrollLeft = keep.left; window.scrollTo({ top: keep.top, behavior: 'instant' }); }
+    if (keep.focus && document.activeElement?.id !== keep.focus) document.getElementById(keep.focus)?.focus({ preventScroll: true });
+    fit();
   }
+  // A computer: the table is as high as the screen, with its header row and client column fixed, so
+  // its sideways scrollbar is on screen once the table is. The page moves first, then the rows.
+  const wide = () => !!window.matchMedia?.('(min-width: 701px)').matches;
+  const wrapClass = (extra) => `pt-wrap${extra}${wide() ? ' is-fit' : ''}`;
+  function fit() {
+    for (const w of el.querySelectorAll('.pt-wrap')) w.classList.toggle('is-fit', wide());
+  }
+  dragScroll(el, { onDrag: (on) => { dragging = on; } });
+  el.addEventListener('wheel', (e) => {
+    if (e.shiftKey || e.ctrlKey || e.deltaY <= 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const wrap = e.target.closest?.('.pt-wrap.is-fit');
+    if (!wrap || wrap.scrollHeight <= wrap.clientHeight) return;
+    const gap = wrap.getBoundingClientRect().top - 8;
+    const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+    if (gap <= 1 || room <= 1) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+    window.scrollBy({ top: Math.min(e.deltaY * unit, gap, room), behavior: 'instant' });
+  }, { passive: false });
 
   function stats() {
     const t = table.totals;
     const tile = (n, label, hot) => h('li', { class: `pt-stat${hot && n ? ' is-hot' : ''}` }, h('b', { class: 'num' }, String(n)), h('span', {}, label));
     if (world) {
-      return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים' },
+      return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים', 'data-k': 'stats' },
         tile(t.active, 'לקוחות פעילים'), SHOW_LATE ? tile(table.rows.filter((r) => lateIn(r).length).length, mine ? 'באיחור אצלי' : `באיחור אצל ${worldName()}`, true) : null);
     }
-    if (!SHOW_LATE) return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים' }, tile(t.active, 'לקוחות פעילים'), tile(t.missingMonth, 'חסרים סרטונים החודש', false));
-    return h('ul', { class: 'pt-stats', 'aria-label': 'במספרים' },
+    if (!SHOW_LATE) return h('ul', { class: 'pt-stats is-two', 'aria-label': 'במספרים', 'data-k': 'stats' }, tile(t.active, 'לקוחות פעילים'), tile(t.missingMonth, 'חסרים סרטונים החודש', false));
+    return h('ul', { class: 'pt-stats', 'aria-label': 'במספרים', 'data-k': 'stats' },
       tile(t.active, 'לקוחות פעילים'), tile(t.late, 'באיחור לפי ימי עבודה', true), tile(t.stuck, 'תקועים, מחכים ללקוח', false), tile(t.missingMonth, 'חסרים סרטונים החודש', true));
   }
 
@@ -201,11 +251,11 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const waiting = data.proposals.filter((p) => p.status === 'waiting');
     if (!waiting.length) return null;
     const names = new Map(data.clients.map((c) => [c.id, c.business || c.name || '']));
-    return h('section', { class: 'pt-wa', 'aria-labelledby': 'pt-wa-h' },
+    return h('section', { class: 'pt-wa', 'aria-labelledby': 'pt-wa-h', 'data-k': 'wa' },
       h('div', { class: 'pt-wa-head' },
         h('h2', { id: 'pt-wa-h' }, waiting.length === 1 ? 'הצעה אחת מוואטסאפ מחכה לאישור' : `${waiting.length} הצעות מוואטסאפ מחכות לאישור`),
         h('button', { type: 'button', class: 'btn btn-sm', id: 'pt-wa-toggle', 'aria-expanded': String(waOpen), onclick: () => { waOpen = !waOpen; render(); } }, waOpen ? 'סגירה' : 'לראות')),
-      waOpen ? h('ul', { class: 'pt-wa-list' }, ...waiting.map((p) => h('li', {},
+      waOpen ? h('ul', { class: 'pt-wa-list' }, ...waiting.map((p) => h('li', { 'data-k': String(p.id) },
         h('div', { class: 'pt-wa-text' }, h('b', {}, names.get(p.client_id) || 'לקוח'), ` · ${p.kind}${p.on_date ? ` · ${dayText(p.on_date)}` : ''}`, h('p', {}, p.text)),
         h('div', { class: 'pt-wa-acts' },
           h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: (e) => decide(p, 'approved', e.currentTarget) }, 'אישור'),
@@ -229,7 +279,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   // Marks that did not save: they stay, with one button to try again.
   function unsavedBox() {
     if (!pending.length) return null;
-    return h('div', { class: 'pt-unsaved', role: 'alert' },
+    return h('div', { class: 'pt-unsaved', role: 'alert', 'data-k': 'unsaved' },
       h('span', {}, pending.length === 1 ? 'סימון אחד לא נשמר. הוא מסומן "לא נשמר" בטבלה.' : `${pending.length} סימונים לא נשמרו. הם מסומנים "לא נשמר" בטבלה.`),
       h('button', { type: 'button', class: 'btn btn-sm', id: 'pt-retry', onclick: retryAll }, 'לנסות שוב'));
   }
@@ -249,7 +299,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const open = data.complaints.filter((c) => c.status === 'open').length;
     const first = mine ? 'הטבלה שלי' : world ? `הטבלה של ${worldName()}` : 'טבלת ניהול';
     const list = [['table', first], ...shownDomains().map((d) => [d.key, `${d.no}. ${d.name}`]), ...(seesQuotes && !world ? [['quotes', 'הצעות שנשלחו']] : [])];
-    return h('div', { class: 'pt-tabs', role: 'tablist', 'aria-label': 'תחומים' }, ...list.map(([k, label]) => {
+    return h('div', { class: 'pt-tabs', role: 'tablist', 'aria-label': 'תחומים', 'data-k': 'tabs' }, ...list.map(([k, label]) => {
       const n = k === 'complaints' ? open : k === 'table' || k === 'quotes' ? 0 : late(k);
       return h('button', {
         type: 'button', role: 'tab', class: 'pt-tab', id: `pt-tab-${k}`, 'aria-selected': String(tab === k),
@@ -265,7 +315,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         f.label, n ? h('span', { class: 'pt-chip-n' }, String(n)) : null);
     };
     const moreOn = MORE_FILTERS.some((f) => f.key === filter);
-    return h('div', { class: 'pt-tools', role: 'search', 'aria-label': 'סינון' },
+    return h('div', { class: 'pt-tools', role: 'search', 'aria-label': 'סינון', 'data-k': 'tools' },
       h('input', {
         class: 'input pt-q', id: 'pt-q', type: 'search', placeholder: 'חיפוש לקוח', 'aria-label': 'חיפוש לקוח', autocomplete: 'off', value: q,
         oninput: (e) => { q = e.target.value; drawBody(); },
@@ -275,13 +325,13 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         ...(world ? FILTERS.filter((f) => f.key === 'all' || f.key === 'late') : FILTERS).map(chip),
         world ? null : h('button', { type: 'button', class: `chip pt-more${moreOn ? ' is-on' : ''}`, id: 'pt-more', 'aria-expanded': String(moreOpen), onclick: () => { moreOpen = !moreOpen; render(); } }, 'עוד סינונים ▾'),
         tab === 'table' ? h('button', { type: 'button', class: 'chip', id: 'pt-compact', 'aria-pressed': String(compact), onclick: () => { compact = !compact; render(); } }, 'תצוגה מקוצרת') : null),
-      moreOpen && !world ? h('div', { class: 'pt-chips pt-more-list' }, ...MORE_FILTERS.map(chip)) : null,
-      h('div', { class: 'pt-new' },
+      moreOpen && !world ? h('div', { class: 'pt-chips pt-more-list', 'data-k': 'more' }, ...MORE_FILTERS.map(chip)) : null,
+      h('div', { class: 'pt-new', 'data-k': 'new' },
         h('label', { class: 'pt-switch' }, h('input', {
           type: 'checkbox', id: 'pt-new', checked: !!newFrom, role: 'switch',
           onchange: (e) => { newFrom = e.target.checked ? (store.get(`${NEW_KEY}:last`) || new Date().toISOString().slice(0, 10)) : ''; store.set(NEW_KEY, newFrom); render(); },
         }), h('span', {}, 'רק לקוחות חדשים')),
-        newFrom ? h('label', { class: 'pt-new-from' }, h('span', {}, 'עסקה מ־'), h('input', {
+        newFrom ? h('label', { class: 'pt-new-from', 'data-k': 'from' }, h('span', {}, 'עסקה מ־'), h('input', {
           class: 'input', type: 'date', id: 'pt-new-from', value: newFrom,
           onchange: (e) => { if (!e.target.value) return; newFrom = e.target.value; store.set(NEW_KEY, newFrom); store.set(`${NEW_KEY}:last`, newFrom); render(); },
         })) : null));
@@ -290,7 +340,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   function drawBody() {
     const body = el.querySelector('#pt-body');
     if (!body) return;
-    fill(body, tab === 'table' ? tableBody() : domainBody(tab));
+    patch(body, tab === 'table' ? tableBody() : domainBody(tab));
   }
 
   // ── The main table ──
@@ -300,7 +350,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     return filterRows(table.rows, { q, filter, domain, newFrom: newFrom || null });
   }
   function mainView() {
-    return h('div', { class: 'pt-main' }, tools(), h('div', { id: 'pt-body' }, tableBody()), legend());
+    const make = mayNewContract(viewer) ? h('div', { class: 'pt-make', 'data-k': 'make' }, h('a', { class: 'btn btn-sm btn-primary', id: 'pt-new-contract', href: NEW_CONTRACT.href }, NEW_CONTRACT.label)) : null;
+    return h('div', { class: 'pt-main', 'data-k': 'view-table' }, make, tools(), h('div', { id: 'pt-body', 'data-k': 'body' }, tableBody()), legend());
   }
   function tableBody() {
     const rows = shownRows();
@@ -311,11 +362,11 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const head2 = compact ? null : h('tr', {}, ...doms.flatMap((d) => d.steps.map((s, i) => h('th', { class: i === 0 ? 'grp' : null, scope: 'col' }, s.short || s.label))));
     return h('div', { class: 'pt-list' },
       h('p', { class: 'pt-count', role: 'status' }, rows.length === table.rows.length ? `${rows.length} לקוחות` : `${rows.length} מתוך ${table.rows.length} לקוחות`),
-      h('div', { class: 'pt-wrap', tabindex: '0', role: 'region', 'aria-label': 'טבלת הלקוחות והשלבים' },
+      h('div', { class: wrapClass(''), tabindex: '0', role: 'region', 'aria-label': 'טבלת הלקוחות והשלבים' },
         // One person's table has fewer columns: as wide as its steps need (the whole one is 2900px).
         h('table', { class: `pt-table${compact ? ' is-compact' : ''}`, style: world ? `min-width:${Math.max(720, 380 + (compact ? doms.length : doms.reduce((n, d) => n + d.steps.length, 0)) * 90)}px` : null },
           h('thead', {}, head1, head2),
-          h('tbody', {}, ...rows.map((r) => h('tr', {},
+          h('tbody', {}, ...rows.map((r) => h('tr', { 'data-k': r.id },
             clientCell(r),
             h('td', { class: `pt-hl${r.highlights ? '' : ' is-empty'}` }, r.highlights || ''),
             ...(compact ? doms.map((d) => h('td', { class: 'grp' }, domainCell(r, d.key)))
@@ -324,7 +375,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
   }
   function clientCell(r) {
     return h('th', { class: 'pt-client', scope: 'row' },
-      h('button', { type: 'button', class: 'pt-cn', onclick: () => openMap(r) }, r.name),
+      h('button', { type: 'button', class: 'pt-cn', 'aria-haspopup': 'dialog', onclick: (e) => openTools(r, e.currentTarget) }, r.name),
       h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
       h('div', { class: 'pt-dates' }, datesText(r)),
       h('div', { class: 'pt-links' },
@@ -393,9 +444,9 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const ks = worldDomains();
     const tiles = ks ? ks.map((k) => PHONE_TILES.find(([x]) => x === k) || [k, domainOf(k).name]) : PHONE_TILES;
     const next = r.next && (!ks || ks.includes(r.next.domain)) ? r.next : null;
-    return h('article', { class: 'pt-card' },
+    return h('article', { class: 'pt-card', 'data-k': r.id },
       h('div', { class: 'pt-card-head' },
-        h('button', { type: 'button', class: 'pt-cn', onclick: () => openMap(r) }, r.name),
+        h('button', { type: 'button', class: 'pt-cn', 'aria-haspopup': 'dialog', onclick: (e) => openTools(r, e.currentTarget) }, r.name),
         h('div', { class: 'pt-tags' }, ...r.tags.map((t) => h('span', { class: `pt-tag${t === 'שנתי' || t === 'חצי שנתי' ? ' is-year' : ''}` }, t))),
         h('div', { class: 'pt-dates' }, datesText(r))),
       top ? h('p', { class: 'pt-card-late' }, `באיחור: ${top.text}`) : next ? h('p', { class: 'pt-card-next' }, `הבא: ${next.text}`) : h('p', { class: 'pt-card-next' }, r.highlights || 'הכול לפי התוכנית'),
@@ -419,7 +470,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
 
   // ── A domain's tab: every client, the target and the actual ──
   function domainView(key) {
-    return h('div', { class: 'pt-main' }, tools(key), h('div', { id: 'pt-body' }, domainBody(key)));
+    return h('div', { class: 'pt-main', 'data-k': `view-${key}` }, tools(key), h('div', { id: 'pt-body', 'data-k': 'body' }, domainBody(key)));
   }
   function domainBody(key) {
     const d = domainOf(key);
@@ -427,11 +478,11 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const list = domainRows(table.rows, key).filter((x) => ids.has(x.row.id));
     if (!list.length) return h('p', { class: 'pt-empty' }, 'אין לקוחות שמתאימים לסינון');
     const notes = (r) => d.steps.map((s) => r.steps[s.id]).filter((s) => s.note).map((s) => `${s.short || s.label}: ${s.note}`).join(' · ');
-    return h('div', { class: 'pt-wrap pt-dwrap', tabindex: '0', role: 'region', 'aria-label': `${d.name}: כל הלקוחות` },
+    return h('div', { class: wrapClass(' pt-dwrap'), tabindex: '0', role: 'region', 'aria-label': `${d.name}: כל הלקוחות` },
       h('table', { class: 'pt-table pt-domain' },
         h('thead', {}, h('tr', {}, h('th', { class: 'pt-client', scope: 'col' }, 'לקוח'), ...d.steps.map((s) => h('th', { scope: 'col' }, s.short || s.label)),
           h('th', { scope: 'col' }, 'יעד'), h('th', { scope: 'col' }, 'בפועל'), h('th', { scope: 'col' }, 'מצב'), h('th', { scope: 'col', class: 'pt-hl-h' }, 'הערות'))),
-        h('tbody', {}, ...list.map(({ row: r, domain: x }) => h('tr', {},
+        h('tbody', {}, ...list.map(({ row: r, domain: x }) => h('tr', { 'data-k': r.id },
           clientCell(r),
           ...d.steps.map((s) => h('td', {}, stepCell(r, s.id))),
           h('td', { class: 'pt-when' }, x.target ? dayText(x.target) : '-'),
@@ -447,7 +498,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     const list = [...data.complaints].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || String(b.on_date || '').localeCompare(String(a.on_date || '')));
     const t = q.trim();
     const shown = t ? list.filter((c) => `${names.get(c.client_id) || ''} ${c.about || ''} ${c.said || ''}`.includes(t)) : list;
-    return h('div', { class: 'pt-main' },
+    return h('div', { class: 'pt-main', 'data-k': 'view-complaints' },
       h('div', { class: 'pt-tools' }, h('input', { class: 'input pt-q', id: 'pt-q', type: 'search', placeholder: 'חיפוש תלונה', 'aria-label': 'חיפוש תלונה', value: q, oninput: (e) => { q = e.target.value; render(); } }),
         mayMark('complaints') ? h('button', { type: 'button', class: 'btn btn-sm', id: 'pt-cr-new', onclick: () => openComplaint(null) }, 'תלונה חדשה') : null),
       data.missing.complaints ? h('p', { class: 'pt-empty' }, 'רשימת התלונות עוד לא הופעלה במערכת.')
@@ -503,12 +554,12 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
 
   // ── "הצעות שנשלחו": sent and not signed, no amounts ──
   function quotesView() {
-    if (data.missing.quotes) return h('p', { class: 'pt-empty' }, 'לא הצלחנו לטעון את ההצעות.');
+    if (data.missing.quotes) return h('p', { class: 'pt-empty', 'data-k': 'view-quotes' }, 'לא הצלחנו לטעון את ההצעות.');
     const list = sentQuotes(data.quotes, new Date(), { nameOf: who, business: (x) => x.company || x.client_name });
-    if (!list.length) return h('p', { class: 'pt-empty' }, 'אין הצעות שמחכות לחתימה');
-    return h('div', { class: 'pt-main' },
+    if (!list.length) return h('p', { class: 'pt-empty', 'data-k': 'view-quotes' }, 'אין הצעות שמחכות לחתימה');
+    return h('div', { class: 'pt-main', 'data-k': 'view-quotes' },
       h('p', { class: 'pt-count', role: 'status' }, list.length === 1 ? 'הצעה אחת מחכה לחתימה' : `${list.length} הצעות מחכות לחתימה`),
-      h('div', { class: 'pt-wrap pt-qwrap', tabindex: '0', role: 'region', 'aria-label': 'הצעות שנשלחו' },
+      h('div', { class: wrapClass(' pt-qwrap'), tabindex: '0', role: 'region', 'aria-label': 'הצעות שנשלחו' },
         h('table', { class: 'pt-table pt-quotes' },
           h('thead', {}, h('tr', {}, ...['עסק', 'נשלחה', 'על ידי', 'מצב', 'ימים מאז', ''].map((t) => h('th', { scope: 'col' }, t)))),
           h('tbody', {}, ...list.map((x) => h('tr', {},
@@ -612,6 +663,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
             h('span', {}, `${x.by}: ${x.from} ← ${x.to}`), h('span', { class: 'pt-sub' }, `${dayText(String(x.at).slice(0, 10))}${x.note ? ` · ${x.note}` : ''}`),
             i === 0 ? sideBtn('להחזיר לערך הקודם', previousMark(history, 0)) : null)))) : null),
       h('div', { class: 'dlg-foot' },
+        toolLink(r, id),
         h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg.close() }, 'ביטול'),
         h('button', { type: 'submit', class: 'btn btn-primary' }, s.pending ? 'לנסות שוב' : 'שמירה'))));
@@ -633,14 +685,45 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
         s.note ? h('p', {}, `הערה: ${s.note}`) : null,
         h('p', { class: 'pt-readonly', role: 'note' }, owners ? `את השלב הזה מסמן/ת ${owners}. אפשר רק לראות.` : 'את השלב הזה מסמנים המנהלים. אפשר רק לראות.')),
       h('div', { class: 'dlg-foot' },
+        toolLink(r, id),
         h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: () => dlg.close() }, 'סגירה')));
     dlg.showModal();
   }
 
+  // "פתיחת <tool>": the page the step is worked in, when it has one and this person may open it (app/pt-tools.js).
+  function toolLink(r, id) {
+    const t = stepTool(viewer, id, r.id, { vault });
+    return t ? h('a', { class: 'btn btn-ghost pt-tool-go', 'data-tool': t.key, href: t.href }, t.text) : null;
+  }
+
+  // ── A client's tools: a button per page this person may open (a computer: beside the name; a phone: from below) ──
+  function openTools(r, from) {
+    const row = table.rows.find((x) => x.id === r.id) || r;
+    const list = clientTools(viewer, row.id, { vault });
+    fill(dlg,
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, row.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' },
+        h('ul', { class: 'pt-tools-list', 'aria-label': 'פתיחה' }, ...list.map((t) => h('li', {}, h('a', { class: 'btn pt-tool', 'data-tool': t.key, href: t.href }, t.label)))),
+        h('button', { type: 'button', class: 'btn btn-ghost pt-tool-map', onclick: () => openMap(row) }, 'כל השלבים של הלקוח')));
+    dlg.classList.add('is-pop');
+    dlg.showModal();
+    // A computer: next to the name (RTL: its right edge on the name's right edge), inside the screen.
+    if (from && window.matchMedia?.('(min-width: 701px)').matches) {
+      const b = from.getBoundingClientRect();
+      const w = dlg.offsetWidth;
+      const hgt = dlg.offsetHeight;
+      const left = Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8));
+      const top = Math.max(8, Math.min(b.bottom + 6, window.innerHeight - hgt - 8));
+      dlg.style.cssText = `margin:0;position:fixed;inset:${top}px auto auto ${left}px`;
+    }
+    dlg.querySelector('.pt-tool')?.focus();
+  }
+
   // ── The client's map: every domain, the next step, what is late ──
   function openMap(r, focusKey = null) {
     const row = table.rows.find((x) => x.id === r.id) || r;
+    if (dlg.open) dlg.close();
     fill(dlg,
       h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, row.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
       h('div', { class: 'dlg-body pt-map' },
@@ -664,14 +747,18 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null } 
     if (focusKey) dlg.querySelector(`#pt-map-${focusKey}`)?.scrollIntoView({ block: 'center' });
   }
 
-  // ── Live: every ~30 seconds while on screen, never while a panel is open or a field is typed in ──
+  // ── Live: every ~30 seconds while on screen; never while a panel is open, the table is dragged or
+  // a field is typed in (the next round draws what came) ──
+  const typing = () => {
+    const a = document.activeElement;
+    return !!a && el.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(a.type)));
+  };
+  const busy = () => el.hidden || document.hidden || dlg.open || dragging;
   function tick() {
-    if (el.hidden || document.hidden || dlg.open) return;
-    load().then(() => {
-      const typing = document.activeElement?.id === 'pt-q';
-      if (typing) drawBody(); else render();
-    });
+    if (busy()) return;
+    load().then(() => { if (!busy() && !typing()) render(); });
   }
+  window.addEventListener('resize', fit);
   return {
     // Called on every drawing of the page: draws only when the tab is opened (the timer keeps it fresh).
     async show() {

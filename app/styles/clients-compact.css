@@ -184,3 +184,8 @@
   .pr-app > .tabs:not(.tabs-scroll) > .tab-late { flex: none; padding-inline: 8px; }
 }
 #mine-list .wc.pc > .wlist .wrow > .wlabel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-overflow: ellipsis; }
+
+/* "ארכיון לקוחות" under the list (app/archive-ui.js; docs/ops.md, section 171): closed until opened. */
+.ar-box { margin-top: 18px; }
+.ar-fold > summary { cursor: pointer; font-weight: 700; color: var(--ds-navy-text, var(--text)); min-height: 44px; display: flex; align-items: center; gap: 6px; }
+.ar-fold .ar-intro { color: var(--muted); font-size: 13.5px; margin: 4px 0 10px; }

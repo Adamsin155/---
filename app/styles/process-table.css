@@ -208,3 +208,27 @@ thead .pt-client { background: var(--ds-ground); z-index: 2; }
 .pt-world .pt-sub { margin: 0; font-size: 13px; }
 .pt-readonly { background: var(--ds-soft); color: var(--ds-ink-2); border-radius: var(--ds-r-sm); padding: 10px 12px; font-weight: 600; }
 @media (max-width: 700px) { .pt-world select { flex: 1; min-width: 0; } .pt-stats.is-two { max-width: none; } }
+
+/* Moving the table (docs/ops.md, section 170): a computer drags it with the mouse, Shift+wheel goes
+   sideways; the table is as high as the screen, its header row and client column stay. */
+.pt-wrap { overscroll-behavior-x: contain; }
+@media (min-width: 701px) {
+  .pt-wrap.is-fit { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto; cursor: grab; }
+  .pt-wrap.is-fit .pt-table thead { position: sticky; top: 0; z-index: 3; }
+  .pt-wrap.is-fit .pt-table thead th { box-shadow: inset 0 -1px 0 var(--ds-line); }
+  .pt-wrap.is-dragging, .pt-wrap.is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+  .pt-wrap.is-fit .pt-cell, .pt-wrap.is-fit .pt-cn, .pt-wrap.is-fit .pt-link { cursor: pointer; }
+}
+
+/* A client's tools (docs/ops.md, section 171): beside the name on a computer, from below on a phone. */
+.pt-make { display: flex; justify-content: flex-start; margin-bottom: 10px; }
+.pt-make .btn { min-height: 40px; display: inline-flex; align-items: center; }
+.pt-dlg.is-pop { width: 280px; max-width: calc(100vw - 16px); }
+.pt-dlg.is-pop .dlg-body { max-height: none; }
+.pt-tools-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.pt-tool { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 40px; text-decoration: none; }
+.pt-tool-map { width: 100%; min-height: 40px; }
+@media (max-width: 700px) {
+  .pt-dlg.is-pop { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--ds-r-panel, 20px) var(--ds-r-panel, 20px) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pt-tool, .pt-tool-map, .pt-make .btn { min-height: 44px; }
+}
