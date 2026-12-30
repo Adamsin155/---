@@ -452,6 +452,9 @@ function renderEod() {
   const lateCells = (n) => (SHOW_LATE ? [numCell(n, true)] : []);
   const longCell = (n, longest) => (SHOW_LATE ? h('td', {}, n ? longest : '—') : null);
   for (const th of document.querySelectorAll('#eod .eod-late-col')) th.hidden = !SHOW_LATE;
+  if (!SHOW_LATE) {
+    $('eod').querySelector('caption').textContent = 'מה שהיה להיום ולא בוצע, לפי עובד';
+  }
   fill($('eod-body'), sum.rows.map((r) => h('tr', { 'data-person': r.person },
     h('th', { scope: 'row' }, personChip(r.person)), ...lateCells(r.late), numCell(r.today, false), longCell(r.late, r.longest))));
   fill($('eod-foot'), sum.empty ? null : h('tr', {},
@@ -1006,12 +1009,16 @@ mountSession(async (staff) => {
 // The blocks other modules draw (the landing control, the week in bars, the exceptional
 // contracts) take theirs when they are drawn.
 function dressOwner() {
+  // Lateness hidden (app/late-off.js): the end-of-day items are not "from the latest".
+  if (!SHOW_LATE) $('eod-items-h').textContent = 'הפריטים';
   for (const [hid, name, tone] of [['rows-h', 'alert', 'pink'], ['ans-h', 'chat', 'blue'], ['board-h', 'calendar', 'blue'], ['eod-items-h', 'clock', 'orange'], ['ar-h', 'archive', 'navy'],
     ['na-h', 'lock', 'navy'], ['landing-h', 'inbox', 'teal'], ['wk-h', 'chart', 'purple'], ['approvals-h', 'sign', 'orange']]) headIcon($(hid), name, tone);
   for (const [tid, name] of [['tab-now', 'alert'], ['tab-all', 'grid'], ['tab-eod', 'clock'], ['tab-table', 'table'], ['tab-shoots', 'camera'], ['tab-content', 'chart'], ['tab-archive', 'archive']]) leadIcon($(tid), name);
   besideIcon($('eod-head'), 'clock', 'orange');
   const empty = $('ow-empty');
   if (empty && !empty.querySelector('.k-svg')) { empty.classList.add('k-emptyrow'); empty.prepend(kIcon('check-circle', { size: 20 })); }
+  // Lateness hidden (app/late-off.js): the note under the end-of-day table without the late part.
+  if (!SHOW_LATE) $('eod-about').textContent = 'נספר מה שהיעד שלו היום ועוד פתוח אצל מישהו מהצוות. לקוחות בקליטה, ״ממתין ללקוח״ ועריכה עצורה לא נספרים. ההודעה היומית יוצאת ב־19:00 (בערב חג ב־13:00), רק כשנשאר משהו פתוח.';
   for (const p of document.querySelectorAll('.mt-money-note, #eod-about')) leadIcon(p, 'info');
   leadIcon($('mt-csv'), 'download');
 }
