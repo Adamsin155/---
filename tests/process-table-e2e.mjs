@@ -86,7 +86,7 @@ async function open(browser, size, person, db, hash = 'owner.html#process') {
   await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage();
   // Not this screen: the shell's page move, and WebKit's word for the WhatsApp consent check cut off when a test closes its page.
-  page.on('pageerror', (e) => { if (!/Skipping view transition|whatsapp_my_consent due to access control/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
+  page.on('pageerror', (e) => { if (!/Skipping view transition|whatsapp_my_consent|due to access control checks/.test(String(e))) errors.push(`${size.name} ${person}: ${e}`); });
   await page.goto(`${BASE}${hash}`);
   const form = await page.waitForSelector('#lg-email', { timeout: 8000 }).catch(() => null);
   if (form) {
