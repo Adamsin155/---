@@ -39,12 +39,15 @@ export async function mountViewAs() {
   mountBand(user, as);
 }
 
+// "ניהול תהליכים" (my-table.html, data-band; docs/ops.md, section 173): the button stands in the page's band.
+const inBand = () => document.documentElement.hasAttribute('data-band');
 function mountButton(user, as) {
-  const session = document.querySelector('.topbar .session');
+  const band = inBand() ? document.getElementById('btn-logout') : null;
+  const session = band || document.querySelector('.topbar .session');
   if (!session || document.getElementById('view-as-btn')) return;
-  const btn = h('button', { type: 'button', class: 'profile-switch va-btn', id: 'view-as-btn', 'aria-haspopup': 'dialog' }, as ? `${VIEW_AS_LABEL}: ${as.name}` : VIEW_AS_LABEL);
+  const btn = h('button', { type: 'button', class: band ? 'ptb-btn va-btn' : 'profile-switch va-btn', id: 'view-as-btn', 'aria-haspopup': 'dialog' }, as ? `${VIEW_AS_LABEL}: ${as.name}` : VIEW_AS_LABEL);
   btn.addEventListener('click', () => openPicker(user, as));
-  (document.getElementById('profile-switch') || session).before(btn);
+  (band || document.getElementById('profile-switch') || session).before(btn);
 }
 
 async function openPicker(user, as) {
@@ -81,6 +84,7 @@ function back() { stopViewAs(); location.assign(HOME); }
 function mountBand(user, as) {
   if (document.getElementById('view-as-band') || document.getElementById('view-as-strip')) return;
   if (!as) {
+    if (inBand()) return; // the band has the button, on a phone too
     const open = h('button', { type: 'button', class: 'va-back va-open', id: 'va-strip-open', 'aria-haspopup': 'dialog', onclick: () => openPicker(user, as) }, VIEW_AS_LABEL);
     document.body.prepend(h('div', { class: 'va-strip', id: 'view-as-strip' }, open));
     return;

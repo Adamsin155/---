@@ -109,6 +109,22 @@ export function makeProcessData(db) {
       return rows[0];
     },
 
+    // A highlight ("דגש") written in the table (the owner, 30.12.2026; docs/ops.md, section 173): a new proposal
+    // row (the database makes it wait) and at once its approval by the same person, so it is the client's
+    // current highlight. Only the managers may (public.is_manager(): the owners, Irit, Ofir, Lior). If the
+    // approval fails the row stays waiting, and shows in "הצעות מהוואטסאפ מחכות לאישור".
+    async saveHighlight({ client_id, text } = {}) {
+      if (!client_id) throw bad('no_client');
+      const t = String(text ?? '').trim();
+      const p = textProblem(t, { max: TEXT_MAX });
+      if (p) throw bad(p);
+      const id = `web-dg-${client_id}-${Date.now().toString(36)}`;
+      const made = await one(db.from('process_proposals').insert({ id, client_id, kind: 'דגש', text: t, status: 'waiting' }).select(PROPOSAL_COLS), WORDS.save);
+      const rows = await one(db.from('process_proposals').update({ status: 'approved' }).eq('id', id).eq('status', 'waiting').select(PROPOSAL_COLS), WORDS.save);
+      if (!rows.length) throw bad('decided');
+      return { ...(made[0] || { id, client_id, kind: 'דגש', text: t }), ...rows[0] };
+    },
+
     // The complaints, newest first; { clientId } for one client.
     async loadComplaints({ clientId = null } = {}) {
       return all(() => {
@@ -164,6 +180,7 @@ export const saveProcessMark = live.saveProcessMark;
 export const loadEvidence = live.loadEvidence;
 export const loadProposals = live.loadProposals;
 export const decideProposal = live.decideProposal;
+export const saveHighlight = live.saveHighlight;
 export const loadComplaints = live.loadComplaints;
 export const saveComplaint = live.saveComplaint;
 export const loadComplaintLog = live.loadComplaintLog;

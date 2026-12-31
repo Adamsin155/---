@@ -9,6 +9,7 @@
 // (loadSettings); with none, the defaults.
 import { PEOPLE } from './protocol.js';
 import { isManager } from './manager-rules.js';
+import { isOwnerView } from './team-rules.js';
 import { DEFAULT_OWNERS, SETTINGS_STEPS, settingsByStep, settingsFor } from './process-settings.js';
 
 // The domains in the table's order, and the steps that have an owner (the package's steps are nobody's).
@@ -73,3 +74,31 @@ export const ownerTabFor = (hash, shown = []) => {
   const want = String(hash || '').replace(/^#/, '');
   return shown.includes(want) && !HIDDEN_OWNER_TABS.includes(want) ? want : firstOwnerTab(shown);
 };
+
+// ── One person's world, exactly as Ofir's table gives it (the owner, 30.12.2026; docs/ops.md, section 173) ──
+// A step a person shares outside their own domains is shown inside one of their domains, never as a tab of
+// its own: the accesses ("גישות התקבלו", char.access) are Anna's and Nadia's with Ofir's (v17), but Anna and
+// Nadia have no "3. אפיון" in Ofir's table, so the column stands at the start of their "5. הקמה" (the
+// accesses come before the pages are set up). `host`: the domain it goes into when the person has it,
+// else the person's first domain.
+export const BORROWED_STEPS = { 'char.access': 'setup' };
+// { domains: [domain keys: the tabs, in the table's order], extra: { domain key: [step ids shown in it] } }.
+export function worldOf(person, rows = []) {
+  const steps = stepsOf(person, rows);
+  const own = (k) => [...steps].some((id) => domainOfStep(id) === k && !BORROWED_STEPS[id]);
+  let domains = DOMAIN_ORDER.filter(own);
+  const extra = {};
+  for (const id of steps) {
+    const host = BORROWED_STEPS[id];
+    if (!host || own(domainOfStep(id))) continue;
+    if (!domains.length) { domains = DOMAIN_ORDER.filter((k) => k === domainOfStep(id)); continue; } // nothing else of theirs: its own tab
+    const at = domains.includes(host) ? host : domains[0];
+    (extra[at] ||= []).push(id);
+  }
+  return { domains, extra };
+}
+
+// Who edits a client's highlight ("דגש") in the table: whom the database lets add and approve a proposal
+// (public.is_manager(): the owners, Irit, Ofir and Lior; not Anna and Nadia). In "צפייה בתור" nobody (no writes).
+export const HIGHLIGHT_EDITORS = ['irit', 'ofir', 'lior'];
+export const canEditHighlight = (v) => isOwnerView(v) || (!!v && !v.error && HIGHLIGHT_EDITORS.includes(v.me));
