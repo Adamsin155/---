@@ -40,6 +40,11 @@ export const SHOOT_TABLE_VIEWERS = ['ofir', 'lior', 'irit', 'nadia', 'anna']; //
 
 const known = (v) => !!v && !v.error;
 export const isManager = (v) => isOwnerView(v) || (known(v) && (MANAGERS.includes(v.me) || MANAGERS_NO_MONEY.includes(v.me)));
+// The managers of "ניהול תהליכים" (the owner, 31.12.2026; docs/ops.md, section 175): the owners, Irit, Ofir and
+// Lior land on the whole table (every domain, every step, and they mark every step), with "הטבלה שלי" to see
+// their own world. Nadia and Anna are not managers there: their own world only, and they mark their own steps.
+export const TABLE_MANAGERS = MANAGERS;
+export const isTableManager = (v) => isOwnerView(v) || (known(v) && TABLE_MANAGERS.includes(v.me));
 export const canArchive = (v) => isOwnerView(v) || (known(v) && ARCHIVERS.includes(v.me));
 // The permanent purge of an archived client: the owners only (public.can_archive_clients(),
 // which public.purge_client() asks; Ofir until 4.11.2026).

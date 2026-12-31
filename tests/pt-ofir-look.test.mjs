@@ -74,7 +74,9 @@ test('no "המשימות שלי" entry in the new system for whoever lands on th
       // Both profiles keep the way home.
       for (const prof of ['mine', 'manager']) assert.ok(profileMenu(v(p), prof).some((it) => it.id === 'mytable'), `${who} ${prof}`);
     }
-    assert.deepEqual(profileSwitch(v('irit'), 'manager'), { to: 'mine', label: 'חזרה לטבלה', href: TABLE_HOME });
+    // No "מבט מנהל" in the new system (section 175): no profile switch at all.
+    assert.equal(profileSwitch(v('irit'), 'manager'), null);
+    assert.equal(profileSwitch(v('irit'), 'mine'), null);
     // Stav's deals stay one tap away; Eli keeps "המשימות שלי".
     assert.ok(moreOf(v('stav')).some((it) => it.href === 'deal.html'));
     assert.ok(menuOf(v('eli')).some((it) => it.id === 'mine'));
