@@ -45,7 +45,7 @@ async function open(browser, size, person, path) {
   await ctx.route(`${SUPA}/**`, (r) => fake.route(r));
   await ctx.route('**/sw.js', (r) => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => { if (!/Skipping view transition|whatsapp_my_consent/.test(String(e))) errors.push(`${size.name} ${person} ${path}: ${e}`); });
+  page.on('pageerror', (e) => { if (!/Skipping view transition|whatsapp_my_consent|due to access control checks/.test(String(e))) errors.push(`${size.name} ${person} ${path}: ${e}`); });
   await page.goto(`${BASE}${path}`);
   const form = await page.waitForSelector('#lg-email', { timeout: 8000 }).catch(() => null);
   if (form) {

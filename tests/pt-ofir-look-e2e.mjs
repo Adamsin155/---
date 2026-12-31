@@ -127,6 +127,12 @@ for (const size of SIZES) {
       await step(`${size.name}: ${w.person}: lands on the table of their world, Ofir's tabs, "עוד", no "המשימות שלי"`, async () => {
         if (w.person !== 'owner') await viewAs(o.page, w.person);
         assert.equal(await pageName(o.page), 'my-table.html', `${w.person} lands on ${o.page.url()}`);
+        // The table managers (Irit, Ofir, Lior) land on the whole table (section 175): "הטבלה שלי" shows their world.
+        if (['irit', 'ofir', 'lior'].includes(w.person)) {
+          assert.deepEqual(await tabsOf(o.page), ALL, `${w.person} lands on the whole table`);
+          await o.page.click('#pt-mine-toggle');
+          await o.page.waitForTimeout(300);
+        }
         assert.deepEqual(await tabsOf(o.page), w.tabs);
         if (w.person !== 'owner') {
           const label = await o.page.locator('#ptb-world').innerText();

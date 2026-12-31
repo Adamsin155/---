@@ -111,8 +111,53 @@ export const landsOnTable = (viewer) => isNewSystem() && known(viewer) && viewer
 // Lior see this list in two parts, one profile at a time: profileMenu below.
 export function menuOf(viewer) {
   const list = menuBase(viewer);
-  return landsOnTable(viewer) ? unique([TABLE_ITEM, ...list.filter((it) => it.id !== 'mine' && it.id !== 'mytable')]) : list;
+  const out = landsOnTable(viewer) ? unique([TABLE_ITEM, ...list.filter((it) => it.id !== 'mine' && it.id !== 'mytable')]) : list;
+  return isNewSystem() ? cutNew(viewer, out) : out;
 }
+// ── Every person's own world (the owner, 31.12.2026; docs/ops.md, section 175), the new system only ──
+// Out of everyone's menu, "עוד" and band (the owners' too): "מבט מנהל" (owner.html), "מעקב לקוחות", "החלטות",
+// "תובנות" and "שנת החבילה". The pages stay; only the links go. The step settings (owner.html#settings), which
+// were reached through "מבט מנהל", get an entry of their own, for the owners. No contract for Omer, Amit, Anna
+// and Nadia (neither the builder nor the sent quotes), and no "הלקוחות שלי בעריכה" for Anna and Nadia.
+// Every member of staff reads every client's card (the owner's decision; the database:
+// supabase/migrations/20270103150000_all_staff_read_clients.sql), so the list is "לקוחות" for everyone.
+export const GONE_V17 = ['manager', 'tracking', 'decisions', 'insights', 'year'];
+export const NO_CONTRACT_V17 = ['omer', 'amit', 'anna', 'nadia'];
+export const NO_EDITOR_ITEM_V17 = ['anna', 'nadia'];
+export const SETTINGS_ITEM = { id: 'settings', href: 'owner.html#settings', label: 'הגדרות שלבים' };
+function cutNew(viewer, list) {
+  const me = known(viewer) ? viewer.me : null;
+  const out = list.filter((it) => !GONE_V17.includes(it.id)
+    && !(NO_CONTRACT_V17.includes(me) && (it.id === 'quote' || it.id === 'quotes'))
+    && !(NO_EDITOR_ITEM_V17.includes(me) && it.id === 'editor'))
+    .map((it) => (it.id === 'clients' && it.label !== 'לקוחות' ? { ...it, label: 'לקוחות' } : it));
+  return isOwnerView(viewer) ? unique([...out, SETTINGS_ITEM]) : out;
+}
+// The person's own buttons in the band (the owner, 31.12.2026): [{ id, href, label }], each one a page of the
+// person's menu (so nobody gets a page they may not open); the rest of the menu stays under "עוד" (bandMore).
+export const BAND_IDS = {
+  owner: ['gantt', 'quote', 'calendar', 'clients'],
+  irit: ['gantt', 'quote', 'calendar', 'clients', 'shoot'],
+  ofir: ['gantt', 'quote', 'calendar', 'clients'],
+  lior: ['gantt', 'quote', 'calendar', 'clients', 'shoot', 'prep'],
+  ilai: ['gantt'],
+  omer: ['clients', 'calendar'],
+  amit: ['clients'],
+  stav: ['deal', 'calendar'],
+  yariv: ['editor'],
+  anna: ['clients'],
+  nadia: ['clients'],
+};
+const BAND_LABEL = { quote: 'הכנת חוזה' };
+export function bandTools(viewer) {
+  if (!known(viewer)) return [];
+  const ids = BAND_IDS[isOwnerView(viewer) ? 'owner' : viewer.me] || [];
+  const items = menuOf(viewer);
+  return ids.map((id) => items.find((it) => it.id === id)).filter(Boolean)
+    .map((it) => ({ id: it.id, href: it.href, label: BAND_LABEL[it.id] || it.label }));
+}
+// "עוד" beside the band's own buttons: everything else of moreOf.
+export const bandMore = (viewer) => { const ids = new Set(bandTools(viewer).map((t) => t.id)); return moreOf(viewer).filter((it) => !ids.has(it.id)); };
 // "עוד" in the band of "ניהול תהליכים": every other page of the person's menu today (both profiles), never
 // "המשימות שלי" or the table itself; pass.html left the menu before (section 171).
 export const moreOf = (viewer) => menuOf(viewer).filter(shownIn(viewer)).filter((it) => it.id !== 'mytable' && it.id !== 'mine' && it.href !== 'pass.html');
@@ -278,6 +323,8 @@ export const managerTabs = (viewer) => (hasProfiles(viewer) ? MANAGER_TABS.filte
 // The menu of one profile ('mine' or 'manager'); for anyone without profiles, the whole menu.
 export function profileMenu(viewer, profile) {
   const items = menuOf(viewer).filter(shownIn(viewer));
+  // The new system has no "מבט מנהל" (section 175): one menu, with every page of both profiles.
+  if (isNewSystem()) return items;
   const mine = PERSONAL[profileKey(viewer)];
   if (!mine) return items;
   const both = inBoth(viewer);
@@ -286,7 +333,7 @@ export function profileMenu(viewer, profile) {
 }
 // The button at the top of every screen: { to, label, href }, or null without profiles.
 export function profileSwitch(viewer, profile) {
-  if (!hasProfiles(viewer)) return null;
+  if (!hasProfiles(viewer) || isNewSystem()) return null; // no "מבט מנהל" in the new system (section 175)
   if (profile === 'manager' && landsOnTable(viewer)) return { to: 'mine', label: 'חזרה לטבלה', href: TABLE_HOME };
   return profile === 'manager'
     ? { to: 'mine', label: BACK_LABEL, href: MODES.mine.href }

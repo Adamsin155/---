@@ -223,8 +223,10 @@ async function toolSteps(browser, size) {
         if (!size.phone) {
           await page.locator('.pt-table tbody tr:first-child td:nth-child(12) .pt-cell').click();
           await page.waitForSelector('dialog.pt-dlg[open] .pt-tool-go');
-          assert.equal(await page.locator('dialog.pt-dlg[open] .pt-tool-go').getAttribute('data-tool'), 'char');
-          assert.match(await page.locator('dialog.pt-dlg[open] .pt-tool-go').textContent(), /פתיחת טופס איפיון/);
+          const go = await page.locator('dialog.pt-dlg[open] .pt-tool-go').evaluateAll((as) => as.map((a) => [a.dataset.tool, a.textContent.trim()]));
+          // The table managers get the step's own pages (section 175): to fill the form, or to read it; anyone else the old tool.
+          if (['owner', 'irit', 'ofir', 'lior'].includes(person)) assert.deepEqual(go, [['char-fill', 'ביצוע אפיון'], ['char-read', 'צפייה בטופס האפיון']]);
+          else assert.deepEqual(go, [['char', 'פתיחת טופס איפיון']]);
           if (person === 'owner') await shot(page, `step-tool--${size.name}`, false);
           await page.keyboard.press('Escape');
         }

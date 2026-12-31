@@ -48,10 +48,17 @@ test('"העולם של": everyone who owns a step, never someone who left, nobod
   for (const k of keys) assert.ok(owners.has(k), k);
 });
 
-test('who may mark: the managers every step, everyone else only their own', () => {
-  for (const m of [v(null), v('irit'), v('ofir'), v('lior'), v('nadia'), v('anna')]) {
+test('who may mark: the table managers every step, everyone else only their own', () => {
+  for (const m of [v(null), v('irit'), v('ofir'), v('lior')]) {
     assert.equal(canMarkStep(m, 'pkg.videos'), true, m.me || 'owner');
     assert.equal(canMarkStep(m, 'complaints'), true, m.me || 'owner'); // Adam's complaints: the owner account marks everything
+  }
+  // Nadia and Anna are not the table's managers (section 175): their own steps only.
+  for (const m of [v('nadia'), v('anna')]) {
+    assert.equal(canMarkStep(m, 'pkg.videos'), false, m.me);
+    assert.equal(canMarkStep(m, 'complaints'), true, m.me);
+    assert.equal(canMarkStep(m, 'char.access'), true, m.me);
+    assert.equal(canMarkStep(m, 'sched.date'), false, m.me);
   }
   assert.equal(canMarkStep(v('ilai'), 'setup.gfx'), true);
   assert.equal(canMarkStep(v('ilai'), 'scripts.ok'), false);

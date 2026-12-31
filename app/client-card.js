@@ -1,6 +1,7 @@
 // Client card: the client's protocol by phase, checked off by each person in
 // their role, with links, package quantities, shoot rounds, tasks, the weekly
 // call and a full history of who checked what and when.
+import { isNewSystem } from './new-system.js';
 import {
   PEOPLE, PROCESSES, SHOOT_TYPES, CLIENT_STATUS, LINKS, DELIVERABLES, CALL_TOPICS,
   STAFF_PEOPLE, ASSIGNABLE_PEOPLE, editorsFor, editorNames, NETWORKS, ESCALATIONS, BRIEF_FIELDS, BRIEF_REQUIRED, BRIEF_MUST, STATUS_FIELDS,
@@ -3217,6 +3218,10 @@ mountSession(async (staff) => {
   const [dir, viewer, vault] = await Promise.all([loadDirectory(), viewerOf(staff.email), taken('card-vault', () => canUseVault(id))]);
   Object.assign(directory, dir);
   ({ me, scope } = viewer);
+  // The new system: every member of staff reads every client's card (the owner, 31.12.2026; docs/ops.md,
+  // section 175; supabase/migrations/20270103150000_all_staff_read_clients.sql). The field sales (Stav) read it
+  // as the 'own' roles do: their own items, no office parts (no money, no history, no vault unless flagged).
+  if (scope === 'sales' && isNewSystem()) scope = 'own';
   viewerInfo = viewer;
   viewerError = viewer.error;
   vaultOk = vault;

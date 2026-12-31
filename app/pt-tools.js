@@ -3,8 +3,10 @@
 // a step's panel gives "פתיחת <tool>" when the step has one; "יצירת חוזה חדש" above the table.
 // Every button is a link to a page that already exists; who gets which is the rule the card and the
 // menu already apply (app/manager-rules.js, app/shell-rules.js). Pure: no DOM, no database.
-import { seesQuoteMoney, canBuildQuote } from './manager-rules.js';
+import { seesQuoteMoney, canBuildQuote, isTableManager } from './manager-rules.js';
 import { writesChar, menuOf } from './shell-rules.js';
+import { PEOPLE, isSales } from './protocol.js';
+import { stepsOf } from './process-mine.js';
 
 const enc = encodeURIComponent;
 const known = (v) => !!v && !v.error;
@@ -60,3 +62,36 @@ export function stepTool(viewer, stepId, clientId, ctx = {}) {
 // "יצירת חוזה חדש": the builder (index.html), for whoever builds quotes today.
 export const NEW_CONTRACT = { label: 'יצירת חוזה חדש', href: 'index.html' };
 export const mayNewContract = (viewer) => canBuildQuote(viewer);
+
+// ── A cell opens the step's own page (the owner, 31.12.2026; docs/ops.md, section 175) ──
+// For whoever owns the step (and the table's managers): the page where the step is done, for that client.
+// [{ key, label, href }]: usually one; "אפיון בוצע" gives two (to fill the form, or to read the filled one).
+// ctx: { vault: the person's vault flag, rows: the step settings }. In "צפייה בתור" the pages open read only.
+const cardHref = (id) => `client.html?id=${enc(id)}`;
+const one = (key, label, href) => ({ key, label, href });
+export const STEP_OPENS = {
+  'char.done': (v, id) => [
+    ...(writesChar(v) ? [one('char-fill', 'ביצוע אפיון', `intake.html?id=${enc(id)}&only=char`)] : []),
+    one('char-read', 'צפייה בטופס האפיון', `intake.html?id=${enc(id)}&doc=1`)],
+  'char.access': (v, id, ctx) => [ctx.vault === true ? one('vault', 'פתיחת הכספת', `client.html?id=${enc(id)}#tab-access`) : one('card', 'כרטיס הלקוח', cardHref(id))],
+  'sched.date': () => [one('calendar', 'פתיחת היומן', 'calendar.html')],
+  'setup.gfx': (v, id) => [one('card', 'כרטיס הלקוח', cardHref(id))],
+  'setup.metricool': (v, id) => [one('gantt', 'פתיחת הגאנט', `gantt.html?id=${enc(id)}`)],
+  'ops.gantt': (v, id) => [one('gantt', 'פתיחת הגאנט', `gantt.html?id=${enc(id)}`)],
+  'ops.scheduled': (v, id) => [one('gantt', 'פתיחת הגאנט', `gantt.html?id=${enc(id)}`)],
+  'shoot.confirm': (v, id) => [one('prep', 'לפני יום הצילום', `prep.html?id=${enc(id)}`)],
+  'shoot.done': (v, id) => [one('shoot', 'יום הצילום', `shoot.html?id=${enc(id)}`)],
+  'scripts.written': (v, id) => [one('scripts', 'פתיחת התסריטים', `scripts.html?id=${enc(id)}`)],
+  'scripts.ok': (v, id) => [one('scripts', 'פתיחת התסריטים', `scripts.html?id=${enc(id)}`)],
+  // Stav's deals are on deal.html (her list); for anyone else the client's contract, when they see money.
+  'sales.paid': (v, id) => (isSales(v.me) ? [one('deal', 'פתיחת העסקאות', 'deal.html')]
+    : seesQuoteMoney(v) ? [one('contract', 'פתיחת החוזה', `client.html?id=${enc(id)}#contract-docs`)] : []),
+  // An editor's own editing page, at the client; anyone else the Gantt.
+  'edit.edited': (v, id) => (PEOPLE[v.me]?.editor ? [one('editor', 'העריכה שלי', `editor.html#c-${enc(id)}`)] : [one('gantt', 'פתיחת הגאנט', `gantt.html?id=${enc(id)}`)]),
+};
+export const mayOpenStep = (viewer, stepId, rows = []) => known(viewer) && (isTableManager(viewer) || stepsOf(viewer.me, rows).has(stepId));
+export function stepOpens(viewer, stepId, clientId, ctx = {}) {
+  const f = STEP_OPENS[stepId];
+  if (!f || !mayOpenStep(viewer, stepId, ctx.rows || [])) return [];
+  return f(viewer, clientId, ctx);
+}

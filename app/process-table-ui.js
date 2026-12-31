@@ -16,10 +16,10 @@ import { loadContentMonths } from './card-metricool.js';
 import { byClient } from './content-month-logic.js';
 import { monthKey } from './edit-count.js';
 import { supabase, quoteLink, currentStaff } from './supa.js';
-import { clientTools, stepTool, mayNewContract, NEW_CONTRACT } from './pt-tools.js';
-import { canSeeQuoteList, isManager } from './manager-rules.js';
+import { clientTools, stepTool, stepOpens, mayNewContract, NEW_CONTRACT } from './pt-tools.js';
+import { canSeeQuoteList, isTableManager } from './manager-rules.js';
 import { PEOPLE, PROCESSES } from './protocol.js';
-import { worldOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows, canEditHighlight } from './process-mine.js';
+import { worldOf, peopleWithSteps, canMarkStep, ownerWords, cacheSettingRows, canEditHighlight, stepsOf, onlyOwnClients, editsClient } from './process-mine.js';
 import { viewingAs } from './view-as.js';
 import { TEXT_MAX, textProblem, TEXT_WORDS } from './process-rules.js';
 import {
@@ -69,7 +69,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
   let world = mine || start || '';  // "העולם של": '' is everyone
   let sort = 'new';       // "החדשים למעלה" (Ofir's default), 'old', 'name'
   let data = null;        // the raw rows
-  let table = null;       // processTable(...)
+  let table = null;       // processTable(...), cut to the world's own clients (Yariv: his only)
+  let full = null;        // processTable(...) of every client read
   let heavyAt = 0;
   let tab = 'table';      // 'table' | a domain key | 'quotes'
   let q = '';
@@ -168,8 +169,18 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
   function compute() {
     if (!data) return;
     rev += 1;
-    table = processTable({ ...data, pending }, new Date(), { nameOf: who, settings: settingsFn && ((id, def) => settingsFn(id, def, settingRows)) });
+    full = processTable({ ...data, pending }, new Date(), { nameOf: who, settings: settingsFn && ((id, def) => settingsFn(id, def, settingRows)) });
+    table = cut(full);
   }
+  // An editor whose world is "8. עריכה" alone (Yariv; section 175) sees only the clients he edits, in his own
+  // table and in "העולם של יריב". A client assigned to him comes on the next read (30 seconds).
+  function cut(t) {
+    if (!t || !world || !onlyOwnClients(world, settingRows)) return t;
+    const byId = new Map((data?.clients || []).map((c) => [c.id, c]));
+    const rows = t.rows.filter((r) => editsClient(byId.get(r.id), world));
+    return { ...t, rows, totals: { ...t.totals, active: rows.length, missingMonth: rows.filter((r) => r.flags.missingMonth).length } };
+  }
+  function setWorld(to) { world = to; tab = 'table'; filter = 'all'; moreOpen = false; table = cut(full); rev += 1; render(); }
 
   // ── One person's world: their domains only ("הטבלה שלי", "העולם של") ──
   // Exactly the domains of Ofir's table (app/process-mine.js worldOf): a shared step outside them (the accesses of
@@ -196,10 +207,17 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
     const people = peopleWithSteps(settingRows);
     const sel = h('select', {
       class: 'input', id: 'pt-world',
-      onchange: (e) => { world = e.target.value; tab = 'table'; filter = 'all'; moreOpen = false; render(); document.getElementById('pt-world')?.focus({ preventScroll: true }); },
+      onchange: (e) => { setWorld(e.target.value); document.getElementById('pt-world')?.focus({ preventScroll: true }); },
     }, h('option', { value: '' }, 'כולם'), ...people.map((p) => h('option', { value: p.key }, p.name)));
     sel.value = people.some((p) => p.key === world) ? world : '';
-    return h('div', { class: 'pt-world', 'data-k': 'world' }, h('label', { for: 'pt-world' }, 'העולם של'), sel,
+    // "הטבלה שלי" / "כל הטבלה" (the owner, 31.12.2026): a table manager with a world of their own (Irit, Ofir,
+    // Lior) lands on the whole table and switches to their own world and back with one button.
+    const own = band && viewer?.me && people.some((p) => p.key === viewer.me) ? viewer.me : null;
+    const flip = own ? h('button', {
+      type: 'button', class: 'ptb-btn pt-mine-btn', id: 'pt-mine-toggle', 'aria-pressed': String(world === own),
+      onclick: () => { setWorld(world === own ? '' : own); document.getElementById('pt-mine-toggle')?.focus({ preventScroll: true }); },
+    }, world === own ? 'כל הטבלה' : 'הטבלה שלי') : null;
+    return h('div', { class: 'pt-world', 'data-k': 'world' }, flip, h('label', { for: 'pt-world' }, 'העולם של'), sel,
       world && !band ? h('span', { class: 'pt-sub' }, `רואים בדיוק את מה ש${worldName()} רואה ב"הטבלה שלי"`) : null);
   }
 
@@ -230,7 +248,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
     patch(el,
       band ? null : worldBox(),
       band && tab !== 'table' ? null : stats(),
-      band ? (tab === 'table' && isManager(viewer) ? waBox() : null) : world ? null : waBox(),
+      band ? (tab === 'table' && isTableManager(viewer) ? waBox() : null) : world ? null : waBox(),
       band ? null : tabsRow(),
       unsavedBox(),
       error ? h('p', { class: 'pt-err', role: 'alert', 'data-k': 'err' }, error) : null,
@@ -470,7 +488,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
             clientCell(r),
             h('td', { class: `pt-hl${r.highlights ? '' : ' is-empty'}` }, hlFace(r)),
             ...(compact ? doms.map((d) => h('td', { class: 'grp' }, domainCell(r, d.key)))
-              : doms.flatMap((d) => d.steps.map((s, i) => h('td', { class: i === 0 ? 'grp' : null }, stepCell(r, s.id)))))))))),
+              : doms.flatMap((d) => d.steps.map((s, i) => h('td', { class: i === 0 ? 'grp' : null }, ...cellKids(r, s.id)))))))))),
       h('div', { class: 'pt-cards' }, ...rows.map(card)));
   }
   // The highlight: a button for whoever may edit it ("הוספת דגש" when empty, as in Ofir's table), text otherwise.
@@ -561,13 +579,52 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
     if (id === 'complaints' && s.state === 'stuck') face = s.value;
     const dom = r.domains.find((d) => d.key === s.domain);
     const under = late ? h('span', { class: 'pt-sub is-late' }, s.lateText)
-      : s.state === 'done' && s.date && !s.value ? h('span', { class: 'pt-sub' }, `בוצע ${dayText(s.date)}`)
+      : id === 'edit.edited' && s.edited ? h('span', { class: 'pt-sub pt-edited' }, s.edited)
+        : s.state === 'done' && s.date && !s.value ? h('span', { class: 'pt-sub' }, `בוצע ${dayText(s.date)}`)
         : !finished(s.state) && dom?.target && s.state !== 'unknown' && (SHOW_LATE || dom.target >= dayKeyIL(new Date())) ? h('span', { class: 'pt-sub' }, `יעד ${dayText(dom.target)}`)
           : s.state === 'missing' && s.text ? h('span', { class: `pt-sub${SHOW_LATE ? ' is-late' : ''}` }, short(s.text)) : null;
     const src = s.pending ? 'לא נשמר' : s.manual ? 'ידני' : /^Claude/.test(s.source || '') ? 'Claude' : s.source === 'מהיומן' && s.state === 'done' && s.value ? 'מהיומן' : null;
     if (s.pending) tone = `${tone} is-pending`;
     return h('button', { type: 'button', class: `pt-cell is-${tone}`, 'aria-label': label, title: [s.text || s.stateText, sourceLine(s)].filter(Boolean).join('. '), onclick: () => openStep(r, id) },
       h('span', { class: 'pt-face' }, face), under, src ? h('span', { class: 'pt-src' }, src) : null);
+  }
+  // The step's own page beside the cell, for the person's own steps (section 175): a link under the cell; two
+  // pages ("אפיון בוצע": to fill the form, or to read it) a small choice. The panel has them too (openStep).
+  const myOwn = new Set();
+  const ownSteps = () => { if (!myOwn.size && viewer?.me) for (const x of stepsOf(viewer.me, settingRows)) myOwn.add(x); return myOwn; };
+  const opensOf = (r, id) => stepOpens(viewer, id, r.id, { vault, rows: settingRows });
+  function cellKids(r, id) {
+    const cell = stepCell(r, id);
+    if (!ownSteps().has(id)) return [cell];
+    const list = opensOf(r, id);
+    if (!list.length) return [cell];
+    const name = `${r.name}: ${list.length > 1 ? stepOf(id)?.label || '' : list[0].label}`;
+    const go = list.length > 1
+      ? h('button', { type: 'button', class: 'pt-go', 'data-step': id, 'aria-haspopup': 'dialog', 'aria-label': name, onclick: (e) => openChoice(r, id, e.currentTarget) }, 'פתיחה ▾')
+      : h('a', { class: 'pt-go', 'data-step': id, 'data-tool': list[0].key, href: list[0].href, 'aria-label': name }, list[0].label);
+    return [h('div', { class: 'pt-cw' }, cell, go)];
+  }
+  function openChoice(r, id, from) {
+    const list = opensOf(r, id);
+    fill(dlg,
+      h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, `${r.name} · ${stepOf(id)?.label || ''}`), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
+      h('div', { class: 'dlg-body' }, h('ul', { class: 'pt-tools-list', 'aria-label': 'פתיחה' },
+        ...list.map((t) => h('li', {}, h('a', { class: 'btn pt-tool pt-open', 'data-tool': t.key, href: t.href }, t.label))))));
+    popNear(from);
+  }
+  // A small window beside what opened it (a computer); from below on a phone.
+  function popNear(from) {
+    dlg.classList.add('is-pop');
+    dlg.showModal();
+    if (from && window.matchMedia?.('(min-width: 701px)').matches) {
+      const b = from.getBoundingClientRect();
+      const w = dlg.offsetWidth;
+      const hgt = dlg.offsetHeight;
+      const left = Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8));
+      const top = Math.max(8, Math.min(b.bottom + 6, window.innerHeight - hgt - 8));
+      dlg.style.cssText = `margin:0;position:fixed;inset:${top}px auto auto ${left}px`;
+    }
+    dlg.querySelector('.pt-tool')?.focus();
   }
   // "מהיומן, נבדק 29.12".
   const sourceLine = (s) => (s.source ? `${s.source}${s.checked && !s.pending ? `, נבדק ${dayText(s.checked)}` : ''}` : '');
@@ -640,7 +697,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
         h('details', { class: 'pt-how' }, h('summary', {}, 'הפרוטוקול: איך עושים, בלי לסמן'), h('ol', {}, ...how))),
       h('div', { class: 'pt-owners' }, h('span', { class: 'pt-owners-l', id: `pt-own-${key}` }, 'אחראים'),
         h('div', { class: 'pt-owners-v', role: 'note', 'aria-labelledby': `pt-own-${key}` }, owners || 'המנהלים'),
-        isManager(viewer) ? h('a', { class: 'pt-owners-go', href: 'owner.html#settings' }, 'שינוי בהגדרות שלבים') : null));
+        isTableManager(viewer) ? h('a', { class: 'pt-owners-go', href: 'owner.html#settings' }, 'שינוי בהגדרות שלבים') : null));
   }
   const firstLine = (t) => { const s = String(t).split(/[.!?]\s/)[0]; return s.length > 140 ? `${s.slice(0, 139)}…` : s.replace(/\.$/, ''); };
   function domainBody(key) {
@@ -657,7 +714,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
           h('th', { scope: 'col' }, 'יעד'), h('th', { scope: 'col' }, 'בפועל'), h('th', { scope: 'col' }, 'מצב'), h('th', { scope: 'col', class: 'pt-hl-h' }, 'הערות'))),
         h('tbody', {}, ...list.map(({ row: r, domain: x }) => h('tr', { 'data-k': r.id },
           clientCell(r),
-          ...d.steps.map((s) => h('td', {}, stepCell(r, s.id))),
+          ...d.steps.map((s) => h('td', {}, ...cellKids(r, s.id))),
           h('td', { class: 'pt-when' }, x.target ? dayText(x.target) : '-'),
           h('td', { class: 'pt-when' }, x.actual ? dayText(x.actual) : '-'),
           h('td', { class: `pt-when${x.lateDays ? ' is-late' : ''}` }, x.lateText || (x.state === 'done' ? 'הושלם' : STATE_WORDS[x.state] || (x.state === 'late' ? 'באיחור' : ''))),
@@ -679,11 +736,11 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
           h('th', { scope: 'col', class: 'pt-hl-h' }, 'הערות'))),
         h('tbody', {}, ...list.map(({ row: r, domain: x }) => h('tr', { 'data-k': r.id },
           clientCell(r),
-          ...counts.map(([id]) => h('td', { class: 'pt-stepc pt-cntc' }, stepCell(r, id))),
+          ...counts.map(([id]) => h('td', { class: 'pt-stepc pt-cntc' }, ...cellKids(r, id))),
           ...(timed ? [h('td', { class: 'pt-when' }, x.target ? dayText(x.target) : '-'),
             h('td', { class: 'pt-when' }, x.actual ? dayText(x.actual) : '-'),
             h('td', { class: 'pt-when pt-where' }, x.lateText || (x.state === 'done' ? 'הושלם' : STATE_WORDS[x.state] || (x.state === 'late' ? 'בעבודה' : '')) || '-')] : []),
-          ...d.steps.map((s) => h('td', { class: 'pt-stepc' }, stepCell(r, s.id))),
+          ...d.steps.map((s) => h('td', { class: 'pt-stepc' }, ...cellKids(r, s.id))),
           h('td', { class: 'pt-hl' }, notes(r) || ''))))));
   }
 
@@ -843,6 +900,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
       h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, r.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
       h('div', { class: 'dlg-body' },
         h('p', { class: 'pt-dlg-sub' }, `${dom.no}. ${dom.name} - ${s.label}${s.owner ? ` · אחראי: ${PEOPLE[s.owner]?.name || s.owner}` : ''}`),
+        opensRow(r, id),
         h('p', {}, h('b', {}, late ? `באיחור, ${s.lateText}` : s.stateText), s.text ? ` · ${s.text}` : ''),
         s.source ? h('p', { class: 'pt-sub' }, `המקור: ${sourceLine(s)}`) : null,
         s.manual && s.auto ? h('p', { class: 'pt-sub' }, `מהמערכת: ${STATE_WORDS[s.auto.state] || ''}${s.auto.text ? `, ${s.auto.text}` : ''}${s.auto.source ? ` (${s.auto.source})` : ''}`) : null,
@@ -860,7 +918,7 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
             h('span', {}, `${x.by}: ${x.from} ← ${x.to}`), h('span', { class: 'pt-sub' }, `${dayText(String(x.at).slice(0, 10))}${x.note ? ` · ${x.note}` : ''}`),
             i === 0 ? sideBtn('להחזיר לערך הקודם', previousMark(history, 0)) : null)))) : null),
       h('div', { class: 'dlg-foot' },
-        toolLink(r, id),
+        opensOf(r, id).length ? null : toolLink(r, id),
         h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => dlg.close() }, 'ביטול'),
         h('button', { type: 'submit', class: 'btn btn-primary' }, s.pending ? 'לנסות שוב' : 'שמירה'))));
@@ -877,17 +935,24 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
       h('div', { class: 'dlg-head' }, h('h2', { id: 'pt-dlg-h' }, r.name), h('button', { type: 'button', class: 'close', 'aria-label': 'סגירה', onclick: () => dlg.close() }, '×')),
       h('div', { class: 'dlg-body' },
         h('p', { class: 'pt-dlg-sub' }, `${dom.no}. ${dom.name} - ${s.label}${owners ? ` · אחראי: ${owners}` : ''}`),
+        opensRow(r, id),
         h('p', {}, h('b', {}, late ? `באיחור, ${s.lateText}` : s.stateText), s.text ? ` · ${s.text}` : ''),
         s.source ? h('p', { class: 'pt-sub' }, `המקור: ${sourceLine(s)}`) : null,
         s.note ? h('p', {}, `הערה: ${s.note}`) : null,
         h('p', { class: 'pt-readonly', role: 'note' }, owners ? `את השלב הזה מסמן/ת ${owners}. אפשר רק לראות.` : 'את השלב הזה מסמנים המנהלים. אפשר רק לראות.')),
       h('div', { class: 'dlg-foot' },
-        toolLink(r, id),
+        opensOf(r, id).length ? null : toolLink(r, id),
         h('a', { class: 'btn btn-ghost', href: clientUrl(r.id) }, 'כרטיס הלקוח'),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: () => dlg.close() }, 'סגירה')));
     dlg.showModal();
   }
 
+  // The step's own pages (section 175), first in its panel: one button each.
+  function opensRow(r, id) {
+    const list = opensOf(r, id);
+    return list.length ? h('div', { class: 'pt-opens', role: 'group', 'aria-label': 'פתיחה' },
+      ...list.map((t) => h('a', { class: 'btn btn-sm pt-tool-go pt-open', 'data-tool': t.key, href: t.href }, t.label))) : null;
+  }
   // "פתיחת <tool>": the page the step is worked in, when it has one and this person may open it (app/pt-tools.js).
   function toolLink(r, id) {
     const t = stepTool(viewer, id, r.id, { vault });
@@ -903,18 +968,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
       h('div', { class: 'dlg-body' },
         h('ul', { class: 'pt-tools-list', 'aria-label': 'פתיחה' }, ...list.map((t) => h('li', {}, h('a', { class: 'btn pt-tool', 'data-tool': t.key, href: t.href }, t.label)))),
         h('button', { type: 'button', class: 'btn btn-ghost pt-tool-map', onclick: () => openMap(row) }, 'כל השלבים של הלקוח')));
-    dlg.classList.add('is-pop');
-    dlg.showModal();
     // A computer: next to the name (RTL: its right edge on the name's right edge), inside the screen.
-    if (from && window.matchMedia?.('(min-width: 701px)').matches) {
-      const b = from.getBoundingClientRect();
-      const w = dlg.offsetWidth;
-      const hgt = dlg.offsetHeight;
-      const left = Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8));
-      const top = Math.max(8, Math.min(b.bottom + 6, window.innerHeight - hgt - 8));
-      dlg.style.cssText = `margin:0;position:fixed;inset:${top}px auto auto ${left}px`;
-    }
-    dlg.querySelector('.pt-tool')?.focus();
+    popNear(from);
   }
 
   // ── The client's map: every domain, the next step, what is late ──
@@ -930,7 +985,8 @@ export function mountProcessTable(el, { viewer, toast = () => {}, mine = null, b
         row.highlights ? h('p', { class: 'pt-map-hl' }, `דגשים: ${row.highlights}`) : null,
         h('ol', { class: 'pt-map-list' }, ...row.domains.filter((d) => !worldDomains() || worldDomains().includes(d.key)).map((d) => h('li', { class: `pt-map-d is-${!SHOW_LATE && d.state === 'stuck' ? 'open' : d.state}`, id: `pt-map-${d.key}` },
           h('div', { class: 'pt-map-dh' }, h('b', {}, `${d.no}. ${d.name}`), h('span', { class: d.lateDays ? 'is-late' : 'pt-sub' }, d.lateText || d.when || (d.state === 'done' ? 'הושלם' : ''))),
-          h('ul', {}, ...d.steps.map((id) => {
+          // A step shown inside this domain in the person's world (Anna's and Nadia's accesses in "5. הקמה").
+          h('ul', {}, ...[...(worldNow()?.extra[d.key] || []), ...d.steps].map((id) => {
             const s = row.steps[id];
             return h('li', {}, h('button', { type: 'button', class: 'pt-map-step', onclick: () => openStep(row, id) },
               h('span', { class: `pt-dot is-${finished(s.state) ? 'ok' : s.lateDays ? 'late' : s.state === 'work' ? 'part' : ['stuck', 'missing'].includes(s.state) ? HOT : 'open'}` }),

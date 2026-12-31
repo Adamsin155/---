@@ -202,3 +202,16 @@ html[data-band-page] .ptb-page { margin: 0 calc(-1 * var(--bleed-r, 0px)) var(--
   html[data-band-page] .ptb-page { padding-bottom: 12px; }
   .ptb-page .ptb-row { flex-wrap: wrap; }
 }
+/* Section 175 (31.12.2026): "הטבלה שלי" / "כל הטבלה" beside "העולם של"; a cell's own page under it. */
+.ptb-head .pt-world .pt-mine-btn { margin-inline-end: 6px; }
+.ptb-head .pt-world .pt-mine-btn[aria-pressed="true"] { background: var(--ds-surface); color: var(--ds-ink); }
+.pt-cw { display: flex; flex-direction: column; height: 100%; min-height: 72px; }
+.ptb .pt-table tbody .pt-cw > .pt-cell { flex: 1 1 auto; height: auto; min-height: 50px; }
+.ptb .pt-domain .pt-cw { min-height: 46px; }
+.ptb .pt-domain .pt-cw > .pt-cell { min-height: 32px; }
+.pt-cw > .pt-go { display: block; width: 100%; box-sizing: border-box; padding: 3px 4px 5px; border: 0; background: transparent; color: var(--ds-navy-text, #1f2a5a); font: inherit; font-size: 12.5px; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: normal; line-height: 1.25; }
+.pt-cw > .pt-go:hover { background: var(--ds-ground); }
+.pt-cw > .pt-go:focus-visible { outline: 2px solid var(--ds-hot); outline-offset: -2px; }
+.pt-opens { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.pt-opens .btn { min-height: 40px; }
+.pt-cell .pt-edited { font-weight: 600; }

@@ -24,7 +24,7 @@ import { forgetPlace } from './visit.js';
 import { isNewSystem } from './new-system.js';
 import { bandHere, bandToolsOf, backHere, titleOf, toolIsHere, BACK_TO_TABLE } from './band-rules.js';
 import {
-  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf, moreOf,
+  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf, moreOf, bandMore,
 } from './shell-rules.js';
 
 const WIDE = '(min-width: 1024px)';
@@ -509,7 +509,7 @@ function buildBand(viewer) {
   const btn = document.getElementById('ptb-more');
   const list = document.getElementById('ptb-more-list');
   if (!btn || !list) return;
-  const items = moreOf(viewer);
+  const items = typeof bandMore === "function" ? bandMore(viewer) : moreOf(viewer);
   const top = h('div', { class: 'ptb-more-top', id: 'ptb-more-top' });
   const spill = h('div', { class: 'ptb-more-spill', id: 'ptb-more-spill' });
   list.replaceChildren(top, spill, ...items.map((it) => h('a', { class: 'ptb-more-a', href: it.href, 'data-menu': it.id }, it.label)));
