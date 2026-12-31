@@ -123,6 +123,30 @@
 
   if (!shell) return;
 
+  // ── The new system's band (docs/ops.md, section 174) ──
+  // Kept only by the new system's app/shell.js, for whoever lands on the table: no side menu is drawn,
+  // and the old top bar stays out of sight (shell.css) until the band takes its place. Not on a device
+  // that picked the live system, and not on the pages that never get the band.
+  var forced = null;
+  try { forced = window.localStorage.getItem('astrateg.ns.force'); } catch (e) { forced = null; }
+  if (shell.band === 1 && forced !== 'live') {
+    if (/(^|\/)(makeup|bookkeeper|intake-link|staff-privacy)\.html$/.test(window.location.pathname)) return;
+    root.setAttribute('data-band-early', '');
+    var unband = function () { root.removeAttribute('data-band-early'); };
+    if (typeof MutationObserver !== 'function') return;
+    var watchBlock = function () {
+      var block = document.getElementById('login-block');
+      if (!block) return false;
+      var seen = new MutationObserver(function () { if (!block.hidden) { seen.disconnect(); unband(); } });
+      seen.observe(block, { attributes: true, attributeFilter: ['hidden'] });
+      return true;
+    };
+    if (!watchBlock()) document.addEventListener('DOMContentLoaded', watchBlock);
+    // Never kept out of sight for long: a page that mounts no shell (a shared link) shows its bar again.
+    setTimeout(unband, 4000);
+    return;
+  }
+
   // ── The frame, as it was last drawn for this person ──
   var el = function (tag, attrs, text) {
     var node = document.createElement(tag);

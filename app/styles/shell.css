@@ -314,3 +314,8 @@ body::before {
 .sn-by { margin: 0; font-size: 13.5px; color: var(--ds-ink-2); }
 @media (max-width: 760px) { .sn-banner { padding: 10px 12px 12px; } .sn-body { font-size: 16px; } }
 @media print { .sn-banner { display: none; } }
+
+/* The new system's band on every staff page (docs/ops.md, section 174; app/shell-gate.js, app/shell.js):
+   while it is on its way the old top bar keeps its place out of sight, and no bottom bar is held for. */
+html[data-band-early] body > header.topbar { visibility: hidden; }
+@media (max-width: 1023.98px) { html[data-band-early][data-boot=''] body::after { content: none; } }
