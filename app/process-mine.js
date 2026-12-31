@@ -8,7 +8,7 @@
 // Pure: no DOM, no network (tests/process-mine.test.mjs). `rows` are public.process_settings' rows
 // (loadSettings); with none, the defaults.
 import { PEOPLE } from './protocol.js';
-import { isManager } from './manager-rules.js';
+import { isTableManager } from './manager-rules.js';
 import { isOwnerView } from './team-rules.js';
 import { DEFAULT_OWNERS, SETTINGS_STEPS, settingsByStep, settingsFor } from './process-settings.js';
 
@@ -42,11 +42,12 @@ export function peopleWithSteps(rows = []) {
 }
 // "הטבלה שלי" in the menu: a known person who owns a step.
 export const hasMyTable = (viewer, rows = []) => !!viewer && !viewer.error && !!viewer.me && stepsOf(viewer.me, rows).size > 0;
-// Who may mark a step on the screen: the owners and the managers every step, everyone else their own.
+// Who may mark a step on the screen: the owners and the table's managers (Irit, Ofir, Lior; section 175)
+// every step, everyone else their own (Anna and Nadia too).
 // (The database decides as well: supabase/migrations/20270103130000_process_marks_owner.sql.)
 export function canMarkStep(viewer, step, rows = []) {
   if (!viewer || viewer.error) return false;
-  if (isManager(viewer)) return true;
+  if (isTableManager(viewer)) return true;
   return stepsOf(viewer.me, rows).has(step);
 }
 // The names of a step's owners, "אנה, נדיה" ('' for nobody's).
@@ -102,3 +103,16 @@ export function worldOf(person, rows = []) {
 // (public.is_manager(): the owners, Irit, Ofir and Lior; not Anna and Nadia). In "צפייה בתור" nobody (no writes).
 export const HIGHLIGHT_EDITORS = ['irit', 'ofir', 'lior'];
 export const canEditHighlight = (v) => isOwnerView(v) || (!!v && !v.error && HIGHLIGHT_EDITORS.includes(v.me));
+
+// ── Only one's own clients (the owner, 31.12.2026; docs/ops.md, section 175) ──
+// An editor whose whole world is "8. עריכה" (Yariv) sees in the table only the clients he edits: the
+// client's editor or second editor, or the editor of one of its shoot rounds (as private.my_assigned_clients
+// in the database). A client assigned to him shows on the next refresh (every 30 seconds).
+export const editsClient = (client, person) => !!person && !!client && (
+  client.editor === person || client.editor2 === person
+  || (Array.isArray(client.rounds) && client.rounds.some((r) => r && (r.editor === person || r.editor2 === person))));
+export function onlyOwnClients(person, rows = []) {
+  if (!person || !PEOPLE[person]?.editor) return false;
+  const { domains, extra } = worldOf(person, rows);
+  return domains.length === 1 && domains[0] === 'edit' && !Object.keys(extra).length;
+}

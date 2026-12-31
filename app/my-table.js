@@ -12,7 +12,7 @@ import { $, toast, mountSession, directory, viewerOf } from './protocol-ui.js';
 import { hasMyTable, cacheSettingRows } from './process-mine.js';
 import { loadSettings } from './process-settings-data.js';
 import { mountProcessTable } from './process-table-ui.js';
-import { isManager } from './manager-rules.js';
+import { isTableManager } from './manager-rules.js';
 import { homeLink } from './shell-rules.js';
 import { mountStaffTasks } from './staff-tasks-ui.js';
 import { mountApprovals } from './approvals-ui.js';
@@ -24,7 +24,9 @@ mountSession(async (staff) => {
   const [dir, v, rows] = await Promise.all([loadDirectory(), viewerOf(staff.email), loadSettings().catch(() => null)]);
   Object.assign(directory, dir);
   if (rows && !rows.missing) cacheSettingRows(rows);
-  const manager = isManager(v);
+  // The table's managers (the owners, Irit, Ofir, Lior; docs/ops.md, section 175) land on the whole table and
+  // switch to their own world with "הטבלה שלי"; Anna, Nadia and everyone else see their own world only.
+  const manager = isTableManager(v);
   if (!manager && !hasMyTable(v, rows || [])) {
     const home = homeLink(v);
     $('na-home').href = home.href === 'my-table.html' ? 'clients.html' : home.href;
@@ -32,11 +34,10 @@ mountSession(async (staff) => {
     return;
   }
   $('mt-page').hidden = false;
-  // A manager opens on their own world (the owners, who are nobody's world, on "כולם") and may switch.
   const ui = mountProcessTable($('view-mine'), {
     viewer: v, toast,
     mine: manager ? null : v.me,
-    start: manager ? (v.me && hasMyTable(v, rows || []) ? v.me : '') : null,
+    start: manager ? '' : null,
     band: { world: $('ptb-world'), tabs: $('ptb-tabs') },
   });
   const who = { me: v.me, scope: v.scope, error: v.error };

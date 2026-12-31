@@ -7,7 +7,7 @@
 // Names of screens and the person's own name: nothing from the database's tables.
 // No DOM here, so node can test it (tests/shell.test.mjs holds it equal to the rules).
 import {
-  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, avatarFill, initialsOf, nameOf, pageOf,
+  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, avatarFill, initialsOf, nameOf, pageOf, landsOnTable,
 } from './shell-rules.js';
 
 export const SHELL_KEY = 'astrateg.shell';
@@ -67,5 +67,8 @@ export function shellState(viewer, { email = '', uid = '' } = {}) {
   return {
     v: SHELL_VERSION, uid, home: menuOf(viewer)[0].href, menus, pages,
     who: [name, initialsOf(name), avatarFill(viewer?.me || null)],
+    // The new system's band (docs/ops.md, section 174): whoever lands on the table has no side menu on
+    // any page, so the gate draws none and keeps the old top bar out of sight until the band is there.
+    ...(landsOnTable(viewer) ? { band: 1 } : {}),
   };
 }

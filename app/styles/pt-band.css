@@ -148,7 +148,7 @@ body.ptb .toast { z-index: 60; }
   .ptb-side { display: contents; }
   .ptb-acts { gap: 6px; order: 3; flex-basis: 100%; }
   .ptb-head .pt-world select, .ptb-head .pt-world-name { min-width: 96px; }
-  .ptb-btn { min-height: 40px; padding: 6px 10px; font-size: 13.5px; }
+  .ptb-btn { min-height: 44px; padding: 6px 10px; font-size: 13.5px; } /* a finger's size (the worst-case sweep) */
   .ptb .pt-kp { flex-direction: column; align-items: stretch; gap: 10px; }
   .ptb .pt-kp-i { max-width: none; }
   .ptb .pt-kp-i b { font-size: 26px; min-width: 64px; }
@@ -167,8 +167,8 @@ body.ptb .toast { z-index: 60; }
 .ptb .ptb-inbox-b[aria-expanded="true"] { background: var(--ds-ground); border-color: var(--ds-navy); font-weight: 700; }
 .ptb-fold { margin-bottom: 14px; }
 
-/* Only this page loads this file: the whole page is white under the band (Ofir's). */
-html { background: var(--ds-surface); }
+/* On my-table.html the whole page is white under the band (Ofir's); the other pages keep their own look. */
+html:not([data-band-page]) { background: var(--ds-surface); }
 /* "צפייה בתור" in the band (app/view-as-ui.js): a band button like the others. */
 .ptb-acts .ptb-btn.va-btn { display: inline-flex; background: transparent; color: var(--ds-on-navy); border: 1px solid color-mix(in srgb, var(--ds-on-navy) 38%, transparent); box-shadow: none; opacity: 1; min-height: 38px; }
 .ptb-acts .ptb-btn.va-btn:hover { background: color-mix(in srgb, var(--ds-on-navy) 12%, transparent); }
@@ -186,3 +186,32 @@ html { background: var(--ds-surface); }
   .ptb-more-wrap { position: static; }
   .ptb-more-list { inset-inline: 0; width: auto; }
 }
+
+/* ── The same band on every other staff page of the new system (docs/ops.md, section 174; app/shell.js
+   bandMarkup): edge to edge at the top, the page's own content under it as before. ── */
+html[data-band-page] body { padding-top: 0; }
+html[data-band-page] body > header.topbar { display: none !important; }
+html[data-band-page] .ptb-page { margin: 0 calc(-1 * var(--bleed-r, 0px)) var(--ds-gap) calc(-1 * var(--bleed-l, 0px)); padding-bottom: 16px; }
+.ptb-page .ptb-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ptb-acts .ptb-tool { background: var(--ds-surface); color: var(--ds-navy-text); border-color: var(--ds-surface); font-weight: 700; }
+.ptb-acts .ptb-tool[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--ds-hot); }
+.ptb-more-spill { display: grid; gap: 2px; }
+.ptb-more-spill:not(:empty) { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--ds-line, #e3e6ef); }
+.ptb-more-spill .ptb-more-a { font-weight: 700; color: var(--ds-navy-text); }
+@media (max-width: 700px) {
+  html[data-band-page] .ptb-page { padding-bottom: 12px; }
+  .ptb-page .ptb-row { flex-wrap: wrap; }
+}
+/* Section 175 (31.12.2026): "הטבלה שלי" / "כל הטבלה" beside "העולם של"; a cell's own page under it. */
+.ptb-head .pt-world .pt-mine-btn { margin-inline-end: 6px; }
+.ptb-head .pt-world .pt-mine-btn[aria-pressed="true"] { background: var(--ds-surface); color: var(--ds-ink); }
+.pt-cw { display: flex; flex-direction: column; height: 100%; min-height: 72px; }
+.ptb .pt-table tbody .pt-cw > .pt-cell { flex: 1 1 auto; height: auto; min-height: 50px; }
+.ptb .pt-domain .pt-cw { min-height: 46px; }
+.ptb .pt-domain .pt-cw > .pt-cell { min-height: 32px; }
+.pt-cw > .pt-go { display: block; width: 100%; box-sizing: border-box; padding: 3px 4px 5px; border: 0; background: transparent; color: var(--ds-navy-text, #1f2a5a); font: inherit; font-size: 12.5px; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: normal; line-height: 1.25; }
+.pt-cw > .pt-go:hover { background: var(--ds-ground); }
+.pt-cw > .pt-go:focus-visible { outline: 2px solid var(--ds-hot); outline-offset: -2px; }
+.pt-opens { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.pt-opens .btn { min-height: 40px; }
+.pt-cell .pt-edited { font-weight: 600; }

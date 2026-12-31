@@ -275,6 +275,8 @@ export function clientRow(client, data = {}, now = new Date(), { nameOf: personN
   // Edited: every video of the package edited (the counters) closes it too.
   if (auto['edit.edited'].state !== 'done' && vids?.total && vids.done >= vids.total) auto['edit.edited'] = { state: 'done', text: `נערכו ${vids.done} מתוך ${vids.total}`, source: SOURCE.drive };
   else if (auto['edit.edited'].state === 'none' && vids?.done > 0) auto['edit.edited'] = { ...auto['edit.edited'], state: 'work', text: `נערכו ${vids.done} מתוך ${vids.total}`, source: SOURCE.drive };
+  // "נערכו X מתוך Y" on the cell itself, whatever its state (Yariv's table, section 175): from the counters (Drive).
+  if (vids?.total && vids.done !== null && vids.done !== undefined) auto['edit.edited'] = { ...auto['edit.edited'], edited: `נערכו ${vids.done} מתוך ${vids.total}` };
   // Videos this month (the owner's rule): published or scheduled this month against the month's
   // target (the contract's own number a month, else the package over the contract's months). Pink only
   // in the last 10 days of the month; failed posts apart; only after the shoot, never for an ended

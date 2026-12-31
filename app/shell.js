@@ -12,16 +12,19 @@
 // from the manager's. It is the only switch (Irit's two menu entries are gone, 7.10.2026).
 // Also here: the small motion helpers (page entrance, numbers that count up once,
 // view transitions for a filter), all off under prefers-reduced-motion.
-import { staffPerson, sessionUser } from './supa.js';
+import { staffPerson, sessionUser, signOutHere } from './supa.js';
 import { startFeel } from './feel.js';
 import { shellState, SHELL_KEY } from './shell-state.js';
 import './session-store.js'; // every page with the shell: a kept page belongs to one account (docs/ops.md, section 60)
 import { h } from './quote-doc.js';
 import { mountNoteBanner } from './staff-notes-ui.js';
 import { PEOPLE, scopeOf, isSilent, oneScreenOf } from './protocol.js';
-import { setMode, modeOf } from './manager-rules.js';
+import { setMode, modeOf, resetMode } from './manager-rules.js';
+import { forgetPlace } from './visit.js';
+import { isNewSystem } from './new-system.js';
+import { bandHere, bandToolsOf, backHere, titleOf, toolIsHere, BACK_TO_TABLE } from './band-rules.js';
 import {
-  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf, moreOf, bandGantt,
+  menuOf, profileMenu, profileOf, profileSwitch, barOf, groupsOf, currentOf, inMenu, avatarFill, initialsOf, nameOf, moreOf, bandMore,
 } from './shell-rules.js';
 
 const WIDE = '(min-width: 1024px)';
@@ -339,6 +342,12 @@ export async function mountShell(email) {
   // "ניהול תהליכים" (my-table.html, <html data-band>; docs/ops.md, section 173): Ofir's full-width page has no
   // side menu and no bottom bar. Its band holds "עוד" (every other page of the person's menu) instead.
   if (document.documentElement.hasAttribute('data-band')) { await mountBandShell(email); return; }
+  // Every other staff page in the new system, for whoever lands on the table (docs/ops.md, section 174):
+  // the same band at the top with "חזרה לטבלה", and no old side menu or top bar. The page itself stays.
+  if (isNewSystem()) {
+    const viewer = await viewerFor(email);
+    if (bandHere(viewer, pageOf(location.pathname), { newSystem: true })) { await mountBandShell(email, { page: true }); return; }
+  }
   // The frame may be there already, as it was last drawn for this person in this tab
   // (app/shell-gate.js put it into the first paint): it is taken over, and drawn again
   // from the server's answer.
@@ -364,45 +373,189 @@ export async function mountShell(email) {
   import('./view-as-ui.js').then((m) => m.mountViewAs()).catch(() => {});
 }
 
-async function mountBandShell(email) {
+async function mountBandShell(email, { page = false } = {}) {
   startFeel();
   whenShown(() => enterPage());
   const viewer = await viewerFor(email);
   const one = viewer && !viewer.error ? oneScreenOf(viewer.me) : null;
-  if (one) { location.replace(one); return; }
+  if (one && pageOf(location.pathname) !== one) { location.replace(one); return; }
+  if (page) await bandMarkup();
   buildBand(viewer);
   mountNoteBanner(viewer);
+  if (page) hideRepeats(menuOf(viewer));
   remember(viewer, email);
   import('./view-as-ui.js').then((m) => m.mountViewAs()).catch(() => {});
 }
-// The band's tools: "גאנט תוכן" for whoever has it in the menu (the owner: Ilai must see it at once), and
-// "עוד": the list of every other page (shell-rules.js moreOf), opened under the button.
+
+const pageOf = (pathname) => String(pathname || '').split('/').pop() || 'index.html';
+
+// The band of my-table.html, on a page that has the old top bar (docs/ops.md, section 174): the same
+// elements (#ptb-head, #ptb-acts, #ptb-more, #ptb-more-list) and the same styles (pt-band.css). What
+// the page's code already wired in its top bar (the way out, "התראות", who is signed in) moves into
+// the band as it is; the old top bar and the side menu drawn early (shell-gate.js) go.
+async function bandMarkup() {
+  const root = document.documentElement;
+  if (document.getElementById('ptb-head')) return;
+  // The band's styles first (the buttons are measured to fit one row on a phone); never held for long.
+  if (!document.querySelector('link[data-pt-band-css]')) {
+    const link = h('link', { rel: 'stylesheet', href: new URL('./styles/pt-band.css', import.meta.url).href, 'data-pt-band-css': '' });
+    const loaded = new Promise((done) => { link.addEventListener('load', done); link.addEventListener('error', done); setTimeout(done, 3000); });
+    document.head.append(link);
+    await loaded;
+  }
+  root.setAttribute('data-band', '');
+  root.setAttribute('data-band-page', '');
+  const top = document.querySelector('header.topbar');
+  const title = titleOf({ product: top?.querySelector('.brand-product')?.textContent, docTitle: document.title });
+  const acts = h('div', { class: 'ptb-acts session', id: 'ptb-acts' });
+  if (backHere(pageOf(location.pathname))) acts.append(h('a', { class: 'ptb-btn ptb-back', id: 'ptb-back', href: 'my-table.html' }, BACK_TO_TABLE));
+  let inbox = document.getElementById('btn-inbox');
+  if (inbox) inbox.classList.add('ptb-btn');
+  else inbox = ownInbox();
+  if (inbox) acts.append(inbox);
+  acts.append(h('div', { class: 'ptb-more-wrap' },
+    h('button', { type: 'button', class: 'ptb-btn', id: 'ptb-more', 'aria-expanded': 'false', 'aria-controls': 'ptb-more-list', hidden: true }, 'עוד'),
+    h('nav', { class: 'ptb-more-list', id: 'ptb-more-list', 'aria-label': 'עוד עמודים', hidden: true })));
+  // Who is signed in (the page's code writes it): kept, out of sight, as on my-table.html.
+  const who = h('span', { class: 'ptb-who', hidden: true });
+  for (const id of ['session-dot', 'session-who']) { const el = document.getElementById(id); if (el) who.append(el); }
+  acts.append(who);
+  let out = document.getElementById('btn-logout');
+  if (!out) {
+    // index.html and quotes.html have no way out in their bar: the band's own, as the session code does it.
+    out = h('button', { type: 'button', id: 'btn-logout' }, 'התנתקות');
+    out.addEventListener('click', async () => { resetMode(); forgetPlace(); await signOutHere(); location.reload(); });
+  }
+  out.className = 'ptb-btn ptb-out';
+  out.hidden = false;
+  out.removeAttribute('data-early-shown');
+  acts.append(out);
+  const head = h('header', { class: 'ptb-head ptb-page', id: 'ptb-head' },
+    h('div', { class: 'ptb-row' },
+      h('div', { class: 'ptb-title', id: 'ptb-title' }, title),
+      h('div', { class: 'ptb-side' }, h('div', { class: 'ptb-world', id: 'ptb-world' }), acts)));
+  document.body.prepend(head);
+  // Edge to edge: the band reaches over the body's own margin, whatever it is on this page and screen.
+  const bleed = () => {
+    const cs = getComputedStyle(document.body);
+    head.style.setProperty('--bleed-l', cs.paddingLeft);
+    head.style.setProperty('--bleed-r', cs.paddingRight);
+  };
+  bleed();
+  window.addEventListener('resize', bleed);
+  if (top) { top.hidden = true; top.style.display = 'none'; }
+  document.getElementById('app-side')?.remove();
+  document.getElementById('profile-switch')?.remove();
+  for (const early of document.querySelectorAll('[data-early]')) early.remove();
+  document.body.classList.remove('has-shell', 'has-tabbar');
+  root.removeAttribute('data-band-early');
+  // "המשימות שלי" left the new system (the owner, 31.12.2026): a page's own link to it goes back to the table.
+  for (const a of document.querySelectorAll('a[href="clients.html#mine"]')) {
+    a.setAttribute('href', 'my-table.html');
+    if (/המשימות שלי/.test(a.textContent)) a.textContent = 'חזרה לטבלה';
+  }
+  const stray = document.querySelector('#no-access p');
+  if (stray && /העבודה שלך נמצאת ב״המשימות שלי״/.test(stray.textContent)) stray.textContent = stray.textContent.replace('העבודה שלך נמצאת ב״המשימות שלי״', 'העבודה שלך נמצאת בטבלה');
+}
+
+// "התראות" on a page whose own code has none (every page but clients, deal, editor and shoot): the
+// button and the list of today's notifications, as on my-table.html (app/push.js).
+function ownInbox() {
+  const btn = h('button', { type: 'button', class: 'ptb-btn inbox-btn', id: 'btn-inbox', 'aria-haspopup': 'dialog', hidden: true }, 'התראות');
+  if (!document.getElementById('dlg-inbox')) {
+    document.body.append(h('dialog', { id: 'dlg-inbox', class: 'dlg-inbox', 'aria-labelledby': 'inbox-h' },
+      h('div', { class: 'dlg-head' },
+        h('h2', { id: 'inbox-h', tabindex: '-1' }, 'התראות היום'),
+        h('button', { type: 'button', class: 'close', 'data-close': '', 'aria-label': 'סגירה' }, '×')),
+      h('div', { class: 'dlg-body' },
+        h('div', { class: 'inbox-tools' }, h('p', { class: 'muted', id: 'inbox-sum' }), h('button', { type: 'button', class: 'btn-text', id: 'inbox-read' }, 'סימון הכול כנקרא')),
+        h('ul', { class: 'inbox-list', id: 'inbox-list' }))));
+  }
+  const dialog = document.getElementById('dlg-inbox');
+  btn.dataset.band = 'own';
+  queueMicrotask(async () => {
+    try {
+      const user = await sessionUser();
+      const v = user?.email ? await viewerFor(user.email) : null;
+      const who = v?.me || (v && v.scope === 'office' && !v.error ? 'owner' : null);
+      const { mountPush } = await import('./push.js');
+      await mountPush({ who, card: h('section', { class: 'push-card', hidden: true }), button: btn, dialog });
+    } catch { /* no notifications here: the button stays hidden */ }
+  });
+  return btn;
+}
+
+// The band's tools: the person's main buttons (band-rules.js bandToolsOf: "גאנט תוכן" for whoever has it in
+// the menu, or the per-person tools of shell-rules.js bandTools), and "עוד": the list of every other page
+// (shell-rules.js moreOf), opened under the button.
 function buildBand(viewer) {
-  const gantt = document.getElementById('ptb-gantt');
-  if (gantt) gantt.hidden = !bandGantt(viewer);
+  const acts = document.getElementById('ptb-acts');
+  const tools = bandToolsOf(viewer);
+  const toolEls = [];
+  const staticGantt = document.getElementById('ptb-gantt');
+  for (const t of tools) {
+    const id = t.id === 'gantt' ? 'ptb-gantt' : `ptb-t-${t.id}`;
+    let a = document.getElementById(id);
+    if (!a) a = h('a', { class: 'ptb-btn ptb-tool', id });
+    a.classList.add('ptb-tool');
+    a.href = t.href;
+    a.textContent = t.label;
+    a.dataset.menu = t.id;
+    a.hidden = false;
+    if (toolIsHere(t, location.pathname)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    toolEls.push(a);
+  }
+  if (staticGantt && !toolEls.includes(staticGantt)) staticGantt.hidden = true;
+  // In order, right after "חזרה לטבלה" (or first in the band).
+  const putTools = () => {
+    if (!acts) return;
+    const back = document.getElementById('ptb-back');
+    if (back) { let at = back; for (const a of toolEls) { at.after(a); at = a; } } else acts.prepend(...toolEls);
+  };
+  putTools();
   const btn = document.getElementById('ptb-more');
   const list = document.getElementById('ptb-more-list');
   if (!btn || !list) return;
-  const items = moreOf(viewer);
+  const items = typeof bandMore === "function" ? bandMore(viewer) : moreOf(viewer);
   const top = h('div', { class: 'ptb-more-top', id: 'ptb-more-top' });
-  list.replaceChildren(top, ...items.map((it) => h('a', { class: 'ptb-more-a', href: it.href, 'data-menu': it.id }, it.label)));
-  // On a phone the band keeps only "גאנט תוכן" and "עוד": התראות, צפייה בתור and התנתקות move to the top of
-  // the list (view-as-ui.js puts its button before #btn-logout, so it follows it there too).
-  const acts = document.getElementById('ptb-acts');
+  const spill = h('div', { class: 'ptb-more-spill', id: 'ptb-more-spill' });
+  list.replaceChildren(top, spill, ...items.map((it) => h('a', { class: 'ptb-more-a', href: it.href, 'data-menu': it.id }, it.label)));
+  // On a phone the band keeps only the main buttons and "עוד": התראות, צפייה בתור and התנתקות move to the top
+  // of the list (view-as-ui.js puts its button before #btn-logout, so it follows it there too). A main button
+  // that would push the row into a second line goes to the list as well, last first.
   const wrap = btn.parentElement;
   const phone = window.matchMedia('(max-width: 700px)');
+  const oneRow = () => {
+    const shown = [...acts.children].filter((el) => !el.hidden && el.offsetParent !== null && !el.classList.contains('ptb-who'));
+    return shown.every((el) => Math.abs(el.offsetTop - shown[0].offsetTop) < 4);
+  };
   const place = () => {
     const moved = ['btn-inbox', 'view-as-btn', 'btn-logout'].map((id) => document.getElementById(id)).filter(Boolean);
+    // The main buttons back in the band, in order, before the list is fitted again.
+    for (const a of toolEls) { a.classList.remove('ptb-more-a'); a.classList.add('ptb-btn'); }
+    putTools();
     if (phone.matches) top.append(...moved);
     else if (acts && wrap) {
       const [inbox, ...rest] = moved[0]?.id === 'btn-inbox' ? moved : [null, ...moved];
       if (inbox) wrap.before(inbox);
       acts.append(...rest);
     }
-    btn.hidden = !items.length && !phone.matches;
+    btn.hidden = !items.length && !phone.matches && !spill.children.length;
+    if (phone.matches && acts) {
+      for (let i = toolEls.length - 1; i >= 0 && !oneRow(); i -= 1) {
+        const a = toolEls[i];
+        a.classList.remove('ptb-btn');
+        a.classList.add('ptb-more-a');
+        spill.prepend(a);
+      }
+    }
   };
   place();
   phone.addEventListener?.('change', place);
+  document.fonts?.ready.then(place).catch(() => {});
+  // A phone turned, or a window made narrower: fitted again (only when the width changed).
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; place(); } });
   const setOpen = (open) => { list.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
   top.addEventListener('click', (e) => { if (e.target.closest('button')) setOpen(false); });
   btn.addEventListener('click', () => { const open = list.hidden; setOpen(open); if (open) list.querySelector('a')?.focus(); });
