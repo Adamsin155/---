@@ -449,6 +449,13 @@ async function bandMarkup() {
   for (const early of document.querySelectorAll('[data-early]')) early.remove();
   document.body.classList.remove('has-shell', 'has-tabbar');
   root.removeAttribute('data-band-early');
+  // "המשימות שלי" left the new system (the owner, 31.12.2026): a page's own link to it goes back to the table.
+  for (const a of document.querySelectorAll('a[href="clients.html#mine"]')) {
+    a.setAttribute('href', 'my-table.html');
+    if (/המשימות שלי/.test(a.textContent)) a.textContent = 'חזרה לטבלה';
+  }
+  const stray = document.querySelector('#no-access p');
+  if (stray && /העבודה שלך נמצאת ב״המשימות שלי״/.test(stray.textContent)) stray.textContent = stray.textContent.replace('העבודה שלך נמצאת ב״המשימות שלי״', 'העבודה שלך נמצאת בטבלה');
 }
 
 // "התראות" on a page whose own code has none (every page but clients, deal, editor and shoot): the

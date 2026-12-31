@@ -412,7 +412,7 @@ function renderMe() {
   const bar = $('me-bar');
   if (me) {
     fill(bar, h('span', { class: 'me-label' }, 'אני:'), personChip(me, 'is-me'), h('span', { class: 'muted' }, roleV17(me) || PEOPLE[me].role));
-  } else if (scope === 'office' && personal) {
+  } else if (scope === 'office' && personal && !ownersV17()) {
     fill(bar, h('span', { class: 'me-label' }, 'המשימות שלי:'), h('span', { class: 'muted' }, 'מה שמחכה לך. כל השאר נמצא ב״מבט מנהל״, בכפתור שבראש העמוד.'));
   } else if (scope === 'office') {
     fill(bar, h('span', { class: 'me-label' }, 'תצוגת משרד:'), h('span', { class: 'muted' }, 'העבודה של כל הצוות. אפשר להציג את הרשימה של כל עובד.'));
@@ -429,8 +429,15 @@ function applyScope() {
   $('tab-control').hidden = own || managerTab('control') || desk();
   // Everyone sees their own row of screen 4 (decision 22); 'own' roles only that.
   $('tab-performance').hidden = (own && !me) || managerTab('performance') || desk() || scope === 'sales';
-  $('tab-mine').hidden = deskNoMine();
-  if (deskNoMine()) $('tab-late').hidden = true;
+  // The new system: "המשימות שלי" left (the owner, 31.12.2026); the table is everyone's home.
+  $('tab-mine').hidden = deskNoMine() || ownersV17();
+  if (deskNoMine() || ownersV17()) $('tab-late').hidden = true;
+  // The new system: no lone tab and no "office view" line over the list (the band says where you are; 31.12.2026).
+  if (ownersV17()) {
+    const tabs = document.querySelector('.tabs[role="tablist"]');
+    if (tabs) tabs.hidden = [...tabs.querySelectorAll('[role="tab"]')].filter((t) => !t.hidden).length < 2;
+    if (!me) $('me-bar').hidden = true;
+  }
   $('tab-performance').textContent = own ? 'הנתונים שלי' : 'ביצועים';
   $('btn-new').hidden = desk() || !opensClients({ me, scope, error: viewerError }); // the owners, Irit, Lior and Ofir (27.10.2026)
   $('cta-char').hidden = !writesChar({ me, scope, error: viewerError }); // "אפיון חדש": the same four (27.10.2026)

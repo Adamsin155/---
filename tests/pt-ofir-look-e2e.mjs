@@ -46,7 +46,6 @@ const WORLDS = [
 ].filter((w) => !process.env.VIEW || process.env.VIEW.split(',').includes(w.person));
 const TAB_WORDS = { table: 'טבלת ניהול', pkg: '1. חבילה', sales: '2. מכירות', char: '3. אפיון', sched: '4. קביעת יום צילום', setup: '5. הקמה', scripts: '6. תסריטים', shoot: '7. יום צילום', edit: '8. עריכה', ops: '9. ניהול שוטף', complaints: '10. תלונות', keep: '11. שימור' };
 const BUILDERS = new Set(['owner', 'irit', 'ofir', 'lior']);
-const GANTT = new Set(['owner', 'irit', 'ofir', 'lior', 'anna', 'nadia', 'amit', 'ilai']);
 
 const errors = [];
 let failed = 0;
@@ -143,10 +142,10 @@ for (const size of SIZES) {
         }
         const band = await o.page.locator('#ptb-head').innerText();
         assert.ok(!/המשימות שלי/.test(band), 'no "המשימות שלי" in the band');
-        const more = await o.page.locator('#ptb-more-list a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-        assert.ok(more.length > 0, '"עוד" lists pages');
+        const more = await o.page.locator('#ptb-more-list > a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+        const { bandTools } = await import('../app/shell-rules.js');
         assert.ok(!more.some((h) => /clients\.html(#mine)?$|my-table\.html|pass\.html/.test(h)), `no "המשימות שלי", the table or pass.html in "עוד": ${more.join(' ')}`);
-        const { moreOf } = await import('../app/shell-rules.js');
+        const { bandMore: moreOf } = await import('../app/shell-rules.js'); // "עוד" without the band's own buttons (section 175)
         globalThis.document ||= { documentElement: { classList: { contains: (c) => c === 'ns-on' } } };
         const me = w.person === 'owner' ? null : w.person;
         const want = moreOf({ me, scope: me ? scopeOf(me) : 'office', error: null }).map((it) => it.href);
@@ -155,19 +154,23 @@ for (const size of SIZES) {
         const inBand = await o.page.locator('#ptb-acts .ptb-btn:visible').evaluateAll((b) => b.map((x) => x.id));
         const inTop = await o.page.locator('#ptb-more-top .ptb-btn').evaluateAll((b) => b.map((x) => x.id));
         if (size.prefix === 'phone') {
-          assert.ok(inBand.every((id) => id === 'ptb-gantt' || id === 'ptb-more'), `phone band: ${inBand}`);
+          assert.ok(inBand.every((id) => id === 'ptb-gantt' || id === 'ptb-more' || id.startsWith('ptb-t-')), `phone band: ${inBand}`);
           assert.ok(inTop.includes('btn-logout') && inTop.includes('btn-inbox'), `phone "עוד" top: ${inTop}`);
         } else {
           assert.equal(inTop.length, 0, `desktop keeps them in the band: ${inTop}`);
           assert.ok(inBand.includes('btn-logout'), `desktop band: ${inBand}`);
         }
+        if (!(await o.page.locator('#ptb-more').isVisible())) assert.equal(more.length, 0, 'no "עוד" only when it would be empty');
+        else {
         await o.page.click('#ptb-more');
         assert.ok(await o.page.locator('#ptb-more-list').isVisible(), '"עוד" opens');
         if (size.prefix === 'phone') assert.ok(await o.page.locator('#ptb-more-top #btn-logout').isVisible(), 'התנתקות in the open "עוד"');
         if (size.prefix === 'phone' && OUT && w.person === 'ilai') await o.page.screenshot({ path: `${OUT}phone-ilai-more-open.png` });
         await o.page.keyboard.press('Escape');
+        }
         assert.equal(await o.page.locator('#pt-new-contract').count(), BUILDERS.has(w.person) ? 1 : 0, `"יצירת חוזה חדש" for ${w.person}`);
-        assert.equal(await o.page.locator('#ptb-gantt').isVisible(), GANTT.has(w.person), `"גאנט תוכן" in the band for ${w.person}`);
+        const hasGantt = bandTools({ me, scope: me ? scopeOf(me) : 'office', error: null }).some((t) => t.id === 'gantt');
+        assert.equal(await o.page.locator('#ptb-gantt').count() > 0 && await o.page.locator('#ptb-gantt').isVisible(), hasGantt, `"גאנט תוכן" in the band for ${w.person}`);
         if (['anna', 'nadia'].includes(w.person)) {
           const heads = await o.page.locator('#view-mine thead').innerText();
           assert.match(heads, /5\. הקמה[\s\S]*גישות/, 'the accesses are a column of "5. הקמה"');

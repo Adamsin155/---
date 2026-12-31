@@ -9,7 +9,8 @@ import {
   h, toast, errorText, formatStamp, formatWhen, who, TAB_FRESH, firstLanded, markFirstLanded,
 } from './protocol-ui.js';
 import { isOwnerView } from './team-rules.js';
-import { officeScreens } from './shell-rules.js';
+import { officeScreens, GONE_V17 } from './shell-rules.js';
+import { isNewSystem } from './new-system.js';
 import {
   QA_KINDS, qaState, fixedKey, fixedItemKey, qaDue,
 } from './office-marks.js';
@@ -53,7 +54,8 @@ export { firstLanded, markFirstLanded };
 // every page (app/shell.js); these links in a page head are hidden wherever the menu
 // offers the same screen, and stay as the way in if the menu could not be drawn.
 export function officeLinks(viewer, current = '') {
-  return officeScreens(viewer).filter((s) => s.href !== current)
+  // The new system (the owner, 31.12.2026; docs/ops.md, section 175): the pages that left the menu leave the heads too.
+  return officeScreens(viewer).filter((s) => s.href !== current && !(isNewSystem() && GONE_V17.includes(s.id)))
     .map((s) => h('a', { class: 'btn btn-sm office-link', id: `cta-${s.id}`, href: s.href }, s.label));
 }
 
