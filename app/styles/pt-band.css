@@ -148,7 +148,7 @@ body.ptb .toast { z-index: 60; }
   .ptb-side { display: contents; }
   .ptb-acts { gap: 6px; order: 3; flex-basis: 100%; }
   .ptb-head .pt-world select, .ptb-head .pt-world-name { min-width: 96px; }
-  .ptb-btn { min-height: 40px; padding: 6px 10px; font-size: 13.5px; }
+  .ptb-btn { min-height: 44px; padding: 6px 10px; font-size: 13.5px; } /* a finger's size (the worst-case sweep) */
   .ptb .pt-kp { flex-direction: column; align-items: stretch; gap: 10px; }
   .ptb .pt-kp-i { max-width: none; }
   .ptb .pt-kp-i b { font-size: 26px; min-width: 64px; }
